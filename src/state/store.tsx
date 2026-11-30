@@ -78,7 +78,7 @@ export const EMPTY_PROFILE: Profile = {
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
- *  with a bottomless Coin balance, so all 8 partners (and Shed items) can
+ *  with a bottomless Coin balance, so all 9 partners (and Shed items) can
  *  be play-tested without grinding rank + Coins. Production never sets the
  *  flag, so this is exactly EMPTY_PROFILE there. */
 const ALL_PARTNER_IDS = PARTNERS.map((p) => p.id);

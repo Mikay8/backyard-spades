@@ -21,9 +21,9 @@ export const ITEMS: ItemDef[] = [
   { id: 'notebook', name: 'Score Notebook', price: 30, boost: ['bidsBig', 'avoidsExtras'], note: '' },
   { id: 'tongs', name: 'BBQ Tongs', price: 40, boost: ['savesSpades', 'wontSteal'], note: '' },
   { id: 'sunhat', name: 'Sun Hat', price: 40, boost: ['lovesZero', 'leadsStrong'], note: '' },
-  { id: 'nose', name: 'Clown Nose', price: 15, boost: ['bidsBig', 'lovesZero'], note: 'Honk. Bids bolder and goes zero more often.' },
-  { id: 'stache', name: 'Fake Mustache', price: 25, boost: ['wontSteal', 'avoidsExtras'], note: 'Looks very trustworthy. Steals less, avoids extras.' },
-  { id: 'chicken', name: 'Rubber Chicken', price: 35, boost: ['leadsStrong', 'savesSpades'], note: 'Squeaks when he leads. Leads strong and saves spades.' },
+  { id: 'nose', name: 'Clown Nose', price: 15, boost: ['bidsBig', 'lovesZero'], note: 'Honk. Promises bolder and goes zero more often.' },
+  { id: 'stache', name: 'Fake Mustache', price: 25, boost: ['wontSteal', 'avoidsExtras'], note: 'Looks very trustworthy. More of a team player, more precise.' },
+  { id: 'chicken', name: 'Rubber Chicken', price: 35, boost: ['leadsStrong', 'savesSpades'], note: 'Squeaks when he leads. More confident, more patient.' },
   { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: [], once: true, note: 'One look at everyone’s cards, one time. It’s used up when you peek.' },
   { id: 'clover', name: 'Lucky Clover', price: 60, boost: [], lucky: true, note: 'Adds +1 to the partner’s lowest stat. Same every game — no dice.' },
 ];

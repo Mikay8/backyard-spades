@@ -9,7 +9,7 @@ import { IMAGES } from '../assets/images';
 import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS } from '../constants/items';
-import { PARTNERS, partnerById, stripLead } from '../constants/partners';
+import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead } from '../constants/partners';
 import { targetFor, useApp } from '../state/store';
 import { loseFloor } from '../engine/scoring';
 import { DIFFICULTIES } from '../constants/difficulty';
@@ -237,12 +237,9 @@ export default function HowToPlay() {
       <HP n={7} title="Your partner" color="#3b6fd0">
         <T size={14}>Each partner plays differently — their dots decide it. More dots means they do it more often:</T>
         <View>
-          <HRow l="Bids Big — promises over (or, with few dots, under) the hand" r="●" ok />
-          <HRow l="Saves Spades — holds spades back instead of leading or trumping" r="●" ok />
-          <HRow l="Won't Steal Your Win — plays low when you're already winning" r="●" ok />
-          <HRow l="Avoids Extras — ducks once your team has its promise" r="●" ok />
-          <HRow l="Loves Going Zero — goes zero on weak (and less weak) hands" r="●" ok />
-          <HRow l="Leads Strong — starts rounds with a high card" r="●" ok />
+          {STAT_ORDER.map((k) => (
+            <HRow key={k} l={`${STAT_LABELS[k]} — ${STAT_BLURBS[k]}`} r="●" ok />
+          ))}
         </View>
         <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
         {PARTNERS.map((p) => (

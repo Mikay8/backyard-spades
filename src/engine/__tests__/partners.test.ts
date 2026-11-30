@@ -3,6 +3,10 @@ import {
   PARTNERS,
   RANK_ADVANTAGES,
   STARTER_COINS,
+  STAT_BLURBS,
+  STAT_LABELS,
+  STAT_ORDER,
+  STAT_TEXT,
   rankForXp,
   xpForRank,
   xpToNextRank,
@@ -40,6 +44,23 @@ describe('partners', () => {
     expect(PARTNERS.filter((p) => p.price >= 120).every((p) => order.indexOf(p.skill) >= order.indexOf('hard'))).toBe(true);
     expect(top.id).toBe('bill');
     expect(top.skill).toBe('expert');
+  });
+});
+
+describe('partner styles — personality stat bars', () => {
+  it('six styles, one plain-language blurb and five value lines each', () => {
+    expect(STAT_LABELS).toEqual({
+      bidsBig: 'Bold',
+      savesSpades: 'Patient',
+      wontSteal: 'Team Player',
+      avoidsExtras: 'Precise',
+      lovesZero: 'Daredevil',
+      leadsStrong: 'Confident',
+    });
+    for (const k of STAT_ORDER) {
+      expect(STAT_BLURBS[k].length).toBeGreaterThan(10);
+      expect(STAT_TEXT[k]).toHaveLength(5);
+    }
   });
 });
 

@@ -9,7 +9,7 @@ Design brief (the contract): `~/workspace/your_files/backyard-spades-design-spec
 ```bash
 npm install
 npx expo start --web        # web (fully playable)
-npm test                    # Jest — 55 tests
+npm test                    # Jest — 66 tests
 npm run typecheck           # tsc --noEmit
 npm run lint                # expo lint
 npm run build:web           # expo export --platform web → dist/
@@ -29,7 +29,7 @@ npm run build:web           # expo export --platform web → dist/
 - Visual design: the "Family Card Night — 16-bit Pixel Art" design canvas — Press Start 2P + Nunito, ink outlines with hard shadows, wood-framed pixel portraits, pixel playing cards, phone-width layout centred on wide screens. Shared kit in `src/components/ui.tsx`, table pieces in `src/components/Table.tsx`.
 - The Shed (`/shed`): buy items with Coins, equip one per partner (+1 to one or two stats, shown as ◆ and drawn on the portrait); Cheater's Mirror gives a one-time peek at every hand in a game. Partner detail screen (`/partner`). Item stat boosts are display-only — the AI still plays from base stats.
 
-- Home, Pick Your Partner (8 family partners), Game Table (first to 500, deals of 13 rounds), Deal-Score sheet, Game Result (Coins + XP + rank, share text), Interactive Tutorial (Steps 1–10, fixed example deal), How to Play, Family, Settings, Rank detail.
+- Home, Pick Your Partner (9 family partners), Game Table (first to 500, deals of 13 rounds), Deal-Score sheet, Game Result (Coins + XP + rank, share text), Interactive Tutorial (Steps 1–10, fixed example deal), How to Play, Family, Settings, Rank detail.
 - Scoring exactly per brief §8; partner quirks are deterministic rules, not luck; rank + Coins exactly per §10; plain language per §11 (promise / round / "Spades beat everything" / extras / go zero).
 - Opponents: Bill (left) and a Neighbour (right) — proposal, brief §21 left opponent identity open.
 - App icon: Mikayla's `plain2-1024.png` (navy pixel spade on picnic check). See `scripts/build_app_icon.py`, which composes `assets/icon.png`, the Android adaptive icon, splash icon, and favicon from it. The in-app wordmark renders the icon from a base64 data URI (`src/assets/images.ts`).
@@ -63,7 +63,7 @@ The development build sets one extra service variable:
 
 What it does (`src/constants/devmode.ts`, flag-gated, no in-app switch):
 
-- Every partner is owned from the start, so all 8 can be play-tested
+- Every partner is owned from the start, so all 9 can be play-tested
   without grinding rank + Coins. Buying a partner is free and ignores
   rank gates; Shed items are covered by a 999,999-Coin dev balance
   (all partners 505 + all items ~355 + Cheater's Mirror 1000).

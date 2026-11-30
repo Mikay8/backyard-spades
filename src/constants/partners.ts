@@ -8,13 +8,24 @@ export type StatKey =
   | 'lovesZero'
   | 'leadsStrong';
 
+/** Personality styles — the stat bars, in words a non-player gets. More dots = more of that style. */
 export const STAT_LABELS: Record<StatKey, string> = {
-  bidsBig: 'Bids Big',
-  savesSpades: 'Saves Spades',
-  wontSteal: "Won't Steal Your Win",
-  avoidsExtras: 'Avoids Extras',
-  lovesZero: 'Loves Going Zero',
-  leadsStrong: 'Leads Strong',
+  bidsBig: 'Bold',
+  savesSpades: 'Patient',
+  wontSteal: 'Team Player',
+  avoidsExtras: 'Precise',
+  lovesZero: 'Daredevil',
+  leadsStrong: 'Confident',
+};
+
+/** One-line plain-language meaning of each style (How to Play). */
+export const STAT_BLURBS: Record<StatKey, string> = {
+  bidsBig: 'Promises big — aims for lots of rounds.',
+  savesSpades: 'Waits — keeps spades back for when they matter.',
+  wontSteal: 'Shares the win — leaves a round you already won alone.',
+  avoidsExtras: 'Stops on time — no extra rounds past the promise.',
+  lovesZero: 'Takes the risk — happy to promise zero and win none.',
+  leadsStrong: 'Starts strong — opens a round with a big card.',
 };
 
 export const STAT_ORDER: StatKey[] = [
@@ -67,7 +78,7 @@ export const PARTNERS: PartnerDef[] = [
     id: 'dre',
     name: 'Uncle Dre',
     role: 'Overconfident',
-    quirk: 'Bids big and plays bold. Sometimes too bold.',
+    quirk: 'Promises big and plays bold. Sometimes too bold.',
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 when he has 3, and sometimes takes a round you had covered.',
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
@@ -123,7 +134,7 @@ export const PARTNERS: PartnerDef[] = [
     id: 'mom',
     name: 'Mom',
     role: 'The Bold Cover',
-    quirk: 'Never steals your win — and leads strong.',
+    quirk: 'Never steals your win — and starts strong.',
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: her strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
@@ -231,14 +242,14 @@ export const PARTNER_ACCENT: Record<string, string> = {
   bill: '#c9922e',
 };
 
-/** Plain-language line for each stat value 1..5 (partner detail screen). */
+/** Plain-language line for each style value 1..5 (partner detail screen). */
 export const STAT_TEXT: Record<StatKey, string[]> = {
-  bidsBig: ['promises low', 'promises low', 'promises about right', 'promises high', 'promises high'],
-  savesSpades: ['plays spades early', 'plays spades early', 'uses spades when needed', 'saves spades', 'saves spades'],
+  bidsBig: ['promises a little', 'promises a little', 'promises about right', 'promises big', 'promises big'],
+  savesSpades: ['plays spades early', 'plays spades early', 'uses spades when needed', 'holds spades back', 'holds spades back'],
   wontSteal: ['often takes your round', 'often takes your round', 'sometimes takes your round', 'rarely takes your round', 'never takes your round'],
-  avoidsExtras: ['wins extras freely', 'wins extras freely', 'watches extras a little', 'avoids extras', 'avoids extras'],
-  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves going zero'],
-  leadsStrong: ['plays safe', 'plays safe', 'mixes it up', 'leads strong', 'leads strong'],
+  avoidsExtras: ['wins extra rounds freely', 'wins extra rounds freely', 'watches extra rounds a little', 'stops on time', 'stops on time'],
+  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves a zero'],
+  leadsStrong: ['plays it safe', 'plays it safe', 'mixes it up', 'starts strong', 'starts strong'],
 };
 
 /** "Good with you if…" / "Watch out…" without the lead-in words (cards add them in bold). */
