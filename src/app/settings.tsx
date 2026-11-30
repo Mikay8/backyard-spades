@@ -2,13 +2,15 @@
 // links, data + reset, about.
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
-import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
 import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { useApp } from '../state/store';
+import { useSfx } from '../audio/AudioProvider';
 
 const GAME_LENGTHS = [
   { id: 'quick', label: 'Quick — 250' },
@@ -86,6 +88,84 @@ const Choice: React.FC<{ t: string; options: readonly { id: string; label: strin
   </View>
 );
 
+const STEPS = 10;
+
+/** Pixel volume meter: tap a bar to set the level, − / + to step it. */
+const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void; onPreview?: () => void }> = ({ t, value, onChange, onPreview }) => {
+  const set = (v: number) => {
+    const next = Math.max(0, Math.min(STEPS, v));
+    if (next !== value) onChange(next);
+  };
+  // Play the effect after the new level is saved so the preview is at that level.
+  const previewRef = useRef(false);
+  useEffect(() => {
+    if (previewRef.current) onPreview?.();
+    previewRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  // With a preview, the preview is the click (at the new level), so the
+  // press itself stays quiet instead of clicking twice.
+  const quiet = !!onPreview;
+  const stepBtn = (label: string, delta: number, a11y: string) => (
+    <Pressable
+      sound={!quiet}
+      onPress={() => set(value + delta)}
+      accessibilityRole="button"
+      accessibilityLabel={`${a11y} ${t.toLowerCase()}`}
+      hitSlop={6}
+      style={{ width: 36, height: 36, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, backgroundColor: COLORS.paper, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <T x size={16}>
+        {label}
+      </T>
+    </Pressable>
+  );
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <T x size={15}>
+          {t}
+        </T>
+        <T x size={13}>{value === 0 ? 'Off' : `${value * 10}%`}</T>
+      </View>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={`${t} volume`}
+        accessibilityValue={{ min: 0, max: STEPS, now: value, text: value === 0 ? 'Off' : `${value * 10} percent` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}
+      >
+        {stepBtn('−', -1, 'Lower')}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 36 }}>
+          {Array.from({ length: STEPS }, (_, i) => (
+            <Pressable
+              key={i}
+              sound={!quiet}
+              onPress={() => set(i + 1 === value ? i : i + 1)}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}
+            >
+              <View
+                style={{
+                  height: `${30 + i * 7}%`,
+                  borderWidth: 2,
+                  borderColor: COLORS.ink,
+                  borderRadius: 2,
+                  backgroundColor: i < value ? COLORS.sun : COLORS.toggleOff,
+                }}
+              />
+            </Pressable>
+          ))}
+        </View>
+        {stepBtn('+', 1, 'Raise')}
+      </View>
+    </View>
+  );
+};
+
 /** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
 const DifficultyPicker: React.FC = () => {
   const { settings, updateSettings, rank } = useApp();
@@ -153,6 +233,7 @@ const DifficultyPicker: React.FC = () => {
 export default function Settings() {
   const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank } = useApp();
   const pal = usePalette();
+  const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
   const unlocked = rank >= 15;
 
@@ -228,8 +309,13 @@ export default function Settings() {
       <DifficultyPicker />
 
       <H t="Sound" />
-      <Toggle label="Sound" sub="Mutes all game sounds" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
-      {settings.sound ? <Toggle label="Card sounds" sub="Slide and table tap" value={settings.cardSounds} onChange={(v) => updateSettings({ cardSounds: v })} /> : null}
+      <Toggle label="Sound" sub="Mutes all music and sound effects" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
+      {settings.sound ? (
+        <>
+          <Volume t="Music" value={settings.musicVolume} onChange={(v) => updateSettings({ musicVolume: v })} />
+          <Volume t="Sound effects" value={settings.sfxVolume} onChange={(v) => updateSettings({ sfxVolume: v })} onPreview={() => playSfx('click')} />
+        </>
+      ) : null}
 
       <H t="Feel" />
       <Toggle label="Haptics" sub="Light tap on card land" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />

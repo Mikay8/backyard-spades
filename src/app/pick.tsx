@@ -4,7 +4,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useColumnWidth } from '../components/Scaled';
 import { ItemShelf } from '../components/ItemShelf';
 import { PartnerCard } from '../components/PartnerCard';

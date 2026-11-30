@@ -3,7 +3,8 @@
 // (App Store / Google Play in-app purchases, Stripe on the web) replace the
 // confirm step later — see src/constants/shop.ts.
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
 import { BtnP, BtnS, Coin, Header, Note, Panel, Screen, Sheet, T, Toast, coinsText, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';

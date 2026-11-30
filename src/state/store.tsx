@@ -87,8 +87,12 @@ const INITIAL_PROFILE: Profile = DEV_UNLOCK_ALL
   : EMPTY_PROFILE;
 
 export interface Settings {
+  /** Master switch: off silences music and sound effects. */
   sound: boolean;
-  cardSounds: boolean;
+  /** Background music level, 0–10. */
+  musicVolume: number;
+  /** Sound effects level, 0–10. */
+  sfxVolume: number;
   haptics: boolean;
   reducedMotion: boolean;
   colourVision: boolean;
@@ -103,7 +107,9 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
-  cardSounds: true,
+  // Music sits low as ambience; effects a little louder so they read over it.
+  musicVolume: 4,
+  sfxVolume: 7,
   haptics: true,
   reducedMotion: false,
   colourVision: false,

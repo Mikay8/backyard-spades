@@ -5,6 +5,7 @@
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { useSfx } from '../audio/AudioProvider';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
@@ -30,6 +31,7 @@ export default function Game() {
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const playSfx = useSfx();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
 
@@ -59,6 +61,14 @@ export default function Game() {
     const t = setTimeout(() => setGame(playAiTurn(game)), AI_DELAY_MS);
     return () => clearTimeout(t);
   }, [game, banner, sheet, setGame]);
+
+  // Card sound whenever anyone plays a card (a hand gets smaller).
+  const cardsInHands = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
+  const prevCardsRef = useRef(cardsInHands);
+  useEffect(() => {
+    if (cardsInHands < prevCardsRef.current) playSfx('card');
+    prevCardsRef.current = cardsInHands;
+  }, [cardsInHands, playSfx]);
 
   useEffect(() => {
     if (!hint) return undefined;

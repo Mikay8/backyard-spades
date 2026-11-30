@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { AudioProvider } from '../audio/AudioProvider';
 import { Splash } from '../components/Splash';
 import { COLORS } from '../constants/theme';
 import { AppProvider, useApp } from '../state/store';
@@ -54,6 +55,7 @@ export default function RootLayout() {
     <AppProvider>
       <StatusBar style="dark" />
       <BootGate fontsReady={fontsReady}>
+        <AudioProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.cream } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="pick" />
@@ -68,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="result" />
           <Stack.Screen name="+not-found" />
         </Stack>
+        </AudioProvider>
       </BootGate>
     </AppProvider>
   );
