@@ -61,6 +61,10 @@ describe('partner styles — personality stat bars', () => {
       expect(STAT_BLURBS[k].length).toBeGreaterThan(10);
       expect(STAT_TEXT[k]).toHaveLength(5);
     }
+    // The Daredevil blurb must explain the bet, not just name it.
+    expect(STAT_BLURBS.lovesZero).toContain('+100');
+    expect(STAT_BLURBS.lovesZero).toContain('−100');
+    expect(STAT_TEXT.lovesZero[4]).toContain('+100');
   });
 });
 

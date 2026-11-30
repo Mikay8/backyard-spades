@@ -24,7 +24,7 @@ export const STAT_BLURBS: Record<StatKey, string> = {
   savesSpades: 'Waits — keeps spades back for when they matter.',
   wontSteal: 'Shares the win — leaves a round you already won alone.',
   avoidsExtras: 'Stops on time — no extra rounds past the promise.',
-  lovesZero: 'Takes the risk — happy to promise zero and win none.',
+  lovesZero: 'Promises to win no rounds at all. Win none: +100 points. Win even one: −100.',
   leadsStrong: 'Starts strong — opens a round with a big card.',
 };
 
@@ -248,7 +248,7 @@ export const STAT_TEXT: Record<StatKey, string[]> = {
   savesSpades: ['plays spades early', 'plays spades early', 'uses spades when needed', 'holds spades back', 'holds spades back'],
   wontSteal: ['often takes your round', 'often takes your round', 'sometimes takes your round', 'rarely takes your round', 'never takes your round'],
   avoidsExtras: ['wins extra rounds freely', 'wins extra rounds freely', 'watches extra rounds a little', 'stops on time', 'stops on time'],
-  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves a zero'],
+  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves a zero — +100 if they win none, −100 if they win one'],
   leadsStrong: ['plays it safe', 'plays it safe', 'mixes it up', 'starts strong', 'starts strong'],
 };
 
