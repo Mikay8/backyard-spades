@@ -53,7 +53,9 @@ export const Splash: React.FC<{ reducedMotion?: boolean }> = ({ reducedMotion })
       <Animated.View style={{ transform: [{ translateY: bob }] }}>
         <Image source={{ uri: IMAGES['s-S'] }} style={[{ width: 88, height: 88 }, PIX]} />
       </Animated.View>
-      <Text style={{ fontFamily: FONT.px, fontSize: 18, lineHeight: 27, textAlign: 'center', color: COLORS.ink }}>{'BACKYARD\nSPADES'}</Text>
+      {/* Fixed width: the splash can draw before the pixel font loads, and a
+          width measured with the fallback font makes BACKYARD wrap once it swaps. */}
+      <Text style={{ width: 240, fontFamily: FONT.px, fontSize: 18, lineHeight: 27, textAlign: 'center', color: COLORS.ink }}>{'BACKYARD\nSPADES'}</Text>
       <View
         style={{
           width: 220,
