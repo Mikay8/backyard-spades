@@ -25,6 +25,7 @@ import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from 
 import { BtnP, BtnS, Pill, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { targetFor, useApp } from '../state/store';
+import { useSfx } from '../audio/AudioProvider';
 import { chooseCard } from '../engine/ai';
 import { rankLabel, roundWinner, sortHand, type Card, type Play } from '../engine/cards';
 import { TUTORIAL_HANDS, LEFT, PARTNER, RIGHT, YOU } from '../engine/game';
@@ -37,6 +38,7 @@ const shortId = (c: Card): string => `${rankLabel(c.rank)}${c.suit}`;
 
 export default function Tutorial() {
   const { markTutorialDone, settings } = useApp();
+  const playSfx = useSfx();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const short = useWindowDimensions().height < 760;
   const target = targetFor(settings);
@@ -91,6 +93,7 @@ export default function Tutorial() {
 
   const playOne = async (seat: number, card: Card): Promise<Play[]> => {
     removeFromHand(seat, card);
+    playSfx('card');
     if (card.suit === 'S') spadesBrokenRef.current = true;
     const next = [...playsRef.current, { seat, card }];
     setPlaysBoth(next);
