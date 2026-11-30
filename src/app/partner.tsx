@@ -3,7 +3,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';

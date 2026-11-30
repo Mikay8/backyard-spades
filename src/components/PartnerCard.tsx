@@ -2,7 +2,8 @@
 // framed portrait, name/role/quirk, item chips, stat dots, good-if / watch-out,
 // and Pick / Buy / View action.
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from './Pressable';
 import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';

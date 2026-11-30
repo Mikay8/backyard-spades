@@ -3,7 +3,8 @@
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
 import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
@@ -102,8 +103,12 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
     previewRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  // With a preview, the preview is the click (at the new level), so the
+  // press itself stays quiet instead of clicking twice.
+  const quiet = !!onPreview;
   const stepBtn = (label: string, delta: number, a11y: string) => (
     <Pressable
+      sound={!quiet}
       onPress={() => set(value + delta)}
       accessibilityRole="button"
       accessibilityLabel={`${a11y} ${t.toLowerCase()}`}
@@ -137,6 +142,7 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
           {Array.from({ length: STEPS }, (_, i) => (
             <Pressable
               key={i}
+              sound={!quiet}
               onPress={() => set(i + 1 === value ? i : i + 1)}
               accessibilityElementsHidden
               importantForAccessibility="no"
@@ -307,7 +313,7 @@ export default function Settings() {
       {settings.sound ? (
         <>
           <Volume t="Music" value={settings.musicVolume} onChange={(v) => updateSettings({ musicVolume: v })} />
-          <Volume t="Sound effects" value={settings.sfxVolume} onChange={(v) => updateSettings({ sfxVolume: v })} onPreview={() => playSfx('card')} />
+          <Volume t="Sound effects" value={settings.sfxVolume} onChange={(v) => updateSettings({ sfxVolume: v })} onPreview={() => playSfx('click')} />
         </>
       ) : null}
 

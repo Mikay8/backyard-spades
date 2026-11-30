@@ -4,7 +4,8 @@
 // No accounts, no sign-in.
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, IconBtn, LinkBtn, Pix, Screen, T, Wordmark, coinsText } from '../components/ui';

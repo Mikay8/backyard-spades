@@ -1,7 +1,8 @@
 // Promise picker — design canvas floating promise sheet. 1–13 grid, a
 // dashed "Go zero" bar, live help for the tapped number, team total.
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from './Pressable';
 import { COLORS } from '../constants/theme';
 import { likelyWinnersHint } from '../engine/ai';
 import { type Card } from '../engine/cards';

@@ -10,8 +10,9 @@ import { useApp } from '../state/store';
 const MENU_MUSIC = require('../assets/music/menu-music.mp3');
 const GAME_MUSIC = require('../assets/music/game-play.mp3');
 const CARD_DEAL = require('../assets/sounds/card-deal.mp3');
+const BUTTON_CLICK = require('../assets/sounds/button-click.mp3');
 
-export type Sfx = 'card';
+export type Sfx = 'card' | 'click';
 
 /** Settings use 0–10 steps; squaring maps them to a gain that sounds even
  *  from step to step (ears hear loudness roughly logarithmically). */
@@ -19,10 +20,10 @@ export const gainFor = (step: number): number => Math.pow(Math.max(0, Math.min(1
 
 // One set of players for the app's lifetime, created on first use (inside an
 // effect, so the static web render never touches audio).
-let players: { menu: AudioPlayer; game: AudioPlayer; card: AudioPlayer } | null = null;
+let players: { menu: AudioPlayer; game: AudioPlayer; card: AudioPlayer; click: AudioPlayer } | null = null;
 const getPlayers = () => {
   if (!players) {
-    players = { menu: createAudioPlayer(MENU_MUSIC), game: createAudioPlayer(GAME_MUSIC), card: createAudioPlayer(CARD_DEAL) };
+    players = { menu: createAudioPlayer(MENU_MUSIC), game: createAudioPlayer(GAME_MUSIC), card: createAudioPlayer(CARD_DEAL), click: createAudioPlayer(BUTTON_CLICK) };
     players.menu.loop = true;
     players.game.loop = true;
   }

@@ -7,7 +7,6 @@ import {
   Animated,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,6 +17,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { OVERLAYS } from '../assets/overlays';
@@ -607,7 +607,7 @@ export const Sheet: React.FC<{
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: scrim ? COLORS.scrim : 'transparent', alignItems: 'center', justifyContent: 'flex-end' }}>
-        {onClose ? <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
+        {onClose ? <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
         <View
           style={[
             {
@@ -700,8 +700,9 @@ export const PixelCard: React.FC<{
     </View>
   );
   if (!onPress) return <View accessibilityLabel={label}>{body}</View>;
+  // Cards have their own sound when played, so no button click.
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
+    <Pressable sound={false} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
       {body}
     </Pressable>
   );
