@@ -6,12 +6,14 @@ import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useColumnWidth } from '../components/Scaled';
+import { ItemShelf } from '../components/ItemShelf';
 import { PartnerCard } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Avatar, BtnP, Header, Screen, T, Toast, usePalette } from '../components/ui';
+import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById } from '../constants/partners';
 import { useApp } from '../state/store';
+import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 
 const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ dir, off, onPress }) => (
   <Pressable
@@ -39,7 +41,8 @@ const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ d
 );
 
 export default function Pick() {
-  const { profile, rank, startGame, setPicked } = useApp();
+  const { profile, rank, startGame, setPicked, settings } = useApp();
+  const level = effectiveDifficulty(settings.difficulty, rank);
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -99,6 +102,9 @@ export default function Pick() {
               {picked.name} — {picked.quirk}
             </T>
           </View>
+          <T size={12} center>
+            {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
+          </T>
           <BtnP
             label="START GAME"
             onPress={() => {
@@ -123,6 +129,9 @@ export default function Pick() {
         </>
       }
     >
+      <View style={{ paddingHorizontal: 16 }}>
+        <DevBadge />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
         <Arrow dir={-1} off={index === 0} onPress={() => goTo(index - 1)} />
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -181,6 +190,11 @@ export default function Pick() {
           );
         })}
       </ScrollView>
+
+      {/* Shed items for the partner on screen */}
+      <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
+        <ItemShelf partnerId={current.id} onToast={setToast} />
+      </View>
     </Screen>
   );
 }

@@ -9,9 +9,10 @@ import { IMAGES } from '../assets/images';
 import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS } from '../constants/items';
-import { PARTNERS, partnerById, stripLead } from '../constants/partners';
+import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead } from '../constants/partners';
 import { targetFor, useApp } from '../state/store';
 import { loseFloor } from '../engine/scoring';
+import { DIFFICULTIES } from '../constants/difficulty';
 import { type Card } from '../engine/cards';
 
 const c = (suit: Card['suit'], rank: number): Card => ({ suit, rank });
@@ -234,7 +235,13 @@ export default function HowToPlay() {
       </HP>
 
       <HP n={7} title="Your partner" color="#3b6fd0">
-        <T size={14}>Each partner plays differently. Pick the one that fits your hand.</T>
+        <T size={14}>Each partner plays differently — their dots decide it. More dots means they do it more often:</T>
+        <View>
+          {STAT_ORDER.map((k) => (
+            <HRow key={k} l={`${STAT_LABELS[k]} — ${STAT_BLURBS[k]}`} r="●" ok />
+          ))}
+        </View>
+        <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
         {PARTNERS.map((p) => (
           <View key={p.id}>
             <Divider />
@@ -285,7 +292,7 @@ export default function HowToPlay() {
       <HP n={9} title="Rank and Coins" color="#8a6a1a">
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[
-            ['Win', '+100 XP', '+20', pal.ok],
+            ['Win', '+100 XP', '+20 to +60', pal.ok],
             ['Lose', '+25 XP', '+5', pal.bad],
             ['Zero, won none', '+50 XP', '+10', COLORS.ink],
           ].map(([h, xp, coins, col]) => (
@@ -301,7 +308,14 @@ export default function HowToPlay() {
             </View>
           ))}
         </View>
-        <T size={12}>Every 100 XP is a new rank. Coins buy partners and items — earned by playing only.</T>
+        <T size={12}>Every 100 XP is a new rank. Coins buy partners and items. You earn them by playing, or tap your Coins on Home to visit the Coin Shop.</T>
+        <T x size={13}>Difficulty</T>
+        <T size={12}>The other side plays better as you rank up, and harder wins pay more. You can choose a harder level in Settings, never an easier one.</T>
+        <View>
+          {DIFFICULTIES.map((d) => (
+            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank}) — ${d.blurb}`} r={`+${d.winCoins}`} ok />
+          ))}
+        </View>
       </HP>
 
       <HP bg={COLORS.sun}>

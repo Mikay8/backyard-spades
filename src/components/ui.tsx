@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { OVERLAYS } from '../assets/overlays';
 import { COLORS, CVM, FONT, PHONE_W } from '../constants/theme';
+import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
@@ -274,7 +275,21 @@ export const LinkBtn: React.FC<{ label: string; onPress: () => void }> = ({ labe
 );
 
 /** 44×44 outlined icon button with hand-drawn (View-built) glyphs. */
-export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause'; onPress: () => void; label: string }> = ({
+/** Pixel-style cog: eight square teeth around a ring. */
+const GearGlyph: React.FC = () => (
+  <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+      <View key={a} style={{ position: 'absolute', width: 24, height: 24, alignItems: 'center', transform: [{ rotate: `${a}deg` }] }}>
+        <View style={{ width: 6, height: 6, backgroundColor: COLORS.ink }} />
+      </View>
+    ))}
+    <View style={{ width: 17, height: 17, borderRadius: 9, backgroundColor: COLORS.ink, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.paper }} />
+    </View>
+  </View>
+);
+
+export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause' | 'gear'; onPress: () => void; label: string }> = ({
   icon,
   onPress,
   label,
@@ -294,7 +309,9 @@ export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause'; onPress: () =
       justifyContent: 'center',
     }}
   >
-    {icon === 'back' ? (
+    {icon === 'gear' ? (
+      <GearGlyph />
+    ) : icon === 'back' ? (
       <View
         style={{
           width: 13,
@@ -396,6 +413,34 @@ export const Frame: React.FC<{
 );
 
 export const Coin: React.FC<{ size?: number }> = ({ size = 18 }) => <Pix uri={IMAGES.coin} size={size} />;
+
+/** Coins as the player sees them: ∞ in the dev build, the real count
+ *  elsewhere. The dev balance itself is DEV_COINS (see devmode.ts). */
+export const coinsText = (coins: number): string => (DEV_UNLOCK_ALL ? '∞' : String(coins));
+
+/** Dev-build marker — renders nothing in production. Only the Railway
+ *  development build sets EXPO_PUBLIC_DEV_UNLOCK_ALL=1, so this pill
+ *  proves at a glance which build you are looking at. */
+export const DevBadge: React.FC = () => {
+  if (!DEV_UNLOCK_ALL) return null;
+  return (
+    <View
+      style={{
+        backgroundColor: '#7C3AED',
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 6,
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <T px fixed size={10} color="#fff">
+        DEV BUILD - UNLIMITED COINS, ALL PARTNERS UNLOCKED
+      </T>
+    </View>
+  );
+};
 
 export const SuitImg: React.FC<{ suit: Card['suit']; size?: number }> = ({ suit, size = 16 }) => (
   <Pix uri={IMAGES[`s-${suit}`]} size={size} label={SUIT_NAME[suit]} />

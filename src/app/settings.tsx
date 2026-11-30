@@ -5,8 +5,9 @@ import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Lock } from '../components/PartnerCard';
-import { BtnS, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
+import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
@@ -159,8 +160,72 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
   );
 };
 
+/** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
+const DifficultyPicker: React.FC = () => {
+  const { settings, updateSettings, rank } = useApp();
+  const pal = usePalette();
+  const floor = minDifficultyForRank(rank);
+  const current = effectiveDifficulty(settings.difficulty, rank);
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
+      <T x size={15}>
+        Difficulty
+      </T>
+      <T size={12}>
+        How well the other side plays. Harder wins pay more Coins. Your rank sets the minimum — Rank {rank} plays at least{' '}
+        <T x size={12}>
+          {difficultyDef(floor).name}
+        </T>
+        , and it goes up as you rank up.
+      </T>
+      {DIFFICULTIES.map((d) => {
+        const locked = isBelow(d.id, floor);
+        const on = d.id === current;
+        return (
+          <Pressable
+            key={d.id}
+            onPress={() => !locked && updateSettings({ difficulty: d.id })}
+            disabled={locked}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled: locked }}
+            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins${locked ? ', below your rank' : ''}`}
+            style={{
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 8,
+              backgroundColor: on ? COLORS.sun : COLORS.paper,
+              boxShadow: on ? `0 0 0 3px ${pal.tomato}` : `0 3px 0 ${COLORS.ink}`,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              opacity: locked ? 0.5 : 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <T x size={15}>
+                {d.name}
+                {on ? ' ✓' : ''}
+              </T>
+              <T size={12}>{locked ? `Below your rank — you're past ${d.name}.` : d.blurb}</T>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Coin size={16} />
+              <T x size={13}>
+                +{d.winCoins}
+              </T>
+            </View>
+          </Pressable>
+        );
+      })}
+      <T size={12}>Coins shown are for a win. A loss pays 5 at any level.</T>
+    </View>
+  );
+};
+
 export default function Settings() {
-  const { settings, updateSettings, rank, resetAll } = useApp();
+  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank } = useApp();
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -194,6 +259,37 @@ export default function Settings() {
         </Sheet>
       }
     >
+      {devUnlockAll ? (
+        <>
+          <DevBadge />
+          <H t="Development" />
+          <T size={13} style={{ paddingBottom: 6 }}>
+            Choose your rank to test what each rank unlocks. Only in the dev build.
+          </T>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <BtnS label="−" size={18} disabled={rank <= 1} onPress={() => setRank(rank - 1)} />
+            </View>
+            <T x size={16} center style={{ minWidth: 72 }}>
+              Rank {rank}
+            </T>
+            <View style={{ flex: 1 }}>
+              <BtnS label="+" size={18} disabled={rank >= 15} onPress={() => setRank(rank + 1)} />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            {[1, 5, 10, 15].map((r) => (
+              <View key={r} style={{ flex: 1 }}>
+                <BtnS label={`Rank ${r}`} size={12} disabled={rank === r} onPress={() => setRank(r)} />
+              </View>
+            ))}
+          </View>
+          <T size={12} style={{ paddingTop: 6 }}>
+            Rank 5: see your partner&apos;s promise. Rank 10: favourite partner + partner review. Rank 15:
+            table themes + card backs.
+          </T>
+        </>
+      ) : null}
       <H t="Game" />
       <Choice
         t="Game length"
@@ -204,6 +300,7 @@ export default function Settings() {
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.gameLength === 'quick' ? 'Quick: first to 250 wins — about half as many deals.' : 'Classic: first to 500 wins.'} Applies to your next game.
       </T>
+      <DifficultyPicker />
 
       <H t="Sound" />
       <Toggle label="Sound" sub="Mutes all music and sound effects" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
@@ -270,7 +367,7 @@ export default function Settings() {
 
       <H t="About" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Backyard Spades is a points-based family card game. No real-money gambling, no prizes, no in-app purchases of currency.
+        Backyard Spades is a points-based family card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money. Coin Shop prices are a preview — no payment is taken yet.
       </T>
       <T size={13} style={{ paddingVertical: 6 }}>
         Version 1.0.0

@@ -3,23 +3,27 @@ import {
   PARTNERS,
   RANK_ADVANTAGES,
   STARTER_COINS,
+  STAT_BLURBS,
+  STAT_LABELS,
+  STAT_ORDER,
+  STAT_TEXT,
   rankForXp,
-  statTotal,
+  xpForRank,
   xpToNextRank,
 } from '../../constants/partners';
 
-describe('partner stat totals', () => {
-  it('every partner totals exactly 18 across the same 6 stats', () => {
+describe('partners', () => {
+  it('every stat is 1 to 5 dots', () => {
     for (const p of PARTNERS) {
-      expect(statTotal(p)).toBe(18);
       for (const v of Object.values(p.stats)) {
         expect(v).toBeGreaterThanOrEqual(1);
         expect(v).toBeLessThanOrEqual(5);
       }
     }
   });
-  it('there are exactly 8 family partners', () => {
-    expect(PARTNERS).toHaveLength(8);
+  it('there are 9 family partners, Grandpa included', () => {
+    expect(PARTNERS).toHaveLength(9);
+    expect(PARTNERS.map((p) => p.id)).toContain('bill');
   });
   it('starters are free, the rest are locked by rank + Coins', () => {
     expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id).sort()).toEqual(['dre', 'grandma']);
@@ -29,10 +33,38 @@ describe('partner stat totals', () => {
     expect(PARTNERS.find((p) => p.id === 'mom')).toMatchObject({ unlockRank: 10, price: 120 });
     expect(PARTNERS.find((p) => p.id === 'dad')).toMatchObject({ unlockRank: 12, price: 120 });
     expect(PARTNERS.find((p) => p.id === 'mae')).toMatchObject({ unlockRank: 15, price: 120 });
+    expect(PARTNERS.find((p) => p.id === 'bill')).toMatchObject({ unlockRank: 15, price: 200 });
   });
-  it('no partner is a difficulty tier in disguise: all totals equal', () => {
-    const totals = new Set(PARTNERS.map(statTotal));
-    expect(totals.size).toBe(1);
+  it('you get what you pay for: skill never drops as the price rises, and the priciest plays best', () => {
+    const order = ['easy', 'normal', 'hard', 'expert'];
+    const byPrice = [...PARTNERS].sort((a, b) => a.price - b.price);
+    const free = PARTNERS.filter((p) => p.price === 0);
+    const top = byPrice[byPrice.length - 1];
+    expect(free.every((p) => p.skill === 'normal')).toBe(true);
+    expect(PARTNERS.filter((p) => p.price >= 120).every((p) => order.indexOf(p.skill) >= order.indexOf('hard'))).toBe(true);
+    expect(top.id).toBe('bill');
+    expect(top.skill).toBe('expert');
+  });
+});
+
+describe('partner styles — personality stat bars', () => {
+  it('six styles, one plain-language blurb and five value lines each', () => {
+    expect(STAT_LABELS).toEqual({
+      bidsBig: 'Bold',
+      savesSpades: 'Patient',
+      wontSteal: 'Team Player',
+      avoidsExtras: 'Precise',
+      lovesZero: 'Daredevil',
+      leadsStrong: 'Confident',
+    });
+    for (const k of STAT_ORDER) {
+      expect(STAT_BLURBS[k].length).toBeGreaterThan(10);
+      expect(STAT_TEXT[k]).toHaveLength(5);
+    }
+    // The Daredevil blurb must explain the bet, not just name it.
+    expect(STAT_BLURBS.lovesZero).toContain('+100');
+    expect(STAT_BLURBS.lovesZero).toContain('−100');
+    expect(STAT_TEXT.lovesZero[4]).toContain('+100');
   });
 });
 
@@ -49,6 +81,14 @@ describe('rank math — brief §10', () => {
     expect(xpToNextRank(0)).toBe(100);
     expect(xpToNextRank(40)).toBe(60);
     expect(xpToNextRank(100)).toBe(100);
+  });
+  it('xpForRank is the inverse of rankForXp (dev rank chooser)', () => {
+    expect(xpForRank(1)).toBe(0);
+    expect(xpForRank(5)).toBe(400);
+    expect(xpForRank(15)).toBe(1400);
+    expect(rankForXp(xpForRank(10))).toBe(10);
+    expect(xpForRank(0)).toBe(0);
+    expect(xpForRank(99)).toBe(1400);
   });
   it('starter Coins are exactly enough for the first locked partner', () => {
     expect(STARTER_COINS).toBe(25);
