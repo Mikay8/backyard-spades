@@ -21,6 +21,7 @@ import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { OVERLAYS } from '../assets/overlays';
+import { PORTRAITS } from '../assets/portraits';
 import { COLORS, CVM, FONT, PHONE_W } from '../constants/theme';
 import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
@@ -367,7 +368,9 @@ export const LockedWash: React.FC = () => (
 export const portraitUri = (stem: string, mood: 'happy' | 'neutral' | 'wince' = 'neutral'): string =>
   IMAGES[`${stem}-${mood}`] ?? IMAGES[`${stem}-neutral`] ?? IMAGES['grandma-neutral'];
 
-/** Portrait with an optional item overlay drawn on top. */
+/** Portrait with an optional item overlay drawn on top. Characters with new
+ *  hi-res art (PORTRAITS) draw that smoothly; the rest keep the 40px pixel
+ *  portraits, scaled up crisp. */
 export const Avatar: React.FC<{
   stem: string;
   size: number;
@@ -375,13 +378,20 @@ export const Avatar: React.FC<{
   item?: string | null;
   grey?: boolean;
   label?: string;
-}> = ({ stem, size, mood, item, grey, label }) => (
-  <View style={{ width: size, height: size }}>
-    <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
-    {item && OVERLAYS[item] ? <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} /> : null}
-    {grey ? <LockedWash /> : null}
-  </View>
-);
+}> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
+  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`];
+  return (
+    <View style={{ width: size, height: size }}>
+      {art ? (
+        <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
+      ) : (
+        <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
+      )}
+      {item && OVERLAYS[item] ? <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} /> : null}
+      {grey ? <LockedWash /> : null}
+    </View>
+  );
+};
 
 /** Wood picture frame (4px wood + 3px ink ring) around a portrait. */
 export const Frame: React.FC<{
