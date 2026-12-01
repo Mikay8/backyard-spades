@@ -7,3 +7,7 @@ dist/
 
 expo-env.d.ts
 # @end expo-cli
+
+# Native projects are generated from app.json (npx expo prebuild / run:ios)
+/ios
+/android
