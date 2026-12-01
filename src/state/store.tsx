@@ -101,6 +101,8 @@ export interface Settings {
   sfxVolume: number;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Table talk: family members yell out on big moments. */
+  tableTalk: boolean;
   colourVision: boolean;
   cardSize: 'normal' | 'large';
   tableTheme: 'check' | 'grass' | 'wood';
@@ -118,6 +120,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sfxVolume: 4,
   haptics: true,
   reducedMotion: false,
+  tableTalk: true,
   colourVision: false,
   cardSize: 'normal',
   tableTheme: 'check',

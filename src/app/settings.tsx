@@ -325,6 +325,12 @@ export default function Settings() {
         value={settings.reducedMotion}
         onChange={(v) => updateSettings({ reducedMotion: v })}
       />
+      <Toggle
+        label="Table talk"
+        sub="Family members yell out on big moments — first spade, a save, a zero in danger"
+        value={settings.tableTalk}
+        onChange={(v) => updateSettings({ tableTalk: v })}
+      />
 
       <H t="Reading the cards" />
       <Toggle

@@ -6,6 +6,7 @@ import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth } from './Scaled';
+import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
 import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots } from './ui';
 
 export const TopBar: React.FC<{
@@ -58,9 +59,11 @@ export const PartnerRow: React.FC<{
   item?: string | null;
   info: SeatInfo;
   compact?: boolean;
-}> = ({ name, stem, mood, item, info, compact }) => (
+  /** Table talk: the partner is yelling right now (portrait pops). */
+  speaking?: boolean;
+}> = ({ name, stem, mood, item, info, compact, speaking }) => (
   <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center', alignItems: 'center', height: compact ? 84 : 100 }}>
-    <Frame stem={stem} size={compact ? 56 : 80} mood={mood} item={item} label={name} />
+    <Frame stem={stem} size={compact ? 56 : 80} mood={mood} item={item} label={name} style={speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
     <View style={{ width: 190 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <T x size={16}>
@@ -99,11 +102,13 @@ export interface SeatWho {
   name: string;
   stem: string;
   mood?: 'happy' | 'neutral' | 'wince';
+  /** Table talk: this opponent is yelling right now (portrait pops). */
+  speaking?: boolean;
 }
 
 const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who, info, left }) => (
   <View style={{ position: 'absolute', left, top: 18 }}>
-    <Frame stem={who.stem} size={80} mood={who.mood} label={`${who.name}, the other side`} />
+    <Frame stem={who.stem} size={80} mood={who.mood} label={`${who.name}, the other side`} style={who.speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
     <View
       style={{
         marginTop: 10,
@@ -134,6 +139,16 @@ const SLOT_POS: Record<number, { left: number; top: number }> = {
   3: { left: 238, top: 88 },
 };
 
+/** A table-talk yell to show over the scene. */
+export interface SceneTalk {
+  placement: BubblePlacement;
+  text: string;
+  speakerName: string;
+  accent?: string;
+  /** Changes per yell so the bubble pops again for a replacement yell. */
+  id: string;
+}
+
 /** The 390×252 backyard scene with both opponents and the cards in play. */
 export const TableScene: React.FC<{
   left: SeatInfo;
@@ -144,8 +159,11 @@ export const TableScene: React.FC<{
   /** Opponents in the seats (default: the two neighbours, as in the tutorial). */
   leftWho?: SeatWho;
   rightWho?: SeatWho;
+  /** Table talk: the yell on screen right now, if any. */
+  talk?: SceneTalk | null;
+  reducedMotion?: boolean;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, children }) => (
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, children }) => (
   <Scaled w={390} h={252} maxH={maxH}>
     <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'p-nbrL' }} info={left} left={8} />
@@ -155,6 +173,9 @@ export const TableScene: React.FC<{
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
       </View>
     ))}
+    {talk ? (
+      <SpeechBubble key={talk.id} text={talk.text} speakerName={talk.speakerName} placement={talk.placement} accent={talk.accent} reducedMotion={reducedMotion} />
+    ) : null}
     {children}
   </Scaled>
 );
