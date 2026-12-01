@@ -34,7 +34,10 @@ ts = open('src/assets/images.ts').read()
 def old_portrait(stem):
     k = 'IMG_' + stem.replace('-', '_') + '_neutral'
     m = re.search(k + r": string = 'data:image/png;base64,([^']+)'", ts)
-    return Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
+    im = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
+    # images.ts stores the pixel art pre-enlarged (scripts/upscale-pixel-art.py);
+    # shrink it back to its true 40px so the stripe pattern lines up.
+    return im.resize((40, 40), Image.NEAREST) if im.size != (40, 40) else im
 
 def backdrop(stem):
     # The old 40px portrait's top row is pure backdrop: vertical stripes.
