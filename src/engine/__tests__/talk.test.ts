@@ -1,5 +1,6 @@
 // Table talk — trigger detection + line banks. The family yells on big
-// moments only, one yell per round unless a bigger moment replaces it.
+// events only, one yell per round unless a bigger moment replaces it.
+// Nobody talks while promises are being made.
 import { PARTNERS } from '../../constants/partners';
 import { TALK_TRIGGERS, talkLines } from '../../constants/tableTalk';
 import { parseCard, type Play } from '../cards';
@@ -9,7 +10,6 @@ import {
   analyzeLivePlays,
   dealTalk,
   lineForTalk,
-  promiseTalk,
   shouldShowTalk,
   talkMood,
   talkRoundKey,
@@ -23,8 +23,6 @@ const completed = (plays: Play[], over: Partial<Parameters<typeof analyzeComplet
     plays,
     promises: P3,
     wonRounds: [0, 0, 0, 0],
-    prevSpadesBroken: true,
-    roundWinners: [plays[0].seat],
     roundIndex: 0,
     ...over,
   });
@@ -33,7 +31,6 @@ describe('completed-round yells', () => {
   it('partner cuts your winning card: steal', () => {
     const ev = completed([play(YOU, 'KH'), play(LEFT, '3H'), play(PARTNER, '2S'), play(RIGHT, '5H')], {
       wonRounds: [0, 0, 1, 0],
-      roundWinners: [PARTNER],
     });
     expect(ev).toMatchObject({ seat: PARTNER, trigger: 'steal' });
   });
@@ -41,7 +38,6 @@ describe('completed-round yells', () => {
   it('partner tops a round the other side was winning: save', () => {
     const ev = completed([play(RIGHT, 'KD'), play(YOU, '4D'), play(LEFT, '7D'), play(PARTNER, 'AD')], {
       wonRounds: [0, 0, 1, 0],
-      roundWinners: [PARTNER],
     });
     expect(ev).toMatchObject({ seat: PARTNER, trigger: 'save' });
   });
@@ -49,23 +45,20 @@ describe('completed-round yells', () => {
   it('topping a small card is just playing cards: no save yell', () => {
     const ev = completed([play(RIGHT, '7D'), play(YOU, '4D'), play(LEFT, '5D'), play(PARTNER, 'AD')], {
       wonRounds: [0, 0, 1, 0],
-      roundWinners: [PARTNER],
     });
     expect(ev).toBeNull();
   });
 
-  it('you top a round the other side was winning: partner thanks you', () => {
+  it('you top a round the other side was winning: no yell, that is just your card', () => {
     const ev = completed([play(LEFT, 'KH'), play(PARTNER, '3H'), play(RIGHT, '5H'), play(YOU, 'AH')], {
       wonRounds: [1, 0, 0, 0],
-      roundWinners: [YOU],
     });
-    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'thankSave' });
+    expect(ev).toBeNull();
   });
 
   it('you take a round your partner had covered: stealYou', () => {
     const ev = completed([play(PARTNER, 'KH'), play(RIGHT, '3H'), play(YOU, 'AH'), play(LEFT, '5H')], {
       wonRounds: [1, 0, 0, 0],
-      roundWinners: [YOU],
     });
     expect(ev).toMatchObject({ seat: PARTNER, trigger: 'stealYou' });
   });
@@ -74,7 +67,6 @@ describe('completed-round yells', () => {
     const ev = completed([play(YOU, 'AH'), play(LEFT, '2S'), play(PARTNER, '3H'), play(RIGHT, '5H')], {
       promises: [3, 0, 3, 3],
       wonRounds: [0, 1, 0, 0],
-      roundWinners: [LEFT],
     });
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'zeroBusted', priority: 100 });
   });
@@ -83,7 +75,6 @@ describe('completed-round yells', () => {
     const ev = completed([play(LEFT, '9C'), play(PARTNER, '6C'), play(RIGHT, 'AC'), play(YOU, '3C')], {
       promises: [3, 0, 3, 3],
       wonRounds: [0, 0, 0, 1],
-      roundWinners: [RIGHT],
     });
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'zeroSaved' });
   });
@@ -91,7 +82,6 @@ describe('completed-round yells', () => {
   it('a spade cuts the other side’s ace: cutAce', () => {
     const ev = completed([play(YOU, 'AH'), play(LEFT, '2S'), play(PARTNER, '3H'), play(RIGHT, '5H')], {
       wonRounds: [0, 1, 0, 0],
-      roundWinners: [LEFT],
     });
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAce' });
   });
@@ -99,43 +89,42 @@ describe('completed-round yells', () => {
   it('the Ace of spades lands: aceSpades', () => {
     const ev = completed([play(PARTNER, 'AS'), play(RIGHT, 'KS'), play(YOU, '3S'), play(LEFT, '9S')], {
       wonRounds: [0, 0, 1, 0],
-      roundWinners: [PARTNER],
     });
     expect(ev).toMatchObject({ seat: PARTNER, trigger: 'aceSpades' });
   });
 
-  it('the first spade of the deal lands in this round: firstSpade', () => {
+  it('the first spade of the deal is not a big event: no yell', () => {
     const ev = completed([play(LEFT, '9H'), play(PARTNER, '3H'), play(RIGHT, '2S'), play(YOU, '5H')], {
       wonRounds: [0, 0, 0, 1],
-      prevSpadesBroken: false,
-      roundWinners: [RIGHT],
     });
-    expect(ev).toMatchObject({ seat: RIGHT, trigger: 'firstSpade' });
+    expect(ev).toBeNull();
   });
 
-  it('a first spade that also steals your round yells the steal', () => {
-    const ev = completed([play(YOU, '9H'), play(LEFT, '3H'), play(PARTNER, '2S'), play(RIGHT, '5H')], {
+  it('topping a Queen with a King is just playing cards: no save yell', () => {
+    const ev = completed([play(RIGHT, 'QD'), play(YOU, '4D'), play(LEFT, '7D'), play(PARTNER, 'KD')], {
       wonRounds: [0, 0, 1, 0],
-      prevSpadesBroken: false,
-      roundWinners: [PARTNER],
     });
-    // You were winning with the 9: the steal is the bigger yell and wins
-    // the round's one bubble.
-    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'steal' });
+    expect(ev).toBeNull();
   });
 
-  it('three rounds in a row: streak, on the third only', () => {
-    const plays = [play(YOU, 'AH'), play(LEFT, '3H'), play(PARTNER, '5H'), play(RIGHT, '7H')];
-    const third = completed(plays, { wonRounds: [2, 0, 1, 0], roundWinners: [YOU, PARTNER, YOU], roundIndex: 2 });
-    expect(third).toMatchObject({ seat: PARTNER, trigger: 'streak' });
-    const fourth = completed(plays, { wonRounds: [3, 0, 1, 0], roundWinners: [YOU, PARTNER, YOU, YOU], roundIndex: 3 });
-    expect(fourth).toBeNull();
+  it('cutting a Queen with a spade is a big save', () => {
+    const ev = completed([play(RIGHT, 'QD'), play(YOU, '4D'), play(LEFT, '7D'), play(PARTNER, '2S')], {
+      wonRounds: [0, 0, 1, 0],
+    });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'save' });
+  });
+
+  it('winning rounds in a row is not a big event: no streak yell', () => {
+    const ev = completed([play(YOU, 'AH'), play(LEFT, '3H'), play(PARTNER, '5H'), play(RIGHT, '7H')], {
+      wonRounds: [3, 0, 1, 0],
+      roundIndex: 3,
+    });
+    expect(ev).toBeNull();
   });
 
   it('a quiet round yells nothing', () => {
     const ev = completed([play(YOU, '9H'), play(LEFT, '3H'), play(PARTNER, '5H'), play(RIGHT, '7H')], {
       wonRounds: [1, 0, 0, 0],
-      roundWinners: [YOU],
     });
     expect(ev).toBeNull();
   });
@@ -147,8 +136,6 @@ describe('mid-round yells', () => {
       plays,
       promises: P3,
       wonRounds: [0, 0, 0, 0],
-      prevSpadesBroken: true,
-      spadesBroken: true,
       roundIndex: 0,
       ...over,
     });
@@ -163,14 +150,9 @@ describe('mid-round yells', () => {
     expect(ev).toMatchObject({ seat: PARTNER, trigger: 'zeroDangerYou' });
   });
 
-  it('the first spade slams down mid-round', () => {
-    const ev = live([play(YOU, 'AH'), play(LEFT, '2S')], { prevSpadesBroken: false });
-    expect(ev).toMatchObject({ seat: LEFT, trigger: 'firstSpade' });
-  });
-
-  it('you break spades: partner reacts', () => {
-    const ev = live([play(RIGHT, 'AH'), play(YOU, '2S')], { prevSpadesBroken: false });
-    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'firstSpadeYou' });
+  it('a spade cutting an ace mid-round waits for the round to finish', () => {
+    // The cut-ace yell comes from the completed round, not mid-round.
+    expect(live([play(YOU, 'AH'), play(LEFT, '2S')])).toBeNull();
   });
 
   it('nothing mid-round on an ordinary round', () => {
@@ -194,42 +176,7 @@ describe('one yell per round', () => {
   });
 });
 
-describe('promise and deal yells', () => {
-  it('partner going zero yells the zero line', () => {
-    const g = { ...createGame({ partnerId: 'june', seed: 7, seePartnerPromise: true }), promises: [null, 3, 0, 3] };
-    expect(promiseTalk(g)).toMatchObject({ seat: PARTNER, trigger: 'promiseZero' });
-  });
-  it('a big partner promise yells the big line', () => {
-    const g = { ...createGame({ partnerId: 'dre', seed: 7, seePartnerPromise: true }), promises: [null, 3, 5, 3] };
-    expect(promiseTalk(g)).toMatchObject({ trigger: 'promiseBig' });
-  });
-  it('below Rank 5 the yell never gives the promise away', () => {
-    // Zero, big, and ordinary promises all yell the hidden line when the
-    // player can't see the partner's promise yet.
-    for (const promise of [0, 2, 5, 8]) {
-      const g = { ...createGame({ partnerId: 'dre', seed: 7 }), promises: [null, 3, promise, 3] };
-      expect(g.seePartnerPromise).toBe(false);
-      expect(promiseTalk(g)).toMatchObject({ seat: PARTNER, trigger: 'promiseHidden' });
-    }
-  });
-  it('hidden promise lines mention no number, zero, or size', () => {
-    for (const p of PARTNERS) {
-      for (const line of talkLines(p.id, 'promiseHidden')) {
-        expect(line).not.toMatch(/\b(zero|big|one|two|three|four|five|six|seven|eight|\d)\b/i);
-      }
-    }
-  });
-  it('a close game yells match point instead', () => {
-    const g = {
-      ...createGame({ partnerId: 'dre', seed: 7 }),
-      promises: [null, 3, 5, 3],
-      scores: { us: 230, them: 100 },
-      target: 250,
-      dealNumber: 3,
-    };
-    expect(promiseTalk(g)).toMatchObject({ trigger: 'matchPoint' });
-  });
-
+describe('deal yells', () => {
   const deal = (over: Partial<DealResult>): DealResult => ({
     deal: 1,
     usPromise: 7,
@@ -281,7 +228,7 @@ describe('line banks', () => {
     }
   });
   it('each partner has their own voice on the core triggers', () => {
-    const core = ['promise', 'promiseHidden', 'firstSpade', 'save', 'steal', 'zeroDanger', 'streak', 'dealMade'] as const;
+    const core = ['save', 'steal', 'zeroDanger', 'dealMade'] as const;
     for (const p of PARTNERS) {
       for (const trigger of core) {
         expect(talkLines(p.id, trigger)).not.toEqual(talkLines('nobody', trigger));
@@ -290,13 +237,13 @@ describe('line banks', () => {
   });
   it('the same moment yells the same line on a replay', () => {
     const g = createGame({ partnerId: 'theo', seed: 42 });
-    const ev = { seat: PARTNER, trigger: 'firstSpade' as const, priority: 55, roundIndex: 2 };
+    const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 2 };
     expect(lineForTalk(g, ev)).toBe(lineForTalk(g, ev));
-    expect(talkLines('theo', 'firstSpade')).toContain(lineForTalk(g, ev));
+    expect(talkLines('theo', 'save')).toContain(lineForTalk(g, ev));
   });
   it('moods match the moment', () => {
     expect(talkMood('save')).toBe('happy');
     expect(talkMood('zeroDanger')).toBe('wince');
-    expect(talkMood('promise')).toBeNull();
+    expect(talkMood('cutAce')).toBe('happy');
   });
 });
