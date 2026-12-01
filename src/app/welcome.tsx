@@ -4,11 +4,9 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { IMAGES } from '../assets/images';
-import { Avatar, BtnP, BtnS, DevBadge, Pix, Screen, T, Wordmark, usePalette } from '../components/ui';
+import { BtnP, BtnS, DevBadge, Screen, T, Wordmark, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { EXPERIENCE_LEVELS, experienceDef, type ExperienceLevel } from '../constants/experience';
-import { PARTNERS } from '../constants/partners';
 import { useApp } from '../state/store';
 
 export default function Welcome() {
@@ -23,7 +21,7 @@ export default function Welcome() {
   };
 
   return (
-    <Screen contentStyle={{ paddingTop: 22, gap: 10 }}>
+    <Screen contentStyle={{ paddingTop: 96, gap: 10 }}>
       <View style={{ alignItems: 'center', gap: 2 }}>
         <T px size={34} center color={pal.tomato}>
           WELCOME!
@@ -34,16 +32,6 @@ export default function Welcome() {
       <T size={14} center>
         Spades with the family — pick a partner and play.
       </T>
-
-      {/* Backyard scene with the family */}
-      <View style={{ marginHorizontal: -16, height: 132, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
-        <Pix uri={IMAGES.scene} size={432} h={279} style={{ position: 'absolute', top: -64 }} label="Backyard picnic table with string lights" />
-        <View style={{ marginTop: 18, flexDirection: 'row', gap: 6 }}>
-          {PARTNERS.slice(0, 6).map((p) => (
-            <Avatar key={p.id} stem={p.portrait} size={44} />
-          ))}
-        </View>
-      </View>
       <T size={13} center>
         9 family members. Everyone plays their own way.
       </T>
