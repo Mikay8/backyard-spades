@@ -8,7 +8,15 @@ import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth } from './Scaled';
 import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots } from './ui';
 
-export const TopBar: React.FC<{ us: number; them: number; deal: number; target: number; onPause?: () => void; onClose?: () => void }> = ({ us, them, deal, target, onPause, onClose }) => (
+export const TopBar: React.FC<{
+  us: number;
+  them: number;
+  deal: number;
+  target: number;
+  onPause?: () => void;
+  onClose?: () => void;
+  onSettings?: () => void;
+}> = ({ us, them, deal, target, onPause, onClose, onSettings }) => (
   <View style={{ height: 60, paddingHorizontal: 12, paddingTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
@@ -19,13 +27,11 @@ export const TopBar: React.FC<{ us: number; them: number; deal: number; target: 
         <Bar pct={(100 * us) / target} height={10} style={{ flex: 1 }} label={`You, toward ${target}`} />
         <Bar pct={(100 * them) / target} kind="them" height={10} style={{ flex: 1 }} label={`Them, toward ${target}`} />
       </View>
-    </View>
-    <View style={{ width: 62, alignItems: 'flex-end' }}>
-      <T px size={9}>
-        DEAL {deal}
+      <T size={10} center style={{ marginTop: 2 }}>
+        Deal {deal} • to {target}
       </T>
-      <T size={10}>to {target}</T>
     </View>
+    {onSettings ? <IconBtn icon="gear" label="Settings" onPress={onSettings} /> : <View style={{ width: 44 }} />}
   </View>
 );
 
@@ -145,7 +151,7 @@ export const TableScene: React.FC<{
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'p-nbrL' }} info={left} left={8} />
     <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'p-nbrR' }} info={right} left={298} />
     {plays.map((p) => (
-      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat] }}>
+      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
       </View>
     ))}

@@ -50,9 +50,11 @@ export const shuffle = <T,>(arr: T[]): T[] => {
 };
 
 /** Sort by suit (clubs, diamonds, hearts, spades last) then rank high to low. */
+/** Hand order: suits alternate colour (♦ ♣ ♥ ♠, spades last on the right),
+ *  each suit low to high (2 … A). */
 export const sortHand = (hand: Card[]): Card[] => {
-  const suitOrder: Record<Suit, number> = { C: 0, D: 1, H: 2, S: 3 };
-  return [...hand].sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || b.rank - a.rank);
+  const suitOrder: Record<Suit, number> = { D: 0, C: 1, H: 2, S: 3 };
+  return [...hand].sort((a, b) => suitOrder[a.suit] - suitOrder[b.suit] || a.rank - b.rank);
 };
 
 /** Does card `a` beat card `b` in a round led with `ledSuit`? Spades beat everything. */

@@ -108,8 +108,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   // Music sits low as ambience; effects a little louder so they read over it.
-  musicVolume: 4,
-  sfxVolume: 7,
+  musicVolume: 2,
+  sfxVolume: 4,
   haptics: true,
   reducedMotion: false,
   colourVision: false,

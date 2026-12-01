@@ -1,15 +1,14 @@
 // Background music and sound effects. Mounted once in the root layout so the
-// music keeps playing across screen changes: the menu track loops everywhere
-// except the game table and tutorial, which loop the game-play track.
+// one music track (game-play.mp3) loops without a break across every screen.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { usePathname } from 'expo-router';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useApp } from '../state/store';
 
-const MENU_MUSIC = require('../assets/music/menu-music.mp3');
 const GAME_MUSIC = require('../assets/music/game-play.mp3');
-const CARD_DEAL = require('../assets/sounds/card-deal.mp3');
+// card-deal.wav is card-deal.mp3 with the ~55ms of silence before the snap cut
+// off, so the sound lands with the card (a WAV also has no MP3 decoder delay).
+const CARD_DEAL = require('../assets/sounds/card-deal.wav');
 const BUTTON_CLICK = require('../assets/sounds/button-click.mp3');
 
 export type Sfx = 'card' | 'click';
@@ -18,14 +17,32 @@ export type Sfx = 'card' | 'click';
  *  from step to step (ears hear loudness roughly logarithmically). */
 export const gainFor = (step: number): number => Math.pow(Math.max(0, Math.min(10, step)) / 10, 2);
 
+// Each sound effect gets a few players used in turn. A player rewinds itself
+// as soon as it finishes, so the next play() starts instantly; rewinding right
+// before playing is async on phones and made the sound land late or stutter.
+const VOICES = 3;
+type Voices = { next: number; list: AudioPlayer[] };
+const makeVoices = (source: number): Voices => ({
+  next: 0,
+  list: Array.from({ length: VOICES }, () => {
+    const p = createAudioPlayer(source);
+    p.addListener('playbackStatusUpdate', (st) => {
+      if (st.didJustFinish) void p.seekTo(0).catch(() => undefined);
+    });
+    return p;
+  }),
+});
+
 // One set of players for the app's lifetime, created on first use (inside an
 // effect, so the static web render never touches audio).
-let players: { menu: AudioPlayer; game: AudioPlayer; card: AudioPlayer; click: AudioPlayer } | null = null;
+let players: { music: AudioPlayer; sfx: Record<Sfx, Voices> } | null = null;
 const getPlayers = () => {
   if (!players) {
-    players = { menu: createAudioPlayer(MENU_MUSIC), game: createAudioPlayer(GAME_MUSIC), card: createAudioPlayer(CARD_DEAL), click: createAudioPlayer(BUTTON_CLICK) };
-    players.menu.loop = true;
-    players.game.loop = true;
+    players = {
+      music: createAudioPlayer(GAME_MUSIC),
+      sfx: { card: makeVoices(CARD_DEAL), click: makeVoices(BUTTON_CLICK) },
+    };
+    players.music.loop = true;
   }
   return players;
 };
@@ -35,15 +52,11 @@ const SfxContext = createContext<(s: Sfx) => void>(() => undefined);
 /** Returns a function that plays a sound effect at the player's chosen volume. */
 export const useSfx = () => useContext(SfxContext);
 
-const GAME_ROUTES = ['/game', '/tutorial'];
-
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { settings } = useApp();
-  const pathname = usePathname();
   // Only silence for real backgrounding: at launch iOS can report 'unknown'.
   const [active, setActive] = useState(AppState.currentState !== 'background');
 
-  const track = GAME_ROUTES.some((r) => pathname.startsWith(r)) ? 'game' : 'menu';
   const musicGain = settings.sound && active ? gainFor(settings.musicVolume) : 0;
   const sfxGain = settings.sound ? gainFor(settings.sfxVolume) : 0;
 
@@ -58,17 +71,14 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => sub.remove();
   }, []);
 
-  // Start the current track and pause the other. Called again whenever the
-  // volume changes so dragging up from 0 starts the music.
+  // Start (or pause) the music. Called again whenever the volume changes so
+  // dragging up from 0 starts it.
   const syncMusic = useCallback(() => {
-    const { menu, game } = getPlayers();
-    const on = track === 'game' ? game : menu;
-    const off = track === 'game' ? menu : game;
-    off.pause();
-    on.volume = musicGain;
-    if (musicGain > 0) on.play();
-    else on.pause();
-  }, [track, musicGain]);
+    const { music } = getPlayers();
+    music.volume = musicGain;
+    if (musicGain > 0) music.play();
+    else music.pause();
+  }, [musicGain]);
 
   useEffect(() => {
     syncMusic();
@@ -92,9 +102,13 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const playSfx = useCallback(
     (s: Sfx) => {
       if (sfxGain <= 0) return;
-      const p = getPlayers()[s];
+      const v = getPlayers().sfx[s];
+      const p = v.list[v.next];
+      v.next = (v.next + 1) % v.list.length;
       p.volume = sfxGain;
-      void p.seekTo(0).catch(() => undefined);
+      // Normally already rewound when it finished; only rewind here if this
+      // voice is somehow still mid-sound.
+      if (p.playing || p.currentTime > 0) void p.seekTo(0).catch(() => undefined);
       p.play();
     },
     [sfxGain],
