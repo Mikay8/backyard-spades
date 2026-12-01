@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { goBack } from '../navigation';
 import { BtnS, CoinsPill, DevBadge, Frame, Header, ItemIcon, Panel, Screen, T, Toast } from '../components/ui';
-import { ITEMS, boostLabel, partnerFirstName, type ItemDef } from '../constants/items';
+import { ITEMS, boostLabel, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { useApp, type Profile } from '../state/store';
 
 /** How many of a one-use item you have. */
@@ -36,7 +36,11 @@ export default function Shed() {
     const stock = stockOf(profile, it);
     const owned = !it.once && !!profile.items[it.id];
     const wornBy = Object.keys(profile.equip).find((k) => profile.equip[k] === it.id);
-    const canAfford = profile.coins >= it.price;
+    const price = itemPrice(it, profile.partnerStats);
+    // Family Favourite chemistry halves a partner's signature item. The
+    // button shows it (old price struck through) — no extra note on the card.
+    const discounted = price < it.price;
+    const canAfford = profile.coins >= price;
     const status = it.once
       ? `You have ${stock} ${it.lucky ? (stock === 1 ? 'clover' : 'clovers') : it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : stock === 1 ? 'peek' : 'peeks'}`
       : owned
@@ -44,7 +48,13 @@ export default function Shed() {
           ? `Owned · on ${partnerFirstName(wornBy)}`
           : 'Owned · not on anyone yet'
         : '';
-    const label = owned ? 'Owned' : canAfford ? `Buy — ${it.price}` : 'Get Coins';
+    const label = owned
+      ? 'Owned'
+      : canAfford
+        ? discounted
+          ? `Buy — ${price}, was ${it.price}`
+          : `Buy — ${price}`
+        : 'Get Coins';
     return (
       <Panel key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }}>
         <Frame size={48}>
@@ -70,12 +80,22 @@ export default function Shed() {
           label={label}
           size={13}
           disabled={owned}
-          style={{ width: 96, minHeight: 44, paddingHorizontal: 6 }}
+          style={{ width: discounted && canAfford ? 112 : 96, minHeight: 44, paddingHorizontal: 6 }}
           onPress={() => {
             if (!canAfford) router.push('/coins');
             else if (buyItem(it.id)) setToast(`${it.name} is yours.`);
           }}
-        />
+        >
+          {discounted && canAfford && !owned ? (
+            <T x size={13} center>
+              Buy —{' '}
+              <T x size={13} style={{ textDecorationLine: 'line-through', opacity: 0.55 }}>
+                {it.price}
+              </T>{' '}
+              {price}
+            </T>
+          ) : undefined}
+        </BtnS>
       </Panel>
     );
   };

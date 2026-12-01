@@ -81,6 +81,13 @@ export interface AiContext {
   zeroTargets?: number[];
   /** Finished rounds this deal (Expert reads who has run out of a suit). */
   rounds?: Play[][];
+  /** Chemistry level with the human partner, 0–3 (partner seat only).
+   *  1+ reads signals; 2+ covers go-zeros and never steals a covered card. */
+  chemistryLevel?: number;
+  /** Rounds this seat still needs to reach its own promise (partner seat). */
+  partnerNeedsRounds?: number;
+  /** Suit the human showed strength in (won a round with a King/Ace). */
+  signalSuit?: Suit | null;
 }
 
 /** Suits each seat has shown out of (didn't follow when it was led). */
@@ -218,6 +225,13 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   // Team already made its promise and this seat avoids extras: lead low.
   if (ctx.teamMadePromise && chance(u(traits.avoidsExtras), rand)) return lowest(legal);
 
+  // In Sync: your partner is going zero — lead a sure winner yourself so
+  // they can duck under it instead of being forced to take the round.
+  if ((ctx.chemistryLevel ?? 0) >= 2 && ctx.partnerGoingZero) {
+    const bosses = side.filter((c) => isBoss(c, ctx.hand, played));
+    return bosses.length > 0 ? highest(bosses) : highest(side);
+  }
+
   // Low Saves Spades → leads spades as soon as they're allowed.
   if (spades.length > 0 && chance(1 - u(traits.savesSpades), rand)) return highest(spades);
 
@@ -242,6 +256,12 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
     const bosses = side.filter((c) => isBoss(c, ctx.hand, played));
     // Hard cashes them often (more with Leads Strong); Expert always does.
     if (bosses.length > 0 && (skill === 'expert' || chance(0.5 + u(traits.leadsStrong) / 2, rand))) return highest(bosses);
+  }
+  // Getting Along: lead low in the suit your partner signalled strength
+  // in, so they can win it with the big card they showed you.
+  if ((ctx.chemistryLevel ?? 0) >= 1 && ctx.signalSuit) {
+    const signalled = side.filter((c) => c.suit === ctx.signalSuit);
+    if (signalled.length > 0) return lowest(signalled);
   }
   // Leads Strong → high card, otherwise low.
   if (chance(u(traits.leadsStrong), rand)) return highest(side);
@@ -271,8 +291,9 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Going zero: highest card that still loses, else the lowest card.
   if (ctx.goingZero) return loses.length > 0 ? highest(loses) : lowest(legal);
 
-  // Hard+: partner went zero and is winning this round — take it off them.
-  if (smart && ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin;
+  // Hard+ (or In Sync chemistry): partner went zero and is winning this
+  // round — take it off them.
+  if ((smart || (ctx.chemistryLevel ?? 0) >= 2) && ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin;
 
   // Expert: a go-zero opponent is winning this round — leave it with them.
   if (skill === 'expert' && ctx.currentWinnerSeat !== null && ctx.zeroTargets?.includes(ctx.currentWinnerSeat)) {
@@ -284,6 +305,13 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Won't Steal Your Win: partner has it covered → usually play low.
   if (partnerWinning) {
+    // In Sync: never take a round your partner has covered — unless you
+    // still need rounds for your own promise and time is running out.
+    if ((ctx.chemistryLevel ?? 0) >= 2) {
+      const needs = ctx.partnerNeedsRounds ?? 0;
+      if (lowestWin && needs > 0 && ctx.roundsLeft <= needs + 1) return lowestWin;
+      return discard;
+    }
     if (lowestWin && chance(1 - u(traits.wontSteal), rand)) return lowestWin;
     return discard;
   }

@@ -25,7 +25,19 @@ import {
   type PartnerDef,
   xpForRank,
 } from '../constants/partners';
-import { effectiveStats, itemById } from '../constants/items';
+import { effectiveStats, itemById, itemPrice } from '../constants/items';
+import {
+  EMPTY_PARTNER_STATS,
+  applyDayStreak,
+  applyGameToStats,
+  chemistryLevel,
+  chemistryLevelName,
+  computeChemistryGain,
+  dayKey,
+  seedPartnerStats,
+  type ChemistryGainLine,
+  type PartnerStatsRecord,
+} from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
@@ -49,6 +61,8 @@ export interface Profile {
   gamesPlayed: number;
   wins: number;
   gamesWithPartner: Record<string, { played: number; won: number }>;
+  /** Per-partner record + chemistry (seeded from gamesWithPartner on old saves). */
+  partnerStats: Record<string, PartnerStatsRecord>;
   lastGame: LastGame | null;
   tutorialDone: boolean;
   /** Shed items owned (id → true). */
@@ -73,6 +87,7 @@ export const EMPTY_PROFILE: Profile = {
   gamesPlayed: 0,
   wins: 0,
   gamesWithPartner: {},
+  partnerStats: {},
   lastGame: null,
   tutorialDone: false,
   items: {},
@@ -145,6 +160,18 @@ export interface GameResult {
   newlyBuyable: PartnerDef[];
   /** Difficulty the game was played at (sets the win Coins). */
   difficulty: Difficulty;
+  /** Chemistry earned with this partner, for the result screen. */
+  chemistry: {
+    from: number;
+    to: number;
+    total: number;
+    lines: ChemistryGainLine[];
+    capped: boolean;
+    leveled: boolean;
+    levelName: string;
+  };
+  /** Family Favourite win bonus included in coinsEarned (0 when none). */
+  favouriteBonus: number;
 }
 
 /** Points needed to win a game with these settings. */
@@ -214,12 +241,20 @@ export const useApp = (): AppContextValue => {
   return ctx;
 };
 
-export const partnerReviewLines = (g: GameState): { line1: string; line2: string | null } => {
+export const partnerReviewLines = (
+  g: GameState,
+  stats?: PartnerStatsRecord,
+): { line1: string; line2: string | null } => {
   const partner = partnerById(g.partnerId);
   const promised = g.dealHistory.reduce((s, d) => s + d.partnerPromise, 0);
   const won = g.dealHistory.reduce((s, d) => s + d.partnerWon, 0);
   const line1 = `${partner.name.split(' ')[0]} promised ${promised}, won ${won}.`;
   let line2: string | null = null;
+  // Family Favourite: the review turns personal.
+  if (stats && stats.chemistry >= 80) {
+    line2 = `${partner.name.split(' ')[0]} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
+    return { line1, line2 };
+  }
   if (g.partnerId === 'grandma' && g.partnerStats.ledLow > 0) {
     line2 = `Grandma led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
@@ -256,11 +291,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const items = { ...(p.items ?? {}) };
         delete items.clover;
         const equip = Object.fromEntries(Object.entries(p.equip ?? {}).filter(([, it]) => it !== 'clover'));
+        // Chemistry arrived after gamesWithPartner: seed each partner's
+        // record from the old tally so nobody's history is lost.
+        const partnerStats: Record<string, PartnerStatsRecord> = { ...(p.partnerStats ?? {}) };
+        for (const [id, t] of Object.entries(p.gamesWithPartner ?? {})) {
+          if (!partnerStats[id]) partnerStats[id] = seedPartnerStats(t.played, t.won);
+        }
         setProfile({
           ...EMPTY_PROFILE,
           ...p,
           items,
           equip,
+          partnerStats,
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
@@ -297,14 +339,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rank = rankForXp(profileRef.current.xp);
       setResult(null);
       const p = profileRef.current;
+      const chem = p.partnerStats[partnerId]?.chemistry ?? 0;
       setGameState(
         createGame({
           partnerId,
-          seePartnerPromise: rank >= 5,
+          // Rank 5 shows every partner's promise; In Sync chemistry shows
+          // this partner's from Rank 3.
+          seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
+          chemistryLevel: chemistryLevel(chem),
         }),
       );
     },
@@ -321,9 +367,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const goZeroBonus = won && g.playerWentZeroClean;
       const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
       const winCoins = difficultyDef(g.difficulty).winCoins;
-      const coinsEarned = (won ? winCoins : LOSS_COINS) + (goZeroBonus ? GO_ZERO_WIN_COINS_BONUS : 0);
+      // Chemistry: fold the game into this partner's record. The Family
+      // Favourite bonus uses the level the game started at.
+      const prevStats = p.partnerStats[g.partnerId] ?? EMPTY_PARTNER_STATS;
+      const favouriteBonus = won && prevStats.chemistry >= 80 ? 5 : 0;
+      const coinsEarned =
+        (won ? winCoins : LOSS_COINS) + (goZeroBonus ? GO_ZERO_WIN_COINS_BONUS : 0) + favouriteBonus;
       const rankAfter = rankForXp(p.xp + xpEarned);
-      const { line1, line2 } = partnerReviewLines(g);
+      const { stats: streaked, loyalty } = applyDayStreak(prevStats, dayKey(new Date()));
+      const chemInput = {
+        won,
+        difficulty: g.difficulty,
+        deals: g.dealHistory,
+        // Round moments were counted live into PartnerGameStats as each
+        // round finished — never replayed here (`rounds` is this-deal-only).
+        events: {
+          bigSaves: g.partnerStats.bigSaves,
+          zeroSaves: g.partnerStats.zeroSaves,
+          zeroCovered: g.partnerStats.zeroCovered,
+          steals: g.partnerStats.stole,
+        },
+        margin: g.scores.us - g.scores.them,
+        loyalty,
+        partnerName: partnerById(g.partnerId).name.split(' ')[0],
+      };
+      const gain = computeChemistryGain(chemInput);
+      const nextStats = applyGameToStats(streaked, chemInput, gain);
+      const { line1, line2 } = partnerReviewLines(g, nextStats);
       const unlocked: PartnerDef[] = [];
       // Partners whose rank gate was crossed by this game and are not yet owned.
       for (const def of PARTNERS) {
@@ -342,6 +412,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...p.gamesWithPartner,
           [g.partnerId]: { played: withPartner.played + 1, won: withPartner.won + (won ? 1 : 0) },
         },
+        partnerStats: { ...p.partnerStats, [g.partnerId]: nextStats },
         lastGame: {
           partnerId: g.partnerId,
           won,
@@ -367,6 +438,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         playerWentZeroClean: g.playerWentZeroClean,
         newlyBuyable: unlocked,
         difficulty: g.difficulty,
+        chemistry: {
+          from: prevStats.chemistry,
+          to: nextStats.chemistry,
+          total: gain.total,
+          lines: gain.lines,
+          capped: gain.capped,
+          leveled: chemistryLevel(nextStats.chemistry) > chemistryLevel(prevStats.chemistry),
+          levelName: chemistryLevelName(nextStats.chemistry),
+        },
+        favouriteBonus,
       };
       setResult(res);
       setLastResult(res);
@@ -412,15 +493,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (itemId: string): boolean => {
       const p = profileRef.current;
       const item = itemById(itemId);
-      if (!item || p.coins < item.price) return false;
+      if (!item) return false;
+      const price = itemPrice(item, p.partnerStats);
+      if (p.coins < price) return false;
       if (item.once) {
         const stock =
           item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : { mirror: p.mirror + 1 };
-        saveProfile({ ...p, coins: p.coins - item.price, ...stock });
+        saveProfile({ ...p, coins: p.coins - price, ...stock });
         return true;
       }
       if (p.items[itemId]) return true;
-      saveProfile({ ...p, coins: p.coins - item.price, items: { ...p.items, [itemId]: true } });
+      saveProfile({ ...p, coins: p.coins - price, items: { ...p.items, [itemId]: true } });
       return true;
     },
     [saveProfile],

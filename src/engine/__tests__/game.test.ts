@@ -251,6 +251,61 @@ describe('seeded AI', () => {
   });
 });
 
+describe('live partner counters (chemistry stats)', () => {
+  // One-card deals so a whole deal finishes in four plays. Deal 1 has a
+  // partner big save; deal 2 has none. The counter must survive into
+  // deal 2 even though `rounds` resets — counting by replaying rounds at
+  // game end would lose the deal-1 save, which is the bug this guards.
+  const oneCardDeal = (
+    g: ReturnType<typeof createGame>,
+    hands: string[][],
+    promises: number[],
+    leader: number,
+  ) => ({
+    ...g,
+    phase: 'play' as const,
+    hands: hands.map((h) => h.map(parseCard)),
+    promises,
+    leaderSeat: leader,
+    turnSeat: leader,
+    currentPlays: [],
+    playedCards: [],
+    rounds: [],
+    wonRounds: [0, 0, 0, 0],
+    spadesBroken: false,
+    lastRoundWinner: null,
+    lastRoundPlays: [],
+  });
+
+  it('a big save in an earlier deal is still counted after later deals', () => {
+    let g = createGame({ partnerId: 'dre', seed: 3, target: 500 });
+    // Deal 1: Left leads KH, partner cuts with 2S — a big save.
+    g = oneCardDeal(g, [['3H'], ['KH'], ['2S'], ['5H']], [3, 3, 3, 3], LEFT);
+    g = playCard(g, LEFT, parseCard('KH'));
+    g = playCard(g, PARTNER, parseCard('2S'));
+    g = playCard(g, RIGHT, parseCard('5H'));
+    g = playCard(g, YOU, parseCard('3H'));
+    expect(g.phase).toBe('dealScore');
+    expect(g.partnerStats.bigSaves).toBe(1);
+    expect(g.rounds).toHaveLength(1);
+
+    g = nextDeal(g);
+    expect(g.dealNumber).toBe(2);
+    expect(g.rounds).toEqual([]); // replay would see nothing of deal 1 now
+    expect(g.partnerStats.bigSaves).toBe(1); // the live counter remembers
+
+    // Deal 2: a quiet round, no save, no steal.
+    g = oneCardDeal(g, [['AH'], ['2H'], ['3H'], ['4H']], [1, 1, 1, 1], YOU);
+    g = playCard(g, YOU, parseCard('AH'));
+    g = playCard(g, LEFT, parseCard('2H'));
+    g = playCard(g, PARTNER, parseCard('3H'));
+    g = playCard(g, RIGHT, parseCard('4H'));
+    expect(g.dealHistory).toHaveLength(2);
+    expect(g.partnerStats.bigSaves).toBe(1);
+    expect(g.partnerStats.stole).toBe(0);
+  });
+});
+
 describe('random opponents from the cast', () => {
   it('two different opponents, never your partner, drawn from the whole cast', () => {
     const seen = new Set<string>();

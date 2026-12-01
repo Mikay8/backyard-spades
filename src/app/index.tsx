@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
-import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
+import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpIntoRank } from '../constants/partners';
 import { ITEMS } from '../constants/items';
@@ -59,9 +59,13 @@ export default function Home() {
       {/* Backyard scene, partner framed at the table */}
       <View style={{ marginHorizontal: -16, height: 142, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
         <Pix uri={IMAGES.scene} size={432} h={279} style={{ position: 'absolute', top: -64 }} label="Backyard picnic table with string lights" />
-        <View style={{ marginTop: 23 }}>
+        <View style={{ marginTop: 23, alignItems: 'center' }}>
           <Frame stem={picked.portrait} size={80} item={profile.equip[picked.id]} label={`Your partner, ${picked.name}`} />
         </View>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+        <T size={13}>Playing with {picked.name.split(' ')[0]}</T>
+        <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} />
       </View>
 
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
