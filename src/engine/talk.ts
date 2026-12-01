@@ -162,11 +162,22 @@ export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
   return best(out);
 };
 
-/** Your partner's opening yell for a deal. */
+/** Your partner's opening yell for a deal. Below Rank 5 the partner's
+ *  promise is hidden from the player (seePartnerPromise), so the yell
+ *  stays in character without giving it away — no number, no zero, no
+ *  "big promise". The match-point yell reveals nothing and always plays. */
 export const promiseTalk = (state: GameState): TalkEvent => {
   const close = state.dealNumber > 1 && Math.max(state.scores.us, state.scores.them) >= state.target - 30;
   const promise = state.promises[PARTNER] ?? 0;
-  const trigger: TalkTrigger = close ? 'matchPoint' : promise === 0 ? 'promiseZero' : promise >= 5 ? 'promiseBig' : 'promise';
+  const trigger: TalkTrigger = close
+    ? 'matchPoint'
+    : !state.seePartnerPromise
+      ? 'promiseHidden'
+      : promise === 0
+        ? 'promiseZero'
+        : promise >= 5
+          ? 'promiseBig'
+          : 'promise';
   return { seat: PARTNER, trigger, priority: 30, roundIndex: -1 };
 };
 

@@ -8,6 +8,9 @@ export type TalkTrigger =
   | 'promise'
   | 'promiseBig'
   | 'promiseZero'
+  /** Promise-phase yell below Rank 5: ready and in character, but it must
+   *  not give away the partner's promise (no number, no zero, no "big"). */
+  | 'promiseHidden'
   | 'matchPoint'
   | 'firstSpade'
   | 'firstSpadeYou'
@@ -38,6 +41,7 @@ export const TALK_TRIGGERS: TalkTrigger[] = [
   'promise',
   'promiseBig',
   'promiseZero',
+  'promiseHidden',
   'matchPoint',
   'firstSpade',
   'firstSpadeYou',
@@ -72,6 +76,7 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   promise: ['I’ve got a good feeling about this deal.', 'Steady now. We’ve got this.'],
   promiseBig: ['Big promise. Big plans.', 'Going big this deal — watch.'],
   promiseZero: ['Going zero. Wish me luck.', 'Zero for me. No rounds at all.'],
+  promiseHidden: ['Ready when you are. Make your promise.', 'Cards in hand. Let’s play a good deal.'],
   matchPoint: ['This deal could finish it. Deep breaths.', 'So close now. Every round counts.'],
   firstSpade: ['Spades are open!', 'There it is — first spade down.'],
   firstSpadeYou: ['Nice — spades are open now.', 'You opened the spades. Good.'],
@@ -105,6 +110,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['I’ll promise two, baby. Steady and sure.', 'Two for Grandma. No fuss.'],
     promiseBig: ['Well now. Grandma is feeling bold today.'],
     promiseZero: ['Zero? Alright, baby. Grandma will try.'],
+    promiseHidden: ['Grandma’s ready, baby. Your turn to promise.', 'Steady now. Grandma’s got her cards.'],
     matchPoint: ['Oh my. This could be the one, baby.'],
     firstSpade: ['Oh! A spade. There we go.', 'Was that a spade? Good, good.'],
     firstSpadeYou: ['You opened the spades, baby. Smart.'],
@@ -135,6 +141,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Four. Easy. Watch me.', 'I promise big. That’s just how Dre plays.'],
     promiseBig: ['Big promise, big Dre energy. Let’s go.'],
     promiseZero: ['Zero? Dre? …Fine. Zero. Watch this.'],
+    promiseHidden: ['Dre’s locked in. Make your promise.', 'Dre came ready. Your move.'],
     matchPoint: ['Match point, baby. Dre time.'],
     firstSpade: ['Spades open! Now we cookin’.', 'First spade — Dre style.'],
     firstSpadeYou: ['You opened spades? Now we’re talking.'],
@@ -165,6 +172,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Three. I’ve counted twice.', 'Three. The count says three.'],
     promiseBig: ['A big promise. The numbers support it.'],
     promiseZero: ['Zero. Low cards, carefully counted.'],
+    promiseHidden: ['Counted and ready. Your promise.', 'Marcus is ready when you are.'],
     matchPoint: ['Close game. Every card matters now.'],
     firstSpade: ['Spades are open. Counting from here.', 'First spade noted. Twelve to go.'],
     firstSpadeYou: ['Spades open. I’ll count from here.'],
@@ -195,6 +203,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Three — and I’m coming out swinging.', 'Three. Spades early, promise kept.'],
     promiseBig: ['Big promise. Theo brings the heat.'],
     promiseZero: ['Zero? Theo? …Okay. Zero. Deep breaths.'],
+    promiseHidden: ['Theo’s ready! Make your promise!', 'Locked in. Let’s deal.'],
     matchPoint: ['This could end it. Theo is locked in.'],
     firstSpade: ['BOOM. Spades early, baby!', 'Spades out fast. That’s Theo.'],
     firstSpadeYou: ['You opened spades? Theo approves.'],
@@ -225,6 +234,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['I got nothing — going zero!', 'Zero for June. I mean it this time.'],
     promiseBig: ['Big promise? June is feeling spicy.'],
     promiseZero: ['I got nothing — going zero!', 'Zero. June lives for this.'],
+    promiseHidden: ['June’s ready! Promise time!', 'June has her cards. Your turn!'],
     matchPoint: ['Close game. June is holding her breath.'],
     firstSpade: ['A spade? Fine, fine — not mine though.', 'Spades open. June stays low.'],
     firstSpadeYou: ['Spades open. June will stay out of the way.'],
@@ -255,6 +265,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Three. Mama’s got a plan.', 'Three, sweetheart. We’ll be fine.'],
     promiseBig: ['Big promise. Mama can handle it.'],
     promiseZero: ['Zero for Mama. Quiet and careful.'],
+    promiseHidden: ['Mama’s ready, sweetheart. Your promise.', 'All set, baby. Your turn.'],
     matchPoint: ['Close now, sweetheart. Stay calm.'],
     firstSpade: ['Spades open, sweetheart. Stay sharp.', 'First spade down. Mama noted it.'],
     firstSpadeYou: ['You opened spades. Good, sweetheart.'],
@@ -285,6 +296,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Three. No more, no less.', 'Three. Dad counted. Twice.'],
     promiseBig: ['Big promise. Dad will keep it tidy.'],
     promiseZero: ['Zero. Dad can do quiet.'],
+    promiseHidden: ['Dad’s ready. Your promise.', 'Cards counted. Ready when you are.'],
     matchPoint: ['Close game. Dad stays calm.'],
     firstSpade: ['Spade’s out. Now we play careful.', 'First spade noted. Easy does it.'],
     firstSpadeYou: ['Spades open. Careful from here.'],
@@ -315,6 +327,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Four! Or zero. One of those!', 'Mae promises… something big!'],
     promiseBig: ['BIG promise! Mae energy!'],
     promiseZero: ['Zero! Mae loves a dare!'],
+    promiseHidden: ['Mae’s ready! Promise time!', 'Mae has cards! Your turn!'],
     matchPoint: ['SO close! Mae is bouncing!'],
     firstSpade: ['Spades! Chaos time!', 'First spade! Mae did that!'],
     firstSpadeYou: ['Spades open! Chaos time!'],
@@ -345,6 +358,7 @@ const VOICES: Record<string, LineBank> = {
     promise: ['Three. Was that hearts? Three.', 'Three. The old pro has spoken.'],
     promiseBig: ['Big promise. Grandpa still has it.'],
     promiseZero: ['Zero. Grandpa has done this before.'],
+    promiseHidden: ['Grandpa’s ready. Your promise.', 'Was that hearts? …Ready.'],
     matchPoint: ['Close game. Grandpa has seen closer.'],
     firstSpade: ['Was that a spade? …Good. As planned.', 'First spade. Right on schedule.'],
     firstSpadeYou: ['Spades open. Good. As planned.'],

@@ -196,12 +196,28 @@ describe('one yell per round', () => {
 
 describe('promise and deal yells', () => {
   it('partner going zero yells the zero line', () => {
-    const g = { ...createGame({ partnerId: 'june', seed: 7 }), promises: [null, 3, 0, 3] };
+    const g = { ...createGame({ partnerId: 'june', seed: 7, seePartnerPromise: true }), promises: [null, 3, 0, 3] };
     expect(promiseTalk(g)).toMatchObject({ seat: PARTNER, trigger: 'promiseZero' });
   });
   it('a big partner promise yells the big line', () => {
-    const g = { ...createGame({ partnerId: 'dre', seed: 7 }), promises: [null, 3, 5, 3] };
+    const g = { ...createGame({ partnerId: 'dre', seed: 7, seePartnerPromise: true }), promises: [null, 3, 5, 3] };
     expect(promiseTalk(g)).toMatchObject({ trigger: 'promiseBig' });
+  });
+  it('below Rank 5 the yell never gives the promise away', () => {
+    // Zero, big, and ordinary promises all yell the hidden line when the
+    // player can't see the partner's promise yet.
+    for (const promise of [0, 2, 5, 8]) {
+      const g = { ...createGame({ partnerId: 'dre', seed: 7 }), promises: [null, 3, promise, 3] };
+      expect(g.seePartnerPromise).toBe(false);
+      expect(promiseTalk(g)).toMatchObject({ seat: PARTNER, trigger: 'promiseHidden' });
+    }
+  });
+  it('hidden promise lines mention no number, zero, or size', () => {
+    for (const p of PARTNERS) {
+      for (const line of talkLines(p.id, 'promiseHidden')) {
+        expect(line).not.toMatch(/\b(zero|big|one|two|three|four|five|six|seven|eight|\d)\b/i);
+      }
+    }
   });
   it('a close game yells match point instead', () => {
     const g = {
@@ -265,7 +281,7 @@ describe('line banks', () => {
     }
   });
   it('each partner has their own voice on the core triggers', () => {
-    const core = ['promise', 'firstSpade', 'save', 'steal', 'zeroDanger', 'streak', 'dealMade'] as const;
+    const core = ['promise', 'promiseHidden', 'firstSpade', 'save', 'steal', 'zeroDanger', 'streak', 'dealMade'] as const;
     for (const p of PARTNERS) {
       for (const trigger of core) {
         expect(talkLines(p.id, trigger)).not.toEqual(talkLines('nobody', trigger));

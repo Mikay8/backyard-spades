@@ -39,6 +39,11 @@ import { loseFloor } from '../engine/scoring';
 // Pause before each computer player's card — short enough to keep games moving,
 // long enough to see who played what.
 const AI_DELAY_MS = 450;
+// How long a table-talk yell stays up: long enough to read at a glance
+// without the next round playing under it for long. The promise yell gets
+// longer because you're reading your hand at the same time.
+const TALK_MS = 2400;
+const PROMISE_TALK_MS = 4000;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Game() {
@@ -133,7 +138,7 @@ export default function Game() {
       if (promiseTalkDealRef.current !== game.dealNumber) {
         promiseTalkDealRef.current = game.dealNumber;
         shownTalkRef.current = null;
-        showTalk(game, promiseTalk(game), 3400);
+        showTalk(game, promiseTalk(game), PROMISE_TALK_MS);
       }
       return;
     }
@@ -154,7 +159,7 @@ export default function Game() {
         roundWinners: game.rounds.map((r) => roundWinner(r)),
         roundIndex: game.rounds.length - 1,
       });
-      if (ev) showTalk(game, ev, 1800);
+      if (ev) showTalk(game, ev, TALK_MS);
     } else if (game.currentPlays.length > prev.currentPlays.length) {
       const ev = analyzeLivePlays({
         plays: game.currentPlays,
@@ -164,7 +169,7 @@ export default function Game() {
         spadesBroken: game.spadesBroken,
         roundIndex: game.rounds.length,
       });
-      if (ev) showTalk(game, ev, 1800);
+      if (ev) showTalk(game, ev, TALK_MS);
     }
   }, [game, settings.tableTalk, showTalk, clearTalkTimer]);
 
