@@ -29,15 +29,26 @@ export const ItemShelf: React.FC<{ partnerId: string; onToast: (t: string) => vo
         </T>
       </View>
       {ITEMS.map((it) => {
-        const own = it.once ? profile.mirror > 0 : !!profile.items[it.id];
+        const stock = it.id === 'clover' ? profile.clover : it.id === 'shades' ? profile.shades : profile.mirror;
+        const own = it.once ? stock > 0 : !!profile.items[it.id];
         const on = !it.once && profile.equip[partnerId] === it.id;
         const by = Object.keys(profile.equip).find((k) => profile.equip[k] === it.id);
         const canAfford = profile.coins >= it.price;
         const buying = it.once || !own;
-        const boost = it.once ? 'Look at every hand — one time' : it.lucky ? '+1 to the lowest stat' : it.boost.map((k) => `+1 ${STAT_LABELS[k]}`).join(' • ');
+        const boost = it.lucky
+          ? 'A reshuffle that deals you a stronger hand — one deal'
+          : it.id === 'shades'
+            ? 'Play any card for one deal'
+            : it.once
+              ? 'Look at every hand — one time'
+              : it.boost.map((k) => `+1 ${STAT_LABELS[k]}`).join(' • ');
         const btn = buying ? (canAfford ? `Buy — ${it.price}` : 'Get Coins') : on ? 'Take off' : 'Equip';
         const using = it.once
-          ? `You have ${profile.mirror} ${profile.mirror === 1 ? 'peek' : 'peeks'}`
+          ? it.lucky
+            ? `You have ${stock} ${stock === 1 ? 'clover' : 'clovers'}`
+            : it.id === 'shades'
+              ? `You have ${stock} ${stock === 1 ? 'pair' : 'pairs'}`
+              : `You have ${stock} ${stock === 1 ? 'peek' : 'peeks'}`
           : on
             ? `On ${first}`
             : by

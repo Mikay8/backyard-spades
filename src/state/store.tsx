@@ -57,6 +57,10 @@ export interface Profile {
   equip: Record<string, string>;
   /** Cheater's Mirror peeks left. */
   mirror: number;
+  /** Lucky Clover uses left (one per deal). */
+  clover: number;
+  /** Sneaky Sunglasses uses left (one per deal). */
+  shades: number;
   /** Partner currently picked (Home, Pick, Shed equip target). */
   picked: string;
 }
@@ -74,6 +78,8 @@ export const EMPTY_PROFILE: Profile = {
   items: {},
   equip: {},
   mirror: 0,
+  clover: 0,
+  shades: 0,
   picked: 'grandma',
 };
 
@@ -185,6 +191,10 @@ interface AppContextValue {
   equipItem: (itemId: string, partnerId: string) => void;
   /** Spend one Cheater's Mirror peek. */
   spendMirror: () => void;
+  /** Spend one Lucky Clover. */
+  spendClover: () => void;
+  /** Spend one pair of Sneaky Sunglasses. */
+  spendShades: () => void;
   /** Add Coins (Coin Shop — mock purchases for now, no payment taken). */
   addCoins: (n: number) => void;
   /** Dev-only: jump to a rank for testing (Settings → Development).
@@ -237,9 +247,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       const [p, s] = await Promise.all([getJSON<Profile>(PROFILE_KEY), getJSON<Settings>(SETTINGS_KEY)]);
       if (p) {
+        // The Lucky Clover used to be worn by a partner; it's now a one-use
+        // item. Turn an owned clover into one use and take it off whoever wore it.
+        const hadClover = !!p.items?.clover;
+        const items = { ...(p.items ?? {}) };
+        delete items.clover;
+        const equip = Object.fromEntries(Object.entries(p.equip ?? {}).filter(([, it]) => it !== 'clover'));
         setProfile({
           ...EMPTY_PROFILE,
           ...p,
+          items,
+          equip,
+          clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
           // plus the bottomless balance.
@@ -392,7 +411,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const item = itemById(itemId);
       if (!item || p.coins < item.price) return false;
       if (item.once) {
-        saveProfile({ ...p, coins: p.coins - item.price, mirror: p.mirror + 1 });
+        const stock =
+          item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : { mirror: p.mirror + 1 };
+        saveProfile({ ...p, coins: p.coins - item.price, ...stock });
         return true;
       }
       if (p.items[itemId]) return true;
@@ -430,6 +451,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const spendMirror = useCallback(() => {
     const p = profileRef.current;
     if (p.mirror > 0) saveProfile({ ...p, mirror: p.mirror - 1 });
+  }, [saveProfile]);
+
+  const spendClover = useCallback(() => {
+    const p = profileRef.current;
+    if (p.clover > 0) saveProfile({ ...p, clover: p.clover - 1 });
+  }, [saveProfile]);
+
+  const spendShades = useCallback(() => {
+    const p = profileRef.current;
+    if (p.shades > 0) saveProfile({ ...p, shades: p.shades - 1 });
   }, [saveProfile]);
 
   const setPicked = useCallback(
@@ -480,11 +511,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       buyItem,
       equipItem,
       spendMirror,
+      spendClover,
+      spendShades,
       addCoins,
       setRank,
       setPicked,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, resetAll, buyItem, equipItem, spendMirror, addCoins, setRank, setPicked],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

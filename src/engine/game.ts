@@ -12,7 +12,7 @@ import {
   type Card,
   type Play,
 } from './cards';
-import { chooseCard, choosePromise, makeRand, opponentPlayer, type AiPlayer } from './ai';
+import { chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
 import { partnerById, type Stats } from '../constants/partners';
 import { type Difficulty } from '../constants/difficulty';
 import { castById, pickOpponents } from '../constants/cast';
@@ -95,6 +95,10 @@ export interface GameState {
   rounds: Play[][];
   /** Cast ids of the opponents: [left, right]. Drawn at random per game. */
   opponents: [string, string];
+  /** A Lucky Clover was used this deal (one per deal; resets on the next). */
+  cloverUsed: boolean;
+  /** Sneaky Sunglasses on: you may play any card this deal (resets on the next). */
+  shades: boolean;
 }
 
 export interface NewGameOptions {
@@ -121,12 +125,98 @@ export interface NewGameOptions {
 const dealHands = (fixedHands?: Card[][]): Card[][] => {
   if (fixedHands) return fixedHands.map((h) => sortHand(h));
   const deck = shuffle(newDeck());
-  return [0, 1, 2, 3].map((seat) =>
-    sortHand(deck.slice(seat * 13, seat * 13 + 13)),
+  return [0, 1, 2, 3].map((seat) => sortHand(deck.slice(seat * 13, seat * 13 + 13)));
+};
+
+/** An opponent's promise for a hand (same seeded choice the deal start makes). */
+const opponentPromise = (
+  hand: Card[],
+  seat: number,
+  difficulty: Difficulty,
+  opponents: [string, string],
+  seed: number,
+  deal: number,
+): number =>
+  choosePromise(
+    hand,
+    opponentPlayer(difficulty, castById(opponents[seat === LEFT ? 0 : 1]).stats),
+    makeRand(seed + deal * 1009 + seat * 97 + 7),
   );
+
+/** How strong a hand is: the expected number of rounds it wins (spades
+ *  count for a lot). Used to make sure a Lucky Clover redeal helps you. */
+export const handStrength = (hand: Card[]): number => estimateRaw(hand, 'hard');
+
+/** A Lucky Clover redeal aims for at least this many more expected rounds. */
+export const CLOVER_GAIN = 1;
+const CLOVER_TRIES = 400;
+
+const seededShuffle = <T,>(arr: T[], rand: () => number): T[] => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/** Use a Lucky Clover on this deal, before you promise: all four hands are
+ *  reshuffled and redealt so that yours comes out stronger (by CLOVER_GAIN
+ *  expected rounds if a redeal can manage it; never weaker than before).
+ *  Everyone else's promises are remade for their new hands. Once per deal. */
+export const applyClover = (state: GameState): GameState => {
+  if (state.phase !== 'promise' || state.cloverUsed || state.promises[YOU] !== null) return state;
+  const old = handStrength(state.hands[YOU]);
+  const rand = makeRand(state.seed + state.dealNumber * 7919 + 3);
+  let best: Card[][] | null = null;
+  let bestScore = old;
+  for (let t = 0; t < CLOVER_TRIES; t++) {
+    const deck = seededShuffle(newDeck(), rand);
+    const hands = [0, 1, 2, 3].map((seat) => deck.slice(seat * 13, seat * 13 + 13));
+    const score = handStrength(hands[YOU]);
+    if (score > bestScore) {
+      best = hands;
+      bestScore = score;
+      if (score >= old + CLOVER_GAIN) break;
+    }
+  }
+  // Nothing beat your hand (very rare): keep it rather than make it worse.
+  if (!best) return { ...state, cloverUsed: true };
+  const fresh = createGame({
+    partnerId: state.partnerId,
+    seePartnerPromise: state.seePartnerPromise,
+    target: state.target,
+    dealerSeat: state.dealerSeat,
+    difficulty: state.difficulty,
+    partnerTraits: state.partnerTraits,
+    partnerSkill: state.partnerSkill,
+    seed: state.seed,
+    dealNumber: state.dealNumber,
+    opponents: state.opponents,
+    fixedHands: best,
+  });
+  return {
+    ...fresh,
+    scores: state.scores,
+    extrasBank: state.extrasBank,
+    dealHistory: state.dealHistory,
+    playerWentZeroClean: state.playerWentZeroClean,
+    cloverUsed: true,
+    shades: state.shades,
+  };
+};
+
+/** Put on Sneaky Sunglasses: for the rest of this deal you may play any card
+ *  on your turn (off-suit, or a spade before spades are open). The computer
+ *  players still follow the rules. Once per deal. */
+export const applySunglasses = (state: GameState): GameState => {
+  if (state.shades || (state.phase !== 'promise' && state.phase !== 'play')) return state;
+  return { ...state, shades: true };
 };
 
 export const createGame = (opts: NewGameOptions): GameState => {
+  const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
+  const deal = opts.dealNumber ?? 1;
   const hands = dealHands(opts.fixedHands);
   const dealerSeat = opts.dealerSeat ?? YOU;
   const leaderSeat = (dealerSeat + 1) % 4;
@@ -134,15 +224,12 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const difficulty = opts.difficulty ?? 'normal';
   const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
   const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
-  const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
-  const deal = opts.dealNumber ?? 1;
   const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
-  const opp = (seat: number) => opponentPlayer(difficulty, castById(opponents[seat === LEFT ? 0 : 1]).stats);
   const promises: (number | null)[] = [null, null, null, null];
   const promiseRand = (seat: number) => makeRand(seed + deal * 1009 + seat * 97 + 7);
-  promises[LEFT] = choosePromise(hands[LEFT], opp(LEFT), promiseRand(LEFT));
+  promises[LEFT] = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
   promises[PARTNER] = choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill }, promiseRand(PARTNER));
-  promises[RIGHT] = choosePromise(hands[RIGHT], opp(RIGHT), promiseRand(RIGHT));
+  promises[RIGHT] = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
   return {
     partnerId: opts.partnerId,
     dealNumber: deal,
@@ -173,6 +260,8 @@ export const createGame = (opts: NewGameOptions): GameState => {
     playedCards: [],
     rounds: [],
     opponents,
+    cloverUsed: false,
+    shades: false,
   };
 };
 
@@ -211,6 +300,8 @@ export const setPlayerPromise = (state: GameState, promise: number): GameState =
 export const aiPromise = (state: GameState, seat: number): number | null => state.promises[seat];
 
 export const legalForTurn = (state: GameState): Card[] => {
+  // Sneaky Sunglasses: anything in your hand goes.
+  if (state.shades && state.turnSeat === YOU) return state.hands[YOU];
   const ledSuit = state.currentPlays.length > 0 ? state.currentPlays[0].card.suit : null;
   return legalCards(state.hands[state.turnSeat], ledSuit, state.spadesBroken);
 };
