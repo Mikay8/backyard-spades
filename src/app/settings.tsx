@@ -9,6 +9,7 @@ import { Lock } from '../components/PartnerCard';
 import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
+import { EXPERIENCE_LEVELS } from '../constants/experience';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
@@ -166,6 +167,47 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
   );
 };
 
+/** Experience: the level from the welcome screen. Picking one resets your
+ *  difficulty choice to that level's starting difficulty. */
+const ExperiencePicker: React.FC = () => {
+  const { profile, setExperience } = useApp();
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
+      <T x size={15}>
+        Experience
+      </T>
+      <T size={12}>How much Spades you’ve played. It sets your starting difficulty below.</T>
+      {EXPERIENCE_LEVELS.map((e) => {
+        const on = e.id === profile.experience;
+        return (
+          <Pressable
+            key={e.id}
+            onPress={() => setExperience(e.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${e.label}. ${e.blurb}`}
+            style={{
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 8,
+              backgroundColor: on ? COLORS.sun : COLORS.paper,
+              boxShadow: on ? undefined : `0 3px 0 ${COLORS.ink}`,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+            }}
+          >
+            <T x size={15}>
+              {e.label}
+              {on ? ' ✓' : ''}
+            </T>
+            <T size={12}>{e.blurb}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
 /** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
 const DifficultyPicker: React.FC = () => {
   const { settings, updateSettings, rank } = useApp();
@@ -306,6 +348,7 @@ export default function Settings() {
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.gameLength === 'quick' ? 'Quick: first to 250 wins — about half as many deals.' : 'Classic: first to 500 wins.'} Applies to your next game.
       </T>
+      <ExperiencePicker />
       <DifficultyPicker />
 
       <H t="Sound" />

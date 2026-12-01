@@ -47,9 +47,11 @@ export const PromisePicker: React.FC<{
   /** Tutorial mode: only `suggested` is the right answer; other taps show hints. */
   suggested?: number;
   onWrongTap?: (n: number) => void;
+  /** Guided tutorial: other taps still select (Grandma reacts, then accepts). */
+  guided?: boolean;
   /** Tutorial coaching line shown in place of the computed help. */
   helpOverride?: string;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride }) => {
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided }) => {
   const pal = usePalette();
   const [picked, setPicked] = useState<number | null>(null);
   const likely = likelyWinnersHint(hand);
@@ -58,7 +60,7 @@ export const PromisePicker: React.FC<{
     buzz('tick');
     if (suggested !== undefined && n !== suggested) {
       onWrongTap?.(n);
-      return;
+      if (!guided) return;
     }
     setPicked(n);
   };
