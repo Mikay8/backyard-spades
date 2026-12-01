@@ -5,10 +5,9 @@ import { goBack } from '../navigation';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { IMAGES } from '../assets/images';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { BtnP, Divider, Frame, Header, Note, Pix, Screen, T, statDots } from '../components/ui';
+import { BtnP, Divider, Frame, Header, Note, Screen, T, statDots, ItemIcon } from '../components/ui';
 import { effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead } from '../constants/partners';
 import { useApp } from '../state/store';
@@ -70,7 +69,7 @@ export default function PartnerDetail() {
       </T>
       {item ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <Pix uri={IMAGES[`i-${item.id}`]} size={28} />
+          <ItemIcon id={item.id} size={28} />
           <T x size={14}>
             {item.name} equipped — ◆ marks the boost
           </T>

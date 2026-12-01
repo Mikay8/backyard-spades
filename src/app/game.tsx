@@ -10,8 +10,7 @@ import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T } from '../components/ui';
-import { IMAGES } from '../assets/images';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
@@ -151,7 +150,7 @@ export default function Game() {
   const shadesBtn = canShades ? (
     <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-        <Pix uri={IMAGES['i-shades']} size={20} />
+        <ItemIcon id="shades" size={22} />
         <T x size={12}>
           Put on Sunglasses ({profile.shades})
         </T>
@@ -337,7 +336,7 @@ export default function Game() {
             {canClover ? (
               <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-                  <Pix uri={IMAGES['i-clover']} size={20} />
+                  <ItemIcon id="clover" size={22} />
                   <T x size={13}>
                     Use Lucky Clover ({profile.clover})
                   </T>
@@ -379,7 +378,7 @@ export default function Game() {
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                  <Pix uri={IMAGES['i-mirror']} size={18} />
+                  <ItemIcon id="mirror" size={20} />
                   <T x size={12}>
                     Peek ({profile.mirror})
                   </T>

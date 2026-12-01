@@ -21,9 +21,11 @@ export const CAST: CastMember[] = [
   ...PARTNERS.map((p) => ({ id: p.id, name: p.name, short: shortName(p.name), portrait: p.portrait, stats: p.stats })),
   { id: 'nbrL', name: 'Neighbour Gus', short: 'Gus', portrait: 'p-nbrL', stats: null },
   { id: 'nbrR', name: 'Neighbour Rita', short: 'Rita', portrait: 'p-nbrR', stats: null },
+  { id: 'nbr3', name: 'Neighbour Bea', short: 'Bea', portrait: 'p-nbr3', stats: null },
+  { id: 'nbr4', name: 'Neighbour Ray', short: 'Ray', portrait: 'p-nbr4', stats: null },
 ];
 
-export const castById = (id: string): CastMember => CAST.find((c) => c.id === id) ?? CAST[CAST.length - 1];
+export const castById = (id: string): CastMember => CAST.find((c) => c.id === id) ?? CAST.find((c) => c.id === 'nbrR')!;
 
 /** Two different opponents for a game, never the player's partner. `rand` returns [0,1). */
 export const pickOpponents = (partnerId: string, rand: () => number): [string, string] => {

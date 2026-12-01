@@ -4,11 +4,10 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
-import { IMAGES } from '../assets/images';
 import { ITEMS, partnerFirstName } from '../constants/items';
 import { STAT_LABELS, partnerById } from '../constants/partners';
 import { useApp } from '../state/store';
-import { BtnS, Frame, Panel, Pix, T } from './ui';
+import { BtnS, Frame, Panel, T, ItemIcon } from './ui';
 
 export const ItemShelf: React.FC<{ partnerId: string; onToast: (t: string) => void }> = ({ partnerId, onToast }) => {
   const { profile, buyItem, equipItem } = useApp();
@@ -57,7 +56,7 @@ export const ItemShelf: React.FC<{ partnerId: string; onToast: (t: string) => vo
         return (
           <Panel key={it.id} picked={on} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }}>
             <Frame size={48}>
-              <Pix uri={IMAGES[`i-${it.id}`]} size={34} />
+              <ItemIcon id={it.id} size={40} />
             </Frame>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T x size={15}>

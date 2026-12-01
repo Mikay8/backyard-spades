@@ -27,7 +27,13 @@ GAP = 4      # don't let the background seep through gaps narrower than ~2*GAP p
 os.makedirs(OUT, exist_ok=True)
 
 STEMS = {'grandma.png': 'grandma', 'grandpa.png': 'bill', 'dad.png': 'p-dad', 'mom.png': 'p-mom',
-         'uncle-dre.png': 'p-dre', 'aunt-june.png': 'p-june', 'little-sister-mae.png': 'p-mae'}
+         'uncle-dre.png': 'p-dre', 'aunt-june.png': 'p-june', 'little-sister-mae.png': 'p-mae',
+         'theo.png': 'p-theo', 'marcus.png': 'p-marcus',
+         # Neighbours (opponents): Gus, Rita, Bea, Ray.
+         'neighbor2.png': 'p-nbrL', 'neighbor3.png': 'p-nbrR', 'neighbor1.png': 'p-nbr3', 'neighbor4.png': 'p-nbr4'}
+# Strips drawn on their own coloured background: keep it rather than swap in
+# the striped backdrop (black or transparent strips get the backdrop).
+KEEP_BG = {'uncle-dre.png', 'marcus.png', 'neighbor1.png', 'neighbor2.png', 'neighbor3.png', 'neighbor4.png'}
 MOODS = ['happy', 'neutral', 'wince']
 ts = open('src/assets/images.ts').read()
 
@@ -87,7 +93,46 @@ def figures(im):
         boxes.append((x0 + box[0], box[1], x0 + box[2], box[3]))
     return boxes
 
+def bg_colour(im):
+    """Median colour of the strip's outer edge: its painted background."""
+    a = np.array(im.convert('RGB'))
+    edge = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
+    return tuple(int(v) for v in np.median(edge, axis=0))
+
+
+def keep_bg_portraits(im, stem):
+    """Cut a strip that has its own coloured background into 3 square busts,
+    keeping that background. Each figure comes from its third of the strip,
+    bottom-aligned with the same framing as the other portraits; any width
+    the square needs beyond the third is filled with the background colour."""
+    im = im.convert('RGB')
+    w, h = im.size
+    bg = bg_colour(im)
+    a = np.array(im).astype(int)
+    fg = (np.abs(a - np.array(bg)).sum(axis=2) > 60)
+    third = w // 3
+    boxes = []
+    for k in range(3):
+        cols = fg[:, k * third:(k + 1) * third]
+        ys, xs = np.nonzero(cols)
+        boxes.append((k * third + xs.min(), ys.min(), k * third + xs.max() + 1, ys.max() + 1))
+    fh = max(b[3] - b[1] for b in boxes)
+    side = min(h, max(third, round(fh / 0.92)))
+    for mood, (x0, y0, x1, y1), k in zip(MOODS, boxes, range(3)):
+        top = max(0, min(h - side, y1 - side))
+        cx = (x0 + x1) // 2
+        left = max(k * third, min((k + 1) * third - min(side, third), cx - side // 2))
+        crop = im.crop((left, top, min(left + side, (k + 1) * third), top + side))
+        sq = Image.new('RGB', (side, side), bg)
+        sq.paste(crop, ((side - crop.width) // 2, 0))
+        sq.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
+    print(stem, 'kept background', bg, 'boxes', boxes, 'side', side)
+
+
 for f, stem in STEMS.items():
+    if f in KEEP_BG:
+        keep_bg_portraits(Image.open(os.path.join(SRC, f)), stem)
+        continue
     im = clear_bg(Image.open(os.path.join(SRC, f)))
     boxes = figures(im)
     fw = max(b[2] - b[0] for b in boxes); fh = max(b[3] - b[1] for b in boxes)
