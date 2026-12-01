@@ -21,26 +21,26 @@ export const EXPERIENCE_LEVELS: ExperienceDef[] = [
   {
     id: 'new',
     label: 'New to Spades',
-    blurb: 'Grandma will teach you as you play.',
+    blurb: 'Grandma teaches you as you play.',
     difficulty: 'easy',
     recommendTutorial: true,
-    note: 'Starts you on Easy. Grandma recommends the tutorial — 5 minutes, you’ll play a real deal.',
+    note: 'Starts on Easy — Grandma recommends the tutorial.',
   },
   {
     id: 'basics',
     label: 'I know the basics',
-    blurb: 'Jump in — the tutorial is there if you want it.',
+    blurb: 'Jump straight in.',
     difficulty: 'normal',
     recommendTutorial: false,
-    note: 'Starts you on Normal. The tutorial is one tap away if a rule trips you up.',
+    note: 'Starts on Normal.',
   },
   {
     id: 'seasoned',
     label: 'I play a lot',
-    blurb: 'A tougher table from the start.',
+    blurb: 'A tougher table.',
     difficulty: 'hard',
     recommendTutorial: false,
-    note: 'Starts you on Hard — the other side plays sharp, and wins pay more Coins.',
+    note: 'Starts on Hard — wins pay more Coins.',
   },
 ];
 

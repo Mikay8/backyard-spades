@@ -32,7 +32,7 @@ export default function Welcome() {
       </View>
       <DevBadge />
       <T size={14} center>
-        Spades, family style — you and a partner against the other side of the table.
+        Spades with the family — pick a partner and play.
       </T>
 
       {/* Backyard scene with the family */}
@@ -45,7 +45,7 @@ export default function Welcome() {
         </View>
       </View>
       <T size={13} center>
-        9 family members, and everyone plays their own way — Grandma plays it safe, Dre promises big, June loves going zero. Pick your partner, learn their quirks, win together.
+        9 family members. Everyone plays their own way.
       </T>
 
       <T x size={15} style={{ marginTop: 4 }}>
