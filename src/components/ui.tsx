@@ -2,12 +2,12 @@
 // Ink outlines with hard drop shadows, cream/paper surfaces, wood-framed
 // pixel portraits, Press Start 2P display type over Nunito body copy.
 // Pixel-art images render from base64 data URIs (src/assets).
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,10 +18,15 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { OVERLAYS } from '../assets/overlays';
+import { PORTRAITS } from '../assets/portraits';
+import { ITEM_ART, ITEM_BOX, ITEM_WORN } from '../assets/items';
+import { itemRect, placeItem } from '../constants/itemPlacement';
 import { COLORS, CVM, FONT, PHONE_W } from '../constants/theme';
+import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
@@ -274,7 +279,21 @@ export const LinkBtn: React.FC<{ label: string; onPress: () => void }> = ({ labe
 );
 
 /** 44×44 outlined icon button with hand-drawn (View-built) glyphs. */
-export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause'; onPress: () => void; label: string }> = ({
+/** Pixel-style cog: eight square teeth around a ring. */
+const GearGlyph: React.FC = () => (
+  <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+      <View key={a} style={{ position: 'absolute', width: 24, height: 24, alignItems: 'center', transform: [{ rotate: `${a}deg` }] }}>
+        <View style={{ width: 6, height: 6, backgroundColor: COLORS.ink }} />
+      </View>
+    ))}
+    <View style={{ width: 17, height: 17, borderRadius: 9, backgroundColor: COLORS.ink, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.paper }} />
+    </View>
+  </View>
+);
+
+export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause' | 'gear'; onPress: () => void; label: string }> = ({
   icon,
   onPress,
   label,
@@ -294,7 +313,9 @@ export const IconBtn: React.FC<{ icon: 'back' | 'close' | 'pause'; onPress: () =
       justifyContent: 'center',
     }}
   >
-    {icon === 'back' ? (
+    {icon === 'gear' ? (
+      <GearGlyph />
+    ) : icon === 'back' ? (
       <View
         style={{
           width: 13,
@@ -347,10 +368,20 @@ export const LockedWash: React.FC = () => (
   <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(232,224,206,0.62)' }} />
 );
 
+/** An item's art (src/assets/items), falling back to the old pixel icon. */
+export const ItemIcon: React.FC<{ id: string; size: number; label?: string }> = ({ id, size, label }) =>
+  ITEM_ART[id] ? (
+    <Image source={ITEM_ART[id]} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={label} accessible={!!label} />
+  ) : (
+    <Pix uri={IMAGES[`i-${id}`]} size={size} label={label} />
+  );
+
 export const portraitUri = (stem: string, mood: 'happy' | 'neutral' | 'wince' = 'neutral'): string =>
   IMAGES[`${stem}-${mood}`] ?? IMAGES[`${stem}-neutral`] ?? IMAGES['grandma-neutral'];
 
-/** Portrait with an optional item overlay drawn on top. */
+/** Portrait with an optional item overlay drawn on top. Characters with new
+ *  hi-res art (PORTRAITS) draw that smoothly; the rest keep the 40px pixel
+ *  portraits, scaled up crisp. */
 export const Avatar: React.FC<{
   stem: string;
   size: number;
@@ -358,13 +389,36 @@ export const Avatar: React.FC<{
   item?: string | null;
   grey?: boolean;
   label?: string;
-}> = ({ stem, size, mood, item, grey, label }) => (
-  <View style={{ width: size, height: size }}>
-    <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
-    {item && OVERLAYS[item] ? <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} /> : null}
-    {grey ? <LockedWash /> : null}
-  </View>
-);
+}> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
+  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`];
+  const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
+  return (
+    // overflow hidden: a hat brim or held item stays inside the portrait.
+    <View style={{ width: size, height: size, overflow: 'hidden' }}>
+      {art ? (
+        <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
+      ) : (
+        <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
+      )}
+      {item && place ? (
+        <Image
+          source={ITEM_WORN[item] ?? ITEM_ART[item]}
+          resizeMode="contain"
+          style={{
+            position: 'absolute',
+            left: place.left * size,
+            top: place.top * size,
+            width: place.size * size,
+            height: place.size * size,
+          }}
+        />
+      ) : item && OVERLAYS[item] ? (
+        <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} />
+      ) : null}
+      {grey ? <LockedWash /> : null}
+    </View>
+  );
+};
 
 /** Wood picture frame (4px wood + 3px ink ring) around a portrait. */
 export const Frame: React.FC<{
@@ -397,6 +451,93 @@ export const Frame: React.FC<{
 
 export const Coin: React.FC<{ size?: number }> = ({ size = 18 }) => <Pix uri={IMAGES.coin} size={size} />;
 
+/** Coins as the player sees them: ∞ in the dev build, the real count
+ *  elsewhere. The dev balance itself is DEV_COINS (see devmode.ts). */
+export const coinsText = (coins: number): string => (DEV_UNLOCK_ALL ? '∞' : String(coins));
+
+/** One small square in a TileRow. */
+export interface Tile {
+  key: string;
+  /** Draws the tile's picture at the given size. */
+  art: (size: number) => React.ReactNode;
+  /** Faded, for something you don't have yet. */
+  dim?: boolean;
+  /** Small caption under the tile ("R3", "40", "×2"). */
+  caption?: string;
+  label: string;
+  onPress: () => void;
+}
+
+/** A titled row of small square tiles, as in "Your family" on Home. */
+export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size = 36 }) => (
+  <View>
+    <T x size={13} style={{ marginBottom: 6 }}>
+      {title}
+    </T>
+    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+      {tiles.map((t) => (
+        <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={t.label} style={{ width: size, alignItems: 'center' }}>
+          <View style={{ width: size, height: size }}>
+            {t.art(size)}
+            {t.dim ? <LockedWash /> : null}
+          </View>
+          {t.caption ? (
+            <T x size={10}>
+              {t.caption}
+            </T>
+          ) : null}
+        </Pressable>
+      ))}
+    </View>
+  </View>
+);
+
+/** Coin balance for a screen header; tap it to buy more Coins. */
+export const CoinsPill: React.FC = () => {
+  const { profile } = useApp();
+  return (
+    <Pressable
+      onPress={() => router.push('/coins')}
+      accessibilityRole="button"
+      accessibilityLabel={`${coinsText(profile.coins)} Coins, buy more Coins`}
+      testID="coins-pill"
+      style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingHorizontal: 10, minHeight: 44 }}
+    >
+      <Coin />
+      <T x size={13}>
+        {coinsText(profile.coins)}
+      </T>
+      <T x size={15} aria-hidden>
+        +
+      </T>
+    </Pressable>
+  );
+};
+
+/** Dev-build marker — renders nothing in production. Only the Railway
+ *  development build sets EXPO_PUBLIC_DEV_UNLOCK_ALL=1, so this pill
+ *  proves at a glance which build you are looking at. */
+export const DevBadge: React.FC = () => {
+  if (!DEV_UNLOCK_ALL) return null;
+  return (
+    <View
+      style={{
+        backgroundColor: '#7C3AED',
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 6,
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <T px fixed size={10} color="#fff">
+        DEV BUILD - UNLIMITED COINS, ALL PARTNERS UNLOCKED
+      </T>
+    </View>
+  );
+};
+
 export const SuitImg: React.FC<{ suit: Card['suit']; size?: number }> = ({ suit, size = 16 }) => (
   <Pix uri={IMAGES[`s-${suit}`]} size={size} label={SUIT_NAME[suit]} />
 );
@@ -421,6 +562,27 @@ export const Bar: React.FC<{ pct: number; kind?: 'xp' | 'trust' | 'them'; height
       style={[{ height, borderWidth: 3, borderColor: COLORS.ink, backgroundColor: COLORS.paper, borderRadius: 6, overflow: 'hidden' }, style]}
     >
       <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, backgroundColor: fill }} />
+    </View>
+  );
+};
+
+/** Chemistry hearts: five pixel hearts (the cards' own heart suit art),
+ *  filled by chemistry points (20 each). Unfilled hearts fade back. */
+export const Hearts: React.FC<{ chemistry: number; size?: number }> = ({ chemistry, size = 15 }) => {
+  const filled = Math.max(0, Math.min(5, Math.round(chemistry / 20)));
+  return (
+    <View
+      style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}
+      accessibilityLabel={`Chemistry ${chemistry} of 100`}
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Pix
+          key={i}
+          uri={IMAGES['s-H']}
+          size={size + 2}
+          style={{ opacity: i < filled ? 1 : 0.18 }}
+        />
+      ))}
     </View>
   );
 };
@@ -562,7 +724,7 @@ export const Sheet: React.FC<{
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: scrim ? COLORS.scrim : 'transparent', alignItems: 'center', justifyContent: 'flex-end' }}>
-        {onClose ? <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
+        {onClose ? <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
         <View
           style={[
             {
@@ -633,12 +795,15 @@ export const PixelCard: React.FC<{
           borderColor: COLORS.ink,
           borderRadius: 5,
           overflow: 'hidden',
-          opacity: dim ? 0.4 : fade ? 0.6 : 1,
+          opacity: dim ? 0.4 : fade ? 0.45 : 1,
+          // Winner: yellow ring with a dark outline so it reads on any
+          // background. Lifted, not scaled: iOS scales a view's existing
+          // bitmap, so scale > 1 made the winning card's text look soft.
           boxShadow: win
-            ? `0 0 0 4px ${COLORS.sun}, 0 3px 0 4px ${COLORS.ink}`
+            ? `0 0 0 4px ${COLORS.sun}, 0 0 0 7px ${COLORS.ink}, 0 9px 0 4px ${COLORS.ink}`
             : `0 3px 0 ${COLORS.ink}`,
           borderStyle: win && pal.cvm ? 'dashed' : 'solid',
-          transform: [{ translateY: raised ? -10 : 0 }, { scale: win ? 1.06 : 1 }],
+          transform: [{ translateY: raised ? -10 : win ? -6 : 0 }],
         },
         style,
       ]}
@@ -655,8 +820,9 @@ export const PixelCard: React.FC<{
     </View>
   );
   if (!onPress) return <View accessibilityLabel={label}>{body}</View>;
+  // Cards have their own sound when played, so no button click.
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
+    <Pressable sound={false} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
       {body}
     </Pressable>
   );

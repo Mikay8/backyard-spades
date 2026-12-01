@@ -2,13 +2,22 @@
 // Shared by the real game and the interactive tutorial.
 import React from 'react';
 import { View } from 'react-native';
+import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
 import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth } from './Scaled';
-import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots } from './ui';
+import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
 
-export const TopBar: React.FC<{ us: number; them: number; deal: number; target: number; onPause?: () => void; onClose?: () => void }> = ({ us, them, deal, target, onPause, onClose }) => (
+export const TopBar: React.FC<{
+  us: number;
+  them: number;
+  deal: number;
+  target: number;
+  onPause?: () => void;
+  onClose?: () => void;
+  onSettings?: () => void;
+}> = ({ us, them, deal, target, onPause, onClose, onSettings }) => (
   <View style={{ height: 60, paddingHorizontal: 12, paddingTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
@@ -19,13 +28,11 @@ export const TopBar: React.FC<{ us: number; them: number; deal: number; target: 
         <Bar pct={(100 * us) / target} height={10} style={{ flex: 1 }} label={`You, toward ${target}`} />
         <Bar pct={(100 * them) / target} kind="them" height={10} style={{ flex: 1 }} label={`Them, toward ${target}`} />
       </View>
-    </View>
-    <View style={{ width: 62, alignItems: 'flex-end' }}>
-      <T px size={9}>
-        DEAL {deal}
+      <T size={10} center style={{ marginTop: 2 }}>
+        Deal {deal} • to {target}
       </T>
-      <T size={10}>to {target}</T>
     </View>
+    {onSettings ? <IconBtn icon="gear" label="Settings" onPress={onSettings} /> : <View style={{ width: 44 }} />}
   </View>
 );
 
@@ -52,15 +59,17 @@ export const PartnerRow: React.FC<{
   item?: string | null;
   info: SeatInfo;
   compact?: boolean;
-}> = ({ name, stem, mood, item, info, compact }) => (
+  /** Table talk: the partner is yelling right now (portrait pops). */
+  speaking?: boolean;
+}> = ({ name, stem, mood, item, info, compact, speaking }) => (
   <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center', alignItems: 'center', height: compact ? 84 : 100 }}>
-    <Frame stem={stem} size={compact ? 56 : 80} mood={mood} item={item} label={name} />
+    <Frame stem={stem} size={compact ? 56 : 80} mood={mood} item={item} label={name} style={speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
     <View style={{ width: 190 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <T x size={16}>
           {name}
         </T>
-        {item ? <Pix uri={IMAGES[`i-${item}`]} size={20} label="Equipped item" /> : null}
+        {item ? <ItemIcon id={item} size={20} label="Equipped item" /> : null}
       </View>
       <T size={13} style={{ marginTop: 2 }}>
         Promised {info.promise} • Won {info.won}
@@ -85,9 +94,21 @@ export const PartnerRow: React.FC<{
   </View>
 );
 
-const OppSeat: React.FC<{ label: string; stem: string; info: SeatInfo; left: number }> = ({ label, stem, info, left }) => (
+/** Who sits in an opponent seat. */
+export interface SeatWho {
+  /** Short name on the seat tag. */
+  label: string;
+  /** Full name for screen readers. */
+  name: string;
+  stem: string;
+  mood?: 'happy' | 'neutral' | 'wince';
+  /** Table talk: this opponent is yelling right now (portrait pops). */
+  speaking?: boolean;
+}
+
+const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who, info, left }) => (
   <View style={{ position: 'absolute', left, top: 18 }}>
-    <Frame stem={stem} size={80} label={`${label} neighbour`} />
+    <Frame stem={who.stem} size={80} mood={who.mood} label={`${who.name}, the other side`} style={who.speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
     <View
       style={{
         marginTop: 10,
@@ -101,8 +122,8 @@ const OppSeat: React.FC<{ label: string; stem: string; info: SeatInfo; left: num
       }}
     >
       <T size={11} fixed center style={{ lineHeight: 14 }}>
-        <T x fixed size={11}>
-          {label}
+        <T x fixed size={11} numberOfLines={1}>
+          {who.label}
         </T>
         {`\nPromised ${info.promise}\nWon ${info.won}\n${info.cards} cards`}
         {info.thinking ? '\nthinking…' : ''}
@@ -118,6 +139,16 @@ const SLOT_POS: Record<number, { left: number; top: number }> = {
   3: { left: 238, top: 88 },
 };
 
+/** A table-talk yell to show over the scene. */
+export interface SceneTalk {
+  placement: BubblePlacement;
+  text: string;
+  speakerName: string;
+  accent?: string;
+  /** Changes per yell so the bubble pops again for a replacement yell. */
+  id: string;
+}
+
 /** The 390×252 backyard scene with both opponents and the cards in play. */
 export const TableScene: React.FC<{
   left: SeatInfo;
@@ -125,17 +156,26 @@ export const TableScene: React.FC<{
   plays: Play[];
   winnerSeat: number | null;
   maxH?: number;
+  /** Opponents in the seats (default: the two neighbours, as in the tutorial). */
+  leftWho?: SeatWho;
+  rightWho?: SeatWho;
+  /** Table talk: the yell on screen right now, if any. */
+  talk?: SceneTalk | null;
+  reducedMotion?: boolean;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, children }) => (
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, children }) => (
   <Scaled w={390} h={252} maxH={maxH}>
     <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
-    <OppSeat label="Left" stem="p-nbrL" info={left} left={8} />
-    <OppSeat label="Right" stem="p-nbrR" info={right} left={298} />
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'p-nbrL' }} info={left} left={8} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'p-nbrR' }} info={right} left={298} />
     {plays.map((p) => (
-      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat] }}>
+      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
       </View>
     ))}
+    {talk ? (
+      <SpeechBubble key={talk.id} text={talk.text} speakerName={talk.speakerName} placement={talk.placement} accent={talk.accent} reducedMotion={reducedMotion} />
+    ) : null}
     {children}
   </Scaled>
 );

@@ -4,17 +4,18 @@ import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { IMAGES } from '../assets/images';
+import { Pressable } from '../components/Pressable';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { BtnP, Divider, Frame, Header, Note, Pix, Screen, T, statDots } from '../components/ui';
+import { Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon } from '../components/ui';
+import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
 import { effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead } from '../constants/partners';
 import { useApp } from '../state/store';
 
 export default function PartnerDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { profile, rank, setPicked } = useApp();
+  const { profile, rank, setPicked, setFavourite } = useApp();
   const [buyId, setBuyId] = useState<string | null>(null);
   const p = partnerById(id ?? 'grandma');
   const owned = profile.owned.includes(p.id);
@@ -23,7 +24,9 @@ export default function PartnerDetail() {
   const stats = effectiveStats(p, item);
   const can = rank >= p.unlockRank;
   const enough = profile.coins >= p.price;
-  const games = profile.gamesWithPartner[p.id] ?? { played: 0, won: 0 };
+  const rec = profile.partnerStats[p.id] ?? EMPTY_PARTNER_STATS;
+  const nextLvl = nextChemistryLevel(rec.chemistry);
+  const fav = profile.favourite === p.id;
   const note = owned
     ? ''
     : can
@@ -68,12 +71,15 @@ export default function PartnerDetail() {
       </T>
       {item ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <Pix uri={IMAGES[`i-${item.id}`]} size={28} />
+          <ItemIcon id={item.id} size={28} />
           <T x size={14}>
             {item.name} equipped — ◆ marks the boost
           </T>
         </View>
       ) : null}
+      <T size={13} style={{ marginBottom: 6 }}>
+        These dots decide how {p.name.split(' ').pop()} plays — more dots, more often.{item ? ' The ◆ from the item counts too.' : ''}
+      </T>
       {STAT_ORDER.map((k) => (
         <View key={k}>
           <Divider />
@@ -101,14 +107,65 @@ export default function PartnerDetail() {
         <T x size={13}>Watch out… </T>
         {stripLead(p.watchOut)}
       </T>
-      <View style={{ flexDirection: 'row', gap: 16, marginTop: 12 }}>
-        <T size={13}>
-          Games with {p.name}: <T x size={13}>{games.played}</T>
+      <Panel style={{ marginTop: 14, padding: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <T x size={13}>Chemistry</T>
+          <T x size={13}>{chemistryLevelName(rec.chemistry)}</T>
+        </View>
+        <Hearts chemistry={rec.chemistry} size={16} />
+        <Bar pct={rec.chemistry} kind="trust" height={14} label={`Chemistry ${rec.chemistry} of 100`} style={{ marginTop: 6 }} />
+        <T size={12} style={{ marginTop: 4 }}>
+          {rec.chemistry} / 100
+          {nextLvl ? ` — ${nextLvl.at - rec.chemistry} points to ${nextLvl.name}` : ' — top level!'}
         </T>
-        <T size={13}>
-          Wins: <T x size={13}>{games.won}</T>
+        <T size={12} style={{ marginTop: 6, opacity: 0.9 }}>
+          Chemistry grows when you finish games together, make your promises, save each other’s go-zeros, and win
+          close ones. It never goes down.
         </T>
-      </View>
+        {CHEMISTRY_LEVELS.slice(1).map((l) => (
+          <T key={l.at} size={12} style={{ marginTop: 4, opacity: rec.chemistry >= l.at ? 1 : 0.55 }}>
+            {rec.chemistry >= l.at ? '✓' : '○'} <T x size={12}>{l.name}</T> — {l.unlock}
+          </T>
+        ))}
+      </Panel>
+      <Panel style={{ marginTop: 10, padding: 12 }}>
+        <T x size={13}>Together so far</T>
+        {rec.games === 0 ? (
+          <T size={13} style={{ marginTop: 6 }}>
+            No games yet — your record together starts with your first game.
+          </T>
+        ) : (
+          <>
+            {[
+              ['Games together', String(rec.games)],
+              ['Wins', `${rec.wins} (${Math.round((100 * rec.wins) / rec.games)}%)`],
+              ['Team promises made', `${rec.promisesMade} of ${rec.deals} deals`],
+              ['Your go-zeros saved', String(rec.yourZerosSaved)],
+              [`${p.name.split(' ')[0]}’s go-zeros saved by you`, String(rec.partnerZerosSaved)],
+              ['Big saves', String(rec.bigSaves)],
+              ['Best winning margin', `+${rec.bestMargin}`],
+              ['Win streak together', String(rec.winStreak)],
+            ].map(([label, value]) => (
+              <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
+                <T size={13}>{label}</T>
+                <T x size={13}>{value}</T>
+              </View>
+            ))}
+          </>
+        )}
+      </Panel>
+      {owned && rank >= 10 ? (
+        <Pressable
+          onPress={() => setFavourite(fav ? null : p.id)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: fav }}
+          style={{ marginTop: 12, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <T x size={14} style={{ textDecorationLine: 'underline' }}>
+            {fav ? '★ Favourite partner — tap to clear' : '☆ Save as favourite'}
+          </T>
+        </Pressable>
+      ) : null}
       {note ? <Note style={{ marginTop: 12 }}>{note}</Note> : null}
     </Screen>
   );

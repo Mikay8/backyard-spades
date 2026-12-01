@@ -1,14 +1,17 @@
-// Home — design canvas "Home". Wordmark, rank + Coins, backyard scene with
-// your partner framed at the table, PLAY, tutorial, links, family strip,
-// last-game card. No accounts, no sign-in.
+// Home — wordmark with the Settings gear top-right, rank + Coins (Coins
+// opens the Coin Shop), backyard scene with your partner framed at the table,
+// PLAY, tutorial, How to Play, family strip (tap a face for their page), last game.
+// No accounts, no sign-in.
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
-import { Avatar, Bar, BtnP, BtnS, Coin, Frame, LinkBtn, Pix, Screen, T, Wordmark } from '../components/ui';
+import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpIntoRank } from '../constants/partners';
+import { ITEMS } from '../constants/items';
 import { useApp } from '../state/store';
 
 export default function Home() {
@@ -20,7 +23,11 @@ export default function Home() {
 
   return (
     <Screen contentStyle={{ paddingTop: 22, gap: 10 }} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
-      <Wordmark size={36} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Wordmark size={36} />
+        <IconBtn icon="gear" label="Settings" onPress={() => router.push('/settings')} />
+      </View>
+      <DevBadge />
       {firstRun && !last ? <T size={14}>Pick a partner from the family. Promise rounds. Win the game.</T> : null}
 
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
@@ -36,14 +43,15 @@ export default function Home() {
           <Bar pct={xpIntoRank(profile.xp)} style={{ marginTop: 6 }} />
         </Pressable>
         <Pressable
-          onPress={() => router.push('/family')}
+          onPress={() => router.push('/coins')}
           accessibilityRole="button"
-          accessibilityLabel={`${profile.coins} Coins, open the family`}
+          accessibilityLabel={`${coinsText(profile.coins)} Coins, open the Coin Shop`}
+          testID="coins-button"
           style={{ width: 124, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, padding: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
           <Coin />
           <T x size={14}>
-            {profile.coins} Coins
+            {coinsText(profile.coins)} Coins
           </T>
         </Pressable>
       </View>
@@ -51,9 +59,13 @@ export default function Home() {
       {/* Backyard scene, partner framed at the table */}
       <View style={{ marginHorizontal: -16, height: 142, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
         <Pix uri={IMAGES.scene} size={432} h={279} style={{ position: 'absolute', top: -64 }} label="Backyard picnic table with string lights" />
-        <View style={{ marginTop: 23 }}>
+        <View style={{ marginTop: 23, alignItems: 'center' }}>
           <Frame stem={picked.portrait} size={80} item={profile.equip[picked.id]} label={`Your partner, ${picked.name}`} />
         </View>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+        <T size={13}>Playing with {picked.name.split(' ')[0]}</T>
+        <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} />
       </View>
 
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
@@ -61,40 +73,43 @@ export default function Home() {
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 4 }}>
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />
-        <T aria-hidden>•</T>
-        <LinkBtn label="Family" onPress={() => router.push('/family')} />
-        <T aria-hidden>•</T>
-        <LinkBtn label="Shed" onPress={() => router.push('/shed')} />
-        <T aria-hidden>•</T>
-        <LinkBtn label="Settings" onPress={() => router.push('/settings')} />
       </View>
 
-      <View>
-        <T x size={13} style={{ marginBottom: 6 }}>
-          Your family
-        </T>
-        <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-          {PARTNERS.map((p) => {
-            const owned = profile.owned.includes(p.id);
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => router.push({ pathname: '/partner', params: { id: p.id } })}
-                accessibilityRole="button"
-                accessibilityLabel={p.name}
-                style={{ width: 40, alignItems: 'center' }}
-              >
-                <Avatar stem={p.portrait} size={40} grey={!owned} />
-                {!owned ? (
-                  <T x size={10}>
-                    R{p.unlockRank}
-                  </T>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <TileRow
+        title="Your family"
+        tiles={PARTNERS.map((p) => {
+          const owned = profile.owned.includes(p.id);
+          return {
+            key: p.id,
+            art: (size) => <Avatar stem={p.portrait} size={size} />,
+            dim: !owned,
+            caption: owned ? undefined : `R${p.unlockRank}`,
+            label: p.name,
+            onPress: () => router.push({ pathname: '/partner', params: { id: p.id } }),
+          };
+        })}
+      />
+
+      {/* The Shed: every item, owned ones in full colour. Tap to shop. */}
+      <TileRow
+        title="Your shed"
+        tiles={ITEMS.map((it) => {
+          const stock = it.id === 'clover' ? profile.clover : it.id === 'shades' ? profile.shades : it.id === 'mirror' ? profile.mirror : 0;
+          const have = it.once ? stock > 0 : !!profile.items[it.id];
+          return {
+            key: it.id,
+            art: (size) => (
+              <View style={{ width: size, height: size, backgroundColor: COLORS.wood, alignItems: 'center', justifyContent: 'center' }}>
+                <ItemIcon id={it.id} size={size - 6} />
+              </View>
+            ),
+            dim: !have,
+            caption: it.once ? (have ? `×${stock}` : String(it.price)) : have ? undefined : String(it.price),
+            label: `${it.name}${have ? (it.once ? `, you have ${stock}` : ', owned') : `, ${it.price} Coins`}`,
+            onPress: () => router.push('/shed'),
+          };
+        })}
+      />
 
       {last && lastResult ? (
         <Pressable

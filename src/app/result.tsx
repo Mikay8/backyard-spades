@@ -5,10 +5,12 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { BuySheet, InkLine, rankLine } from '../components/sheets';
-import { Avatar, Bar, BtnP, BtnS, Coin, Frame, IconBtn, Note, Panel, Screen, Sheet, T, Toast } from '../components/ui';
+import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
+import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT } from '../constants/theme';
 import { partnerById, xpIntoRank } from '../constants/partners';
 import { useApp } from '../state/store';
+import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -47,6 +49,9 @@ export default function Result() {
   }
 
   const rankedUp = res.rankAfter > res.rankBefore;
+  const floorBefore = minDifficultyForRank(res.rankBefore);
+  const floorAfter = minDifficultyForRank(res.rankAfter);
+  const levelUp = floorAfter !== floorBefore ? floorAfter : null;
   const unlock = res.newlyBuyable[0] ?? null;
   const item = profile.equip[p.id];
   const missedBy = lastDeal ? Math.max(0, lastDeal.usPromise - lastDeal.usWon) : 0;
@@ -153,6 +158,11 @@ export default function Result() {
           <T x size={15}>
             {unlock ? `Rank ${res.rankAfter} reached — ${unlock.name} is ready to buy!` : `Rank ${res.rankAfter} reached!`}
           </T>
+          {levelUp ? (
+            <T size={14} style={{ marginTop: 4 }}>
+              The other side gets tougher: you now play at {difficultyDef(levelUp).name} or harder — wins pay {difficultyDef(levelUp).winCoins} Coins.
+            </T>
+          ) : null}
         </View>
       ) : null}
 
@@ -162,9 +172,14 @@ export default function Result() {
           +{res.coinsEarned} Coins
         </T>
         <T size={13} style={{ opacity: 0.8 }}>
-          → {profile.coins} Coins
+          → {coinsText(profile.coins)} Coins
         </T>
       </View>
+      {res.difficulty ? (
+        <T size={13} style={{ marginTop: -8 }}>
+          {difficultyDef(res.difficulty).name} game — {res.won ? `a win at this level pays ${difficultyDef(res.difficulty).winCoins}` : 'a loss pays 5 at any level'}.
+        </T>
+      ) : null}
       <View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <T x size={13}>
@@ -177,6 +192,36 @@ export default function Result() {
         <Bar pct={xpIntoRank(profile.xp)} style={{ marginTop: 6 }} />
       </View>
       {res.playerWentZeroClean ? <T size={13}>Go zero and won none: +50 XP and +10 Coins included.</T> : null}
+      {res.favouriteBonus > 0 ? <T size={13}>Family Favourite bonus: +{res.favouriteBonus} Coins included.</T> : null}
+
+      <Panel style={{ padding: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <T x size={13}>You and {p.name.split(' ')[0]}</T>
+          <T x size={13}>+{res.chemistry.total} chemistry</T>
+        </View>
+        {res.chemistry.lines.map((l) => (
+          <View key={l.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
+            <T size={13}>{l.label}</T>
+            <T x size={13}>+{l.points}</T>
+          </View>
+        ))}
+        {res.chemistry.capped ? <T size={12}>Chemistry is capped at +10 per game.</T> : null}
+        <Bar pct={res.chemistry.to} kind="trust" height={14} label={`Chemistry ${res.chemistry.to} of 100`} style={{ marginTop: 8 }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+          <T size={12}>
+            {res.chemistry.from} → {res.chemistry.to} — {res.chemistry.levelName}
+          </T>
+          <Hearts chemistry={res.chemistry.to} />
+        </View>
+        {res.chemistry.leveled ? (
+          <View style={{ backgroundColor: COLORS.sun, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, padding: 10, marginTop: 8 }}>
+            <T x size={14}>{res.chemistry.levelName} unlocked!</T>
+            <T size={13} style={{ marginTop: 3 }}>
+              {CHEMISTRY_LEVELS.find((l) => l.name === res.chemistry.levelName)?.unlock}
+            </T>
+          </View>
+        ) : null}
+      </Panel>
 
       {!readOnly && unlock && !profile.owned.includes(unlock.id) ? (
         <Panel style={{ flexDirection: 'row', gap: 10, padding: 10, alignItems: 'center' }}>

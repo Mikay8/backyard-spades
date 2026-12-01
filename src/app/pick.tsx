@@ -1,17 +1,19 @@
 // Pick Your Partner — one full-width partner card at a time in a swipeable
 // carousel (‹ › arrows, "2 of 8", dots). Swiping onto a partner you own picks
-// them; the sticky footer shows who you'll play with and START GAME.
+// them; the sticky footer shows who you'll play with and NEXT (Pick Items).
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useColumnWidth } from '../components/Scaled';
 import { PartnerCard } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Avatar, BtnP, Header, Screen, T, Toast, usePalette } from '../components/ui';
+import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById } from '../constants/partners';
 import { useApp } from '../state/store';
+import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 
 const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ dir, off, onPress }) => (
   <Pressable
@@ -39,7 +41,8 @@ const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ d
 );
 
 export default function Pick() {
-  const { profile, rank, startGame, setPicked } = useApp();
+  const { profile, rank, setPicked, settings } = useApp();
+  const level = effectiveDifficulty(settings.difficulty, rank);
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -69,20 +72,56 @@ export default function Pick() {
     placed.current = true;
   };
 
+  const indexRef = useRef(index);
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
   const settle = (i: number) => {
     const n = Math.max(0, Math.min(PARTNERS.length - 1, i));
-    if (n === index) return;
+    if (n === indexRef.current) return;
+    indexRef.current = n;
     setIndex(n);
     if (profile.owned.includes(PARTNERS[n].id)) setPicked(PARTNERS[n].id);
   };
+  // While an arrow or dot tap is scrolling the pager, its scroll events still
+  // report the pages it passes (starting with the old one). Ignore them until
+  // the scroll lands, or the title and dots flick back before moving on.
+  const target = useRef<number | null>(null);
+  const targetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (targetTimer.current) clearTimeout(targetTimer.current);
+  }, []);
+  const lastX = useRef(0);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!placed.current) return;
-    settle(Math.round(e.nativeEvent.contentOffset.x / pageW));
+    const x = e.nativeEvent.contentOffset.x;
+    lastX.current = x;
+    if (target.current !== null) {
+      if (Math.abs(x - target.current * pageW) < 2) target.current = null;
+      return;
+    }
+    settle(Math.round(x / pageW));
+  };
+  // A finger on the pager takes over from any arrow scroll still in flight.
+  const onDrag = () => {
+    target.current = null;
   };
   const goTo = (i: number) => {
     const n = Math.max(0, Math.min(PARTNERS.length - 1, i));
-    pager.current?.scrollTo({ x: n * pageW, animated: true });
+    if (n === index) return;
+    target.current = n;
+    // Safety net in case the scroll stops a hair off the exact page.
+    if (targetTimer.current) clearTimeout(targetTimer.current);
+    targetTimer.current = setTimeout(() => {
+      if (target.current === null) return;
+      target.current = null;
+      // If the player swiped meanwhile, catch up with where the pager is.
+      // Browsers can skip the last scroll event, so read the real position there.
+      const node = Platform.OS === 'web' ? (pager.current as unknown as { getScrollableNode?: () => HTMLElement })?.getScrollableNode?.() : null;
+      settle(Math.round((node ? node.scrollLeft : lastX.current) / pageW));
+    }, 700);
     settle(n);
+    pager.current?.scrollTo({ x: n * pageW, animated: true });
   };
 
 
@@ -99,14 +138,10 @@ export default function Pick() {
               {picked.name} — {picked.quirk}
             </T>
           </View>
-          <BtnP
-            label="START GAME"
-            onPress={() => {
-              startGame(picked.id);
-              router.push('/game');
-            }}
-            testID="start-game"
-          />
+          <T size={12} center>
+            {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
+          </T>
+          <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push('/items')} testID="next-items" />
         </>
       }
       overlay={
@@ -123,6 +158,9 @@ export default function Pick() {
         </>
       }
     >
+      <View style={{ paddingHorizontal: 16 }}>
+        <DevBadge />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
         <Arrow dir={-1} off={index === 0} onPress={() => goTo(index - 1)} />
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -161,7 +199,8 @@ export default function Pick() {
         showsHorizontalScrollIndicator={false}
         onLayout={onPagerLayout}
         onScroll={onScroll}
-        scrollEventThrottle={32}
+        onScrollBeginDrag={onDrag}
+        scrollEventThrottle={16}
         style={{ width: pageW }}
       >
         {PARTNERS.map((p) => {
@@ -181,6 +220,7 @@ export default function Pick() {
           );
         })}
       </ScrollView>
+
     </Screen>
   );
 }

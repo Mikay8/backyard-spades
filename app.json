@@ -29,7 +29,8 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "scheme": "backyard-spades",
     "slug": "backyard-spades",
@@ -37,7 +38,7 @@
     "version": "1.0.0",
     "web": {
       "backgroundColor": "#FFF8E7",
-      "description": "Backyard Spades \u2014 pick a family partner, promise your rounds, win the backyard. Points only, no real-money gambling.",
+      "description": "Backyard Spades — pick a family partner, promise your rounds, win the backyard. Points only, no real-money gambling.",
       "favicon": "./assets/images/favicon.png",
       "name": "Backyard Spades",
       "output": "static",

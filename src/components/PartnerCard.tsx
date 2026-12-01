@@ -2,13 +2,14 @@
 // framed portrait, name/role/quirk, item chips, stat dots, good-if / watch-out,
 // and Pick / Buy / View action.
 import React from 'react';
-import { Pressable, View } from 'react-native';
-import { IMAGES } from '../assets/images';
+import { View } from 'react-native';
+import { Pressable } from './Pressable';
 import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
-import { BtnS, Frame, Panel, Pix, T, statDots, usePalette } from './ui';
+import { BtnS, Frame, Hearts, Panel, T, statDots, usePalette, ItemIcon } from './ui';
+import { chemistryLevelName } from '../constants/chemistry';
 
 /** Small padlock drawn with Views (no icon font needed). */
 export const Lock: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -53,7 +54,7 @@ export const ItemChips: React.FC<{ partnerId: string; big?: boolean }> = ({ part
               justifyContent: 'center',
             }}
           >
-            <Pix uri={IMAGES[`i-${it.id}`]} size={24} />
+            <ItemIcon id={it.id} size={24} />
           </Pressable>
         );
       })}
@@ -93,12 +94,21 @@ export const PartnerCard: React.FC<{
           <T size={12 * z} center={wide} style={{ marginTop: 4, marginBottom: 6, minHeight: wide ? 0 : 48 }}>
             {p.quirk}
           </T>
+          {owned ? (
+            <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: 6 }}>
+              <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={13 * z} />
+              <T size={11 * z} style={{ marginTop: 2 }}>
+                {(profile.partnerStats[p.id]?.games ?? 0) > 0
+                  ? `${profile.partnerStats[p.id].games} games together • ${Math.round((100 * profile.partnerStats[p.id].wins) / profile.partnerStats[p.id].games)}% wins • ${chemistryLevelName(profile.partnerStats[p.id].chemistry)}`
+                  : 'New at the table — play together to build chemistry'}
+              </T>
+            </View>
+          ) : null}
         </Pressable>
         <View style={{ paddingHorizontal: wide ? 14 : 8 }}>
-          {owned ? <ItemChips partnerId={p.id} big={wide} /> : null}
           {item ? (
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-              <Pix uri={IMAGES[`i-${item.id}`]} size={20} />
+              <ItemIcon id={item.id} size={20} />
               <T x size={11}>
                 {item.name}
               </T>

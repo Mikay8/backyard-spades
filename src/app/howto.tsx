@@ -6,12 +6,13 @@ import { goBack } from '../navigation';
 import React from 'react';
 import { View } from 'react-native';
 import { IMAGES } from '../assets/images';
-import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette } from '../components/ui';
+import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette, ItemIcon } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS } from '../constants/items';
-import { PARTNERS, partnerById, stripLead } from '../constants/partners';
+import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead } from '../constants/partners';
 import { targetFor, useApp } from '../state/store';
 import { loseFloor } from '../engine/scoring';
+import { DIFFICULTIES } from '../constants/difficulty';
 import { type Card } from '../engine/cards';
 
 const c = (suit: Card['suit'], rank: number): Card => ({ suit, rank });
@@ -234,7 +235,25 @@ export default function HowToPlay() {
       </HP>
 
       <HP n={7} title="Your partner" color="#3b6fd0">
-        <T size={14}>Each partner plays differently. Pick the one that fits your hand.</T>
+        <T size={14}>Each partner plays differently — their dots decide it. More dots means they do it more often:</T>
+        <View>
+          {STAT_ORDER.map((k) => (
+            <HRow key={k} l={`${STAT_LABELS[k]} — ${STAT_BLURBS[k]}`} r="●" ok />
+          ))}
+        </View>
+        <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
+        <HNote>
+          Your family talks during the game, but only on big events — a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
+        </HNote>
+        <T x size={13}>Chemistry</T>
+        <T size={12}>
+          The more you play with one partner, the better you play together. Chemistry grows when you finish games, make your team promise, save each other’s go-zeros, and win close ones — and it never goes down. Watch it on their card and page.
+        </T>
+        <View>
+          <HRow l="Getting Along (20) — they learn your signals and lead your strong suits" r="♥" ok />
+          <HRow l="In Sync (50) — they cover your go-zero, stop stealing your card, and you see their promise from Rank 3" r="♥" ok />
+          <HRow l="Family Favourite (80) — +5 Coins per win together and their signature item at half price" r="♥" ok />
+        </View>
         {PARTNERS.map((p) => (
           <View key={p.id}>
             <Divider />
@@ -263,13 +282,13 @@ export default function HowToPlay() {
 
       <HP n={8} title="Items" color="#b83a6c">
         <T size={14}>
-          Buy items in the Shed with Coins and equip one on a partner. Each adds <T x>+1 to a stat or two</T>, shown as ◆, and shows on their portrait.
+          Buy items in the Shed with Coins, then put one on a partner from the item chips on their card in Pick Your Partner. Each raises <T x>one or two stats by 1 to 3</T> (stats top out at 5), shown as ◆, and shows on their portrait. Bigger boosts cost more.
         </T>
         <Row>
           {ITEMS.map((it) => (
             <View key={it.id} style={{ width: 56, alignItems: 'center' }}>
               <View style={{ width: 38, height: 38, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, backgroundColor: COLORS.paper, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
-                <Pix uri={IMAGES[`i-${it.id}`]} size={24} />
+                <ItemIcon id={it.id} size={24} />
               </View>
               <T x size={10} center>
                 {it.name}
@@ -278,14 +297,14 @@ export default function HowToPlay() {
           ))}
         </Row>
         <HNote>
-          Some items are just silly — a Clown Nose, a Fake Mustache, a Rubber Chicken — but they still count. The Lucky Clover adds +1 to a partner’s lowest stat — same every game, no dice. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
+          Some items are just silly — a Clown Nose, a Fake Mustache, a Rubber Chicken — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open — and nobody notices. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
         </HNote>
       </HP>
 
       <HP n={9} title="Rank and Coins" color="#8a6a1a">
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[
-            ['Win', '+100 XP', '+20', pal.ok],
+            ['Win', '+100 XP', '+20 to +60', pal.ok],
             ['Lose', '+25 XP', '+5', pal.bad],
             ['Zero, won none', '+50 XP', '+10', COLORS.ink],
           ].map(([h, xp, coins, col]) => (
@@ -301,7 +320,14 @@ export default function HowToPlay() {
             </View>
           ))}
         </View>
-        <T size={12}>Every 100 XP is a new rank. Coins buy partners and items — earned by playing only.</T>
+        <T size={12}>Every 100 XP is a new rank. Coins buy partners and items. You earn them by playing, or tap your Coins on Home to visit the Coin Shop.</T>
+        <T x size={13}>Difficulty</T>
+        <T size={12}>The other side plays better as you rank up, and harder wins pay more. You can choose a harder level in Settings, never an easier one.</T>
+        <View>
+          {DIFFICULTIES.map((d) => (
+            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank}) — ${d.blurb}`} r={`+${d.winCoins}`} ok />
+          ))}
+        </View>
       </HP>
 
       <HP bg={COLORS.sun}>

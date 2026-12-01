@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { AudioProvider } from '../audio/AudioProvider';
 import { Splash } from '../components/Splash';
 import { COLORS } from '../constants/theme';
 import { AppProvider, useApp } from '../state/store';
@@ -54,11 +55,16 @@ export default function RootLayout() {
     <AppProvider>
       <StatusBar style="dark" />
       <BootGate fontsReady={fontsReady}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.cream } }}>
+        <AudioProvider>
+        {/* No swipe-back gesture: screens change only through the app's own
+            buttons (back arrows, Home, etc.). */}
+        <Stack screenOptions={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: COLORS.cream } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="pick" />
           <Stack.Screen name="partner" />
+          <Stack.Screen name="items" />
           <Stack.Screen name="shed" />
+          <Stack.Screen name="coins" />
           <Stack.Screen name="game" />
           <Stack.Screen name="tutorial" />
           <Stack.Screen name="howto" />
@@ -67,6 +73,7 @@ export default function RootLayout() {
           <Stack.Screen name="result" />
           <Stack.Screen name="+not-found" />
         </Stack>
+        </AudioProvider>
       </BootGate>
     </AppProvider>
   );

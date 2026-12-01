@@ -2,33 +2,55 @@
 // table with both opponents and the cards in play, rule pills, a status
 // coach line, your fanned hand and your promise panel. Sheets: promise,
 // deal score, pause, quit, peek (Cheater's Mirror).
-import { router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { useSfx } from '../audio/AudioProvider';
+import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T } from '../components/ui';
-import { IMAGES } from '../assets/images';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
+import { castById } from '../constants/cast';
+import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
 import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
+import {
+  accentForSeat,
+  analyzeCompletedRound,
+  analyzeLivePlays,
+  castIdForSeat,
+  dealTalk,
+  lineForDealTalk,
+  lineForTalk,
+  shouldShowTalk,
+  talkMood,
+  talkRoundKey,
+  type TalkEvent,
+} from '../engine/talk';
+import type { TalkTrigger } from '../constants/tableTalk';
 import { loseFloor } from '../engine/scoring';
 
 // Pause before each computer player's card — short enough to keep games moving,
 // long enough to see who played what.
 const AI_DELAY_MS = 450;
+// How long a table-talk yell stays up: long enough to read at a glance
+// without the next round playing under it for long.
+const TALK_MS = 2400;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Game() {
-  const { game, setGame, finishGame, profile, settings, spendMirror } = useApp();
+  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const short = useWindowDimensions().height < 760;
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const playSfx = useSfx();
+  const buzz = useHaptics();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
 
@@ -39,19 +61,139 @@ export default function Game() {
     if (key && key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
-      setBanner(w === YOU ? 'You took the round.' : w === PARTNER ? `${partnerFirstName(game.partnerId)} takes it.` : 'They took the round.');
+      if (w === YOU || w === PARTNER) buzz('round');
+      setBanner(
+        w === YOU
+          ? 'You took the round.'
+          : w === PARTNER
+            ? `${partnerFirstName(game.partnerId)} takes it.`
+            : `${castById(game.opponents[w === LEFT ? 0 : 1]).short} took the round.`,
+      );
       const t = setTimeout(() => setBanner(null), settings.reducedMotion ? 600 : 750);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [game, settings.reducedMotion]);
+  }, [game, settings.reducedMotion, buzz]);
+
+  // Table talk: the family yells on big moments (first spade, a save, a
+  // steal, go-zero danger, a streak). One yell per round unless a bigger
+  // moment replaces it. Detection is pure (engine/talk.ts); this owns the
+  // showing, the timing, and the cap.
+  const [talk, setTalk] = useState<{
+    seat: number;
+    trigger: TalkTrigger;
+    text: string;
+    speakerName: string;
+    accent?: string;
+    id: string;
+  } | null>(null);
+  const prevGameRef = useRef<GameState | null>(null);
+  const shownTalkRef = useRef<{ roundKey: string; priority: number } | null>(null);
+  const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearTalkTimer = useCallback(() => {
+    if (talkTimerRef.current) {
+      clearTimeout(talkTimerRef.current);
+      talkTimerRef.current = null;
+    }
+  }, []);
+  const showTalk = useCallback(
+    (g: GameState, ev: TalkEvent, durationMs: number) => {
+      const roundKey = talkRoundKey(g.dealNumber, ev.roundIndex);
+      if (!shouldShowTalk(shownTalkRef.current, ev, roundKey)) return;
+      shownTalkRef.current = { roundKey, priority: ev.priority };
+      const cast = castById(castIdForSeat(g, ev.seat));
+      setTalk({
+        seat: ev.seat,
+        trigger: ev.trigger,
+        text: lineForTalk(g, ev),
+        speakerName: cast.name,
+        accent: accentForSeat(g, ev.seat),
+        id: `${roundKey}-${ev.trigger}-${ev.priority}`,
+      });
+      clearTalkTimer();
+      talkTimerRef.current = setTimeout(() => setTalk(null), durationMs);
+    },
+    [clearTalkTimer],
+  );
+
+  useEffect(() => {
+    const prev = prevGameRef.current;
+    prevGameRef.current = game;
+    if (!game) {
+      shownTalkRef.current = null;
+      clearTalkTimer();
+      return;
+    }
+    if (!settings.tableTalk) {
+      clearTalkTimer();
+      return;
+    }
+    if (game.phase === 'promise') {
+      // Nobody talks while promises are being made.
+      clearTalkTimer();
+      return;
+    }
+    if (game.phase !== 'play') {
+      clearTalkTimer();
+      return;
+    }
+    if (!prev || prev.dealNumber !== game.dealNumber) return;
+    if (game.rounds.length > prev.rounds.length) {
+      const ev = analyzeCompletedRound({
+        plays: game.lastRoundPlays,
+        promises: game.promises,
+        wonRounds: game.wonRounds,
+        roundIndex: game.rounds.length - 1,
+      });
+      if (ev) showTalk(game, ev, TALK_MS);
+    } else if (game.currentPlays.length > prev.currentPlays.length) {
+      const ev = analyzeLivePlays({
+        plays: game.currentPlays,
+        promises: game.promises,
+        wonRounds: game.wonRounds,
+        roundIndex: game.rounds.length,
+      });
+      if (ev) showTalk(game, ev, TALK_MS);
+    }
+  }, [game, settings.tableTalk, showTalk, clearTalkTimer]);
+
+  useEffect(() => clearTalkTimer, [clearTalkTimer]);
+
+  // End of a deal (and of the game): success if your side made its promise
+  // or won the game, error if not. Once per deal.
+  const dealBuzzRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game || (game.phase !== 'dealScore' && game.phase !== 'gameOver') || !game.lastDeal) return;
+    const key = `${game.dealNumber}-${game.phase}`;
+    if (dealBuzzRef.current === key) return;
+    dealBuzzRef.current = key;
+    if (game.phase === 'gameOver') buzz(game.winner === 'us' ? 'won' : 'lost');
+    else buzz(game.lastDeal.usWon >= game.lastDeal.usPromise ? 'made' : 'missed');
+  }, [game, buzz]);
+
+  // Settings opens on top of the table; the game waits until you come back.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
 
   // AI turns, one at a time, paused while the round banner or a sheet shows.
   useEffect(() => {
-    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet) return undefined;
+    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet || !focused) return undefined;
     const t = setTimeout(() => setGame(playAiTurn(game)), AI_DELAY_MS);
     return () => clearTimeout(t);
-  }, [game, banner, sheet, setGame]);
+  }, [game, banner, sheet, focused, setGame]);
+
+  // Card sound whenever anyone plays a card (a hand gets smaller).
+  const cardsInHands = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
+  const prevCardsRef = useRef(cardsInHands);
+  useEffect(() => {
+    if (cardsInHands < prevCardsRef.current) playSfx('card');
+    prevCardsRef.current = cardsInHands;
+  }, [cardsInHands, playSfx]);
 
   useEffect(() => {
     if (!hint) return undefined;
@@ -72,6 +214,10 @@ export default function Game() {
 
   const partner = partnerById(game.partnerId);
   const first = partnerFirstName(partner.id);
+  // A yell shows only while the table is up: not under a sheet, not on the
+  // deal-score sheet, and never when table talk is switched off.
+  const visibleTalk =
+    talk && settings.tableTalk && !sheet && (game.phase === 'play' || game.phase === 'promise') ? talk : null;
   const myHand = sortHand(game.hands[YOU]);
   const myTurn = game.phase === 'play' && game.turnSeat === YOU && !banner;
   const legal = myTurn ? legalForTurn(game) : [];
@@ -83,13 +229,50 @@ export default function Game() {
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
   const usMade = d ? d.usWon >= d.usPromise : false;
-  const partnerMood: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
+  const partnerMoodBase: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
+  // While someone yells, their face matches the yell.
+  const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
+  const partnerMood: 'happy' | 'neutral' | 'wince' = talkMoodFor(PARTNER) ?? partnerMoodBase;
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
   const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
+  // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
+  const canClover = profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
+  const playClover = () => {
+    const next = applyClover(game);
+    if (next === game) return;
+    // Reshuffled and redealt; the new hand just appears (no "what changed").
+    // The partner's promise may have changed with the new hands: let them
+    // yell their new promise.
+    spendClover();
+    playSfx('card');
+    buzz('made');
+    setGame(next);
+  };
+  // Sneaky Sunglasses: once per deal, any time before the deal ends.
+  const canShades = profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
+  const putOnShades = () => {
+    const next = applySunglasses(game);
+    if (next === game) return;
+    spendShades();
+    buzz('made');
+    setHint(null);
+    setGame(next);
+  };
+  const shadesBtn = canShades ? (
+    <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+        <ItemIcon id="shades" size={22} />
+        <T x size={12}>
+          Put on Sunglasses ({profile.shades})
+        </T>
+      </View>
+    </BtnS>
+  ) : null;
 
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
     if (!isLegal(card)) {
+      buzz('nope');
       if (ledSuit && game.hands[YOU].some((c) => c.suit === ledSuit)) {
         setHint(`You have a ${SUIT_NAME[ledSuit].slice(0, -1)} — play a ${SUIT_NAME[ledSuit].slice(0, -1)} first.`);
       } else if (ledSuit === null && card.suit === 'S' && !game.spadesBroken) {
@@ -100,10 +283,31 @@ export default function Game() {
       return;
     }
     setHint(null);
+    buzz('card');
     setGame(playCard(game, YOU, card));
   };
 
-  const seatName = (s: number) => (s === YOU ? 'You' : s === LEFT ? 'Left' : s === PARTNER ? first : 'Right');
+  const leftCast = castById(game.opponents[0]);
+  const rightCast = castById(game.opponents[1]);
+  const seatName = (s: number) => (s === YOU ? 'You' : s === LEFT ? leftCast.short : s === PARTNER ? first : rightCast.short);
+  // Opponents smile when their side takes the round or makes its promise.
+  const oppMood = (s: number): 'happy' | 'neutral' | 'wince' =>
+    talkMoodFor(s) ??
+    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral');
+  // Deal-score quotes: your partner and one opponent react to the deal.
+  const dealQuotes =
+    settings.tableTalk && d
+      ? (() => {
+          const dt = dealTalk(d, game.wonRounds);
+          const oppCast = castById(castIdForSeat(game, dt.oppSeat));
+          return {
+            partnerText: lineForDealTalk(game, PARTNER, dt.partnerTrigger),
+            oppText: lineForDealTalk(game, dt.oppSeat, dt.oppTrigger),
+            oppName: oppCast.name,
+            oppAccent: accentForSeat(game, dt.oppSeat),
+          };
+        })()
+      : null;
   let status = '';
   if (game.phase === 'promise') status = 'Make your promise';
   else if (banner) status = banner;
@@ -145,6 +349,26 @@ export default function Game() {
                 ) : null}
                 {d.goZeroDeltaUs !== 0 ? <T size={13}>Go zero: {d.goZeroDeltaUs > 0 ? '+100' : '−100'}.</T> : null}
                 {d.goZeroDeltaThem !== 0 ? <T size={13}>The other side went zero: {d.goZeroDeltaThem > 0 ? '+100' : '−100'}.</T> : null}
+                {dealQuotes ? (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ borderLeftWidth: 4, borderColor: accentForSeat(game, PARTNER) ?? COLORS.ink, paddingLeft: 8 }}>
+                      <T size={13}>
+                        <T x size={13}>
+                          {first}:{' '}
+                        </T>
+                        “{dealQuotes.partnerText}”
+                      </T>
+                    </View>
+                    <View style={{ borderLeftWidth: 4, borderColor: dealQuotes.oppAccent ?? COLORS.inkSoft, paddingLeft: 8 }}>
+                      <T size={13}>
+                        <T x size={13}>
+                          {dealQuotes.oppName}:{' '}
+                        </T>
+                        “{dealQuotes.oppText}”
+                      </T>
+                    </View>
+                  </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <T x size={12}>
                     You {game.scores.us}
@@ -226,7 +450,7 @@ export default function Game() {
             {[LEFT, PARTNER, RIGHT].map((s) => (
               <View key={s}>
                 <T x size={12} style={{ marginBottom: 3 }}>
-                  {s === PARTNER ? partner.name : seatName(s)}
+                  {s === PARTNER ? partner.name : (s === LEFT ? leftCast : rightCast).name}
                 </T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>
                   {sortHand(game.hands[s]).map((c) => (
@@ -241,28 +465,41 @@ export default function Game() {
         </>
       }
     >
-      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} />
+      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
       <PartnerRow
         name={partner.name}
         stem={partner.portrait}
         mood={partnerMood}
         item={profile.equip[partner.id]}
         compact={short}
+        speaking={visibleTalk?.seat === PARTNER}
         info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER), game.phase === 'promise' && !game.seePartnerPromise)}
       />
 
       {game.phase === 'promise' ? (
         <>
           {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
-          <View style={{ marginHorizontal: 12, marginBottom: 8 }}>
+          <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+            {canClover ? (
+              <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                  <ItemIcon id="clover" size={22} />
+                  <T x size={13}>
+                    Use Lucky Clover ({profile.clover})
+                  </T>
+                </View>
+              </BtnS>
+            ) : null}
+            {shadesBtn}
+            {game.shades ? <Pill label="Sunglasses on — play any card this deal" open /> : null}
             <PromisePicker
               hand={myHand}
               partnerPromise={game.promises[PARTNER]}
               partnerName={first}
               seePartnerPromise={game.seePartnerPromise}
               opponentPromises={[
-                { name: 'Left', promise: game.promises[LEFT] ?? 0 },
-                { name: 'Right', promise: game.promises[RIGHT] ?? 0 },
+                { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
+                { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
               ]}
               onConfirm={(n) => setGame(setPlayerPromise(game, n))}
             />
@@ -277,14 +514,30 @@ export default function Game() {
             plays={plays}
             winnerSeat={winnerSeat}
             maxH={short ? 190 : undefined}
+            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
+            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
+            talk={
+              visibleTalk
+                ? {
+                    placement: visibleTalk.seat === PARTNER ? 'partner' : visibleTalk.seat === LEFT ? 'left' : 'right',
+                    text: visibleTalk.text,
+                    speakerName: visibleTalk.speakerName,
+                    accent: visibleTalk.accent,
+                    id: visibleTalk.id,
+                  }
+                : null
+            }
+            reducedMotion={settings.reducedMotion}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap' }}>
             {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+            {game.shades ? <Pill label="Sunglasses on — play any card" open /> : null}
+            {shadesBtn}
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                  <Pix uri={IMAGES['i-mirror']} size={18} />
+                  <ItemIcon id="mirror" size={20} />
                   <T x size={12}>
                     Peek ({profile.mirror})
                   </T>

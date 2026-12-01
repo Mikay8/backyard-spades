@@ -28,6 +28,12 @@ const targets = [
 ];
 for (const rel of targets) {
   const fp = path.join(ROOT, rel);
+  // The real icon set (scripts/build_app_icon.py) is committed now; only fill
+  // in a file that's missing rather than overwrite it with the plain icon.
+  if (fs.existsSync(fp)) {
+    console.log(`ensure-assets: kept ${rel}`);
+    continue;
+  }
   fs.mkdirSync(path.dirname(fp), { recursive: true });
   fs.writeFileSync(fp, buf);
   console.log(`ensure-assets: wrote ${rel}`);

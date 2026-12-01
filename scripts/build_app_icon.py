@@ -29,6 +29,9 @@ connector — they live in the local tree only. The in-app wordmark/logo uses
 the base64 data URI in src/assets/images.ts instead (see scripts note there).
 The source PNG is also kept at assets/images/icon-source.png for reference.
 """
+import base64
+import io
+import re
 import sys
 from pathlib import Path
 
@@ -102,19 +105,30 @@ def fit_centred(im: Image.Image, box: float, size: int = S) -> Image.Image:
 
 def check_background(src: Image.Image) -> Image.Image:
     """Tile a spade-free corner of the source check into a full 1024 background."""
-    tile = src.crop((0, 0, 128, 128)).convert('RGB')
+    tile = src.crop((0, 0, 256, 256)).convert("RGB")  # check repeats every 2 cells
     bg = Image.new('RGB', (S, S))
-    for y in range(0, S, 128):
-        for x in range(0, S, 128):
+    for y in range(0, S, 256):
+        for x in range(0, S, 256):
             bg.paste(tile, (x, y))
     return bg
 
 
 def main() -> None:
-    if not SRC.exists():
-        print(f'source icon missing: {SRC}', file=sys.stderr)
-        sys.exit(1)
-    src = Image.open(SRC).convert('RGB')
+    # Source: the original file if this machine has it, else the copy kept
+    # in the repo (assets/images/icon-source.png), else the 1024px icon
+    # embedded in src/assets/images.ts (IMG_app_icon).
+    kept = IMAGES / 'icon-source.png'
+    if SRC.exists():
+        src = Image.open(SRC).convert('RGB')
+    elif kept.exists():
+        src = Image.open(kept).convert('RGB')
+    else:
+        ts = (ROOT / 'src' / 'assets' / 'images.ts').read_text()
+        m = re.search(r"IMG_app_icon: string = 'data:image/png;base64,([A-Za-z0-9+/=]+)'", ts)
+        if not m:
+            print('source icon missing: no original file and no IMG_app_icon in images.ts', file=sys.stderr)
+            sys.exit(1)
+        src = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGB')
     assert src.size == (1024, 1024), f'unexpected source size {src.size}'
 
     (ROOT / 'assets').mkdir(parents=True, exist_ok=True)

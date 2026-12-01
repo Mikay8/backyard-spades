@@ -2,12 +2,15 @@
 // links, data + reset, about.
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
-import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
-import { BtnS, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
+import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { useApp } from '../state/store';
+import { useSfx } from '../audio/AudioProvider';
 
 const GAME_LENGTHS = [
   { id: 'quick', label: 'Quick — 250' },
@@ -85,9 +88,152 @@ const Choice: React.FC<{ t: string; options: readonly { id: string; label: strin
   </View>
 );
 
-export default function Settings() {
-  const { settings, updateSettings, rank, resetAll } = useApp();
+const STEPS = 10;
+
+/** Pixel volume meter: tap a bar to set the level, − / + to step it. */
+const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void; onPreview?: () => void }> = ({ t, value, onChange, onPreview }) => {
+  const set = (v: number) => {
+    const next = Math.max(0, Math.min(STEPS, v));
+    if (next !== value) onChange(next);
+  };
+  // Play the effect after the new level is saved so the preview is at that level.
+  const previewRef = useRef(false);
+  useEffect(() => {
+    if (previewRef.current) onPreview?.();
+    previewRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  // With a preview, the preview is the click (at the new level), so the
+  // press itself stays quiet instead of clicking twice.
+  const quiet = !!onPreview;
+  const stepBtn = (label: string, delta: number, a11y: string) => (
+    <Pressable
+      sound={!quiet}
+      onPress={() => set(value + delta)}
+      accessibilityRole="button"
+      accessibilityLabel={`${a11y} ${t.toLowerCase()}`}
+      hitSlop={6}
+      style={{ width: 36, height: 36, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, backgroundColor: COLORS.paper, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <T x size={16}>
+        {label}
+      </T>
+    </Pressable>
+  );
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <T x size={15}>
+          {t}
+        </T>
+        <T x size={13}>{value === 0 ? 'Off' : `${value * 10}%`}</T>
+      </View>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={`${t} volume`}
+        accessibilityValue={{ min: 0, max: STEPS, now: value, text: value === 0 ? 'Off' : `${value * 10} percent` }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}
+      >
+        {stepBtn('−', -1, 'Lower')}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 36 }}>
+          {Array.from({ length: STEPS }, (_, i) => (
+            <Pressable
+              key={i}
+              sound={!quiet}
+              onPress={() => set(i + 1 === value ? i : i + 1)}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}
+            >
+              <View
+                style={{
+                  height: `${30 + i * 7}%`,
+                  borderWidth: 2,
+                  borderColor: COLORS.ink,
+                  borderRadius: 2,
+                  backgroundColor: i < value ? COLORS.sun : COLORS.toggleOff,
+                }}
+              />
+            </Pressable>
+          ))}
+        </View>
+        {stepBtn('+', 1, 'Raise')}
+      </View>
+    </View>
+  );
+};
+
+/** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
+const DifficultyPicker: React.FC = () => {
+  const { settings, updateSettings, rank } = useApp();
   const pal = usePalette();
+  const floor = minDifficultyForRank(rank);
+  const current = effectiveDifficulty(settings.difficulty, rank);
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
+      <T x size={15}>
+        Difficulty
+      </T>
+      <T size={12}>
+        How well the other side plays. Harder wins pay more Coins. Your rank sets the minimum — Rank {rank} plays at least{' '}
+        <T x size={12}>
+          {difficultyDef(floor).name}
+        </T>
+        , and it goes up as you rank up.
+      </T>
+      {DIFFICULTIES.map((d) => {
+        const locked = isBelow(d.id, floor);
+        const on = d.id === current;
+        return (
+          <Pressable
+            key={d.id}
+            onPress={() => !locked && updateSettings({ difficulty: d.id })}
+            disabled={locked}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, disabled: locked }}
+            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins${locked ? ', below your rank' : ''}`}
+            style={{
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 8,
+              backgroundColor: on ? COLORS.sun : COLORS.paper,
+              boxShadow: on ? `0 0 0 3px ${pal.tomato}` : `0 3px 0 ${COLORS.ink}`,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              opacity: locked ? 0.5 : 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <T x size={15}>
+                {d.name}
+                {on ? ' ✓' : ''}
+              </T>
+              <T size={12}>{locked ? `Below your rank — you're past ${d.name}.` : d.blurb}</T>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Coin size={16} />
+              <T x size={13}>
+                +{d.winCoins}
+              </T>
+            </View>
+          </Pressable>
+        );
+      })}
+      <T size={12}>Coins shown are for a win. A loss pays 5 at any level.</T>
+    </View>
+  );
+};
+
+export default function Settings() {
+  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank } = useApp();
+  const pal = usePalette();
+  const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
   const unlocked = rank >= 15;
 
@@ -119,6 +265,37 @@ export default function Settings() {
         </Sheet>
       }
     >
+      {devUnlockAll ? (
+        <>
+          <DevBadge />
+          <H t="Development" />
+          <T size={13} style={{ paddingBottom: 6 }}>
+            Choose your rank to test what each rank unlocks. Only in the dev build.
+          </T>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <BtnS label="−" size={18} disabled={rank <= 1} onPress={() => setRank(rank - 1)} />
+            </View>
+            <T x size={16} center style={{ minWidth: 72 }}>
+              Rank {rank}
+            </T>
+            <View style={{ flex: 1 }}>
+              <BtnS label="+" size={18} disabled={rank >= 15} onPress={() => setRank(rank + 1)} />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            {[1, 5, 10, 15].map((r) => (
+              <View key={r} style={{ flex: 1 }}>
+                <BtnS label={`Rank ${r}`} size={12} disabled={rank === r} onPress={() => setRank(r)} />
+              </View>
+            ))}
+          </View>
+          <T size={12} style={{ paddingTop: 6 }}>
+            Rank 5: see your partner&apos;s promise. Rank 10: favourite partner + partner review. Rank 15:
+            table themes + card backs.
+          </T>
+        </>
+      ) : null}
       <H t="Game" />
       <Choice
         t="Game length"
@@ -129,18 +306,30 @@ export default function Settings() {
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.gameLength === 'quick' ? 'Quick: first to 250 wins — about half as many deals.' : 'Classic: first to 500 wins.'} Applies to your next game.
       </T>
+      <DifficultyPicker />
 
       <H t="Sound" />
-      <Toggle label="Sound" sub="Mutes all game sounds" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
-      {settings.sound ? <Toggle label="Card sounds" sub="Slide and table tap" value={settings.cardSounds} onChange={(v) => updateSettings({ cardSounds: v })} /> : null}
+      <Toggle label="Sound" sub="Mutes all music and sound effects" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />
+      {settings.sound ? (
+        <>
+          <Volume t="Music" value={settings.musicVolume} onChange={(v) => updateSettings({ musicVolume: v })} />
+          <Volume t="Sound effects" value={settings.sfxVolume} onChange={(v) => updateSettings({ sfxVolume: v })} onPreview={() => playSfx('click')} />
+        </>
+      ) : null}
 
       <H t="Feel" />
-      <Toggle label="Haptics" sub="Light tap on card land" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />
+      <Toggle label="Haptics" sub="Taps when you play a card, win a round, and finish a deal" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />
       <Toggle
         label="Reduced motion"
         sub="Fades and instant counts instead of slides and shakes"
         value={settings.reducedMotion}
         onChange={(v) => updateSettings({ reducedMotion: v })}
+      />
+      <Toggle
+        label="Table talk"
+        sub="Family members yell out on big moments — first spade, a save, a zero in danger"
+        value={settings.tableTalk}
+        onChange={(v) => updateSettings({ tableTalk: v })}
       />
 
       <H t="Reading the cards" />
@@ -190,7 +379,7 @@ export default function Settings() {
 
       <H t="About" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Backyard Spades is a points-based family card game. No real-money gambling, no prizes, no in-app purchases of currency.
+        Backyard Spades is a points-based family card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money. Coin Shop prices are a preview — no payment is taken yet.
       </T>
       <T size={13} style={{ paddingVertical: 6 }}>
         Version 1.0.0

@@ -1,3 +1,4 @@
+import { type Difficulty } from './difficulty';
 // Partners, rank, Coins — brief §§9–10 (exact). Every partner totals 18.
 export type StatKey =
   | 'bidsBig'
@@ -7,13 +8,24 @@ export type StatKey =
   | 'lovesZero'
   | 'leadsStrong';
 
+/** Personality styles — the stat bars, in words a non-player gets. More dots = more of that style. */
 export const STAT_LABELS: Record<StatKey, string> = {
-  bidsBig: 'Bids Big',
-  savesSpades: 'Saves Spades',
-  wontSteal: "Won't Steal Your Win",
-  avoidsExtras: 'Avoids Extras',
-  lovesZero: 'Loves Going Zero',
-  leadsStrong: 'Leads Strong',
+  bidsBig: 'Bold',
+  savesSpades: 'Patient',
+  wontSteal: 'Team Player',
+  avoidsExtras: 'Precise',
+  lovesZero: 'Daredevil',
+  leadsStrong: 'Confident',
+};
+
+/** One-line plain-language meaning of each style (How to Play). */
+export const STAT_BLURBS: Record<StatKey, string> = {
+  bidsBig: 'Promises big — aims for lots of rounds.',
+  savesSpades: 'Waits — keeps spades back for when they matter.',
+  wontSteal: 'Shares the win — leaves a round you already won alone.',
+  avoidsExtras: 'Stops on time — no extra rounds past the promise.',
+  lovesZero: 'Promises to win no rounds at all. Win none: +100 points. Win even one: −100.',
+  leadsStrong: 'Starts strong — opens a round with a big card.',
 };
 
 export const STAT_ORDER: StatKey[] = [
@@ -43,12 +55,14 @@ export interface PartnerDef {
   portrait: string;
   /** Quirk icon file stem (i- prefix). */
   icon: string;
+  /** How well they play the cards. Pricier partners play better. */
+  skill: Difficulty;
 }
 
 export const PARTNERS: PartnerDef[] = [
   {
     id: 'grandma',
-    name: 'Grandma Rose',
+    name: 'Grandma',
     role: 'The Steady One',
     quirk: 'Forgot her glasses again.',
     goodWith: 'Good with you if you promise big yourself — she never steals your win.',
@@ -57,19 +71,21 @@ export const PARTNERS: PartnerDef[] = [
     unlockRank: 0,
     price: 0,
     portrait: 'grandma',
+    skill: 'normal',
     icon: 'i-glasses',
   },
   {
     id: 'dre',
     name: 'Uncle Dre',
     role: 'Overconfident',
-    quirk: 'Bids big and plays bold. Sometimes too bold.',
+    quirk: 'Promises big and plays bold. Sometimes too bold.',
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 when he has 3, and sometimes takes a round you had covered.',
-    stats: { bidsBig: 5, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
     unlockRank: 0,
     price: 0,
     portrait: 'p-dre',
+    skill: 'normal',
     icon: 'i-stache',
   },
   {
@@ -83,6 +99,7 @@ export const PARTNERS: PartnerDef[] = [
     unlockRank: 3,
     price: 25,
     portrait: 'p-marcus',
+    skill: 'hard',
     icon: 'i-notebook',
   },
   {
@@ -92,10 +109,11 @@ export const PARTNERS: PartnerDef[] = [
     quirk: 'Slams his spades down fast.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
     watchOut: 'Watch out: he burns spades you might have needed later.',
-    stats: { bidsBig: 4, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 5,
     price: 60,
     portrait: 'p-theo',
+    skill: 'normal',
     icon: 'i-tongs',
   },
   {
@@ -105,23 +123,25 @@ export const PARTNERS: PartnerDef[] = [
     quirk: "'I got nothing' — and she means it.",
     goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
-    stats: { bidsBig: 3, savesSpades: 4, wontSteal: 2, avoidsExtras: 1, lovesZero: 5, leadsStrong: 3 },
+    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 8,
     price: 60,
     portrait: 'p-june',
+    skill: 'normal',
     icon: 'i-sunhat',
   },
   {
     id: 'mom',
     name: 'Mom',
     role: 'The Bold Cover',
-    quirk: 'Never steals your win — and leads strong.',
+    quirk: 'Never steals your win — and starts strong.',
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: her strong leads can cost you extras.',
-    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 2, lovesZero: 1, leadsStrong: 4 },
+    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
     unlockRank: 10,
     price: 120,
     portrait: 'p-mom',
+    skill: 'hard',
     icon: 'i-lemonade',
   },
   {
@@ -131,10 +151,11 @@ export const PARTNERS: PartnerDef[] = [
     quirk: 'Wins by a little, never by too much.',
     goodWith: 'Good with you when the game is tight and extras would cost you.',
     watchOut: 'Watch out: big wins are rare with him.',
-    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 2, leadsStrong: 2 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 4, leadsStrong: 2 },
     unlockRank: 12,
     price: 120,
     portrait: 'p-dad',
+    skill: 'hard',
     icon: 'i-clover',
   },
   {
@@ -144,35 +165,34 @@ export const PARTNERS: PartnerDef[] = [
     quirk: 'Huge wins or big misses, never in the middle.',
     goodWith: 'Good with you if you like high-risk games.',
     watchOut: 'Watch out: the most volatile partner — a bad hand with Mae is a big loss.',
-    stats: { bidsBig: 5, savesSpades: 3, wontSteal: 2, avoidsExtras: 1, lovesZero: 4, leadsStrong: 3 },
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 15,
     price: 120,
     portrait: 'p-mae',
+    skill: 'hard',
     icon: 'i-chicken',
   },
+  {
+    id: 'bill',
+    name: 'Grandpa',
+    role: 'The Old Pro',
+    quirk: '“Was that hearts?” He mumbles — then plays the perfect card.',
+    goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
+    watchOut: 'Watch out: he costs the most, and loves going zero.',
+    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
+    unlockRank: 15,
+    price: 200,
+    portrait: 'bill',
+    skill: 'expert',
+    icon: 'i-clover',
+  },
 ];
-
 export const partnerById = (id: string): PartnerDef =>
   PARTNERS.find((p) => p.id === id) ?? PARTNERS[0];
 
 export const statTotal = (p: PartnerDef): number =>
   STAT_ORDER.reduce((sum, k) => sum + p.stats[k], 0);
 
-/** The two AI opponents — brief §9.1: balanced 3s, no quirks, no partner names.
- *  Opponent identity was open (§21); chosen here as a proposal: Bill on the
- *  left, a Neighbour on the right. Bill + the two neighbour portraits are the
- *  assets Mikayla supplied; p-nbrL-neutral is used in the How to Play table
- *  diagram as the left opponent illustration. */
-export interface OpponentDef {
-  id: 'bill' | 'neighbour';
-  name: string;
-  portrait: string;
-}
-
-export const OPPONENTS: OpponentDef[] = [
-  { id: 'bill', name: 'Bill', portrait: 'bill' },
-  { id: 'neighbour', name: 'Neighbour', portrait: 'p-nbrR' },
-];
 
 /** Rank + Coins — brief §10 (exact). */
 export const STARTER_COINS = 25;
@@ -187,6 +207,11 @@ export const rankForXp = (xp: number): number => 1 + Math.floor(Math.max(0, xp) 
 export const xpIntoRank = (xp: number): number => Math.max(0, xp) % 100;
 export const xpToNextRank = (xp: number): number => 100 - xpIntoRank(xp);
 
+/** XP at the start of a rank (rank 1 → 0, rank 15 → 1400). Used by the
+ *  dev-only rank chooser; ranks clamp to 1–15. */
+export const xpForRank = (rank: number): number =>
+  Math.max(0, Math.min(15, Math.max(1, Math.floor(rank))) - 1) * 100;
+
 export interface RankAdvantage {
   rank: number;
   label: string;
@@ -198,7 +223,7 @@ export const RANK_ADVANTAGES: RankAdvantage[] = [
   { rank: 8, label: 'Auntie June is ready to buy (60 Coins)' },
   { rank: 10, label: 'Mom is ready to buy (120 Coins) + Favourite partner + partner review' },
   { rank: 12, label: 'Dad is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Little Sister Mae is ready to buy (120 Coins) + Table themes' },
+  { rank: 15, label: 'Little Sister Mae (120 Coins) and Grandpa (200 Coins) are ready to buy + Table themes' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
@@ -214,16 +239,17 @@ export const PARTNER_ACCENT: Record<string, string> = {
   mom: '#2c9c8f',
   dad: '#3b6fd0',
   mae: '#e0568a',
+  bill: '#c9922e',
 };
 
-/** Plain-language line for each stat value 1..5 (partner detail screen). */
+/** Plain-language line for each style value 1..5 (partner detail screen). */
 export const STAT_TEXT: Record<StatKey, string[]> = {
-  bidsBig: ['promises low', 'promises low', 'promises about right', 'promises high', 'promises high'],
-  savesSpades: ['plays spades early', 'plays spades early', 'uses spades when needed', 'saves spades', 'saves spades'],
+  bidsBig: ['promises a little', 'promises a little', 'promises about right', 'promises big', 'promises big'],
+  savesSpades: ['plays spades early', 'plays spades early', 'uses spades when needed', 'holds spades back', 'holds spades back'],
   wontSteal: ['often takes your round', 'often takes your round', 'sometimes takes your round', 'rarely takes your round', 'never takes your round'],
-  avoidsExtras: ['wins extras freely', 'wins extras freely', 'watches extras a little', 'avoids extras', 'avoids extras'],
-  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves going zero'],
-  leadsStrong: ['plays safe', 'plays safe', 'mixes it up', 'leads strong', 'leads strong'],
+  avoidsExtras: ['wins extra rounds freely', 'wins extra rounds freely', 'watches extra rounds a little', 'stops on time', 'stops on time'],
+  lovesZero: ['never goes zero', 'rarely goes zero', 'sometimes goes zero', 'goes zero a lot', 'loves a zero — +100 if they win none, −100 if they win one'],
+  leadsStrong: ['plays it safe', 'plays it safe', 'mixes it up', 'starts strong', 'starts strong'],
 };
 
 /** "Good with you if…" / "Watch out…" without the lead-in words (cards add them in bold). */
