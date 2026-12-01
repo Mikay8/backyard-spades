@@ -1,13 +1,12 @@
 // Pick Your Partner — one full-width partner card at a time in a swipeable
 // carousel (‹ › arrows, "2 of 8", dots). Swiping onto a partner you own picks
-// them; the sticky footer shows who you'll play with and START GAME.
+// them; the sticky footer shows who you'll play with and NEXT (Pick Items).
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useColumnWidth } from '../components/Scaled';
-import { ItemShelf } from '../components/ItemShelf';
 import { PartnerCard } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
 import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, usePalette } from '../components/ui';
@@ -42,7 +41,7 @@ const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ d
 );
 
 export default function Pick() {
-  const { profile, rank, startGame, setPicked, settings } = useApp();
+  const { profile, rank, setPicked, settings } = useApp();
   const level = effectiveDifficulty(settings.difficulty, rank);
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
@@ -142,14 +141,7 @@ export default function Pick() {
           <T size={12} center>
             {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
           </T>
-          <BtnP
-            label="START GAME"
-            onPress={() => {
-              startGame(picked.id);
-              router.push('/game');
-            }}
-            testID="start-game"
-          />
+          <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push('/items')} testID="next-items" />
         </>
       }
       overlay={
@@ -229,10 +221,6 @@ export default function Pick() {
         })}
       </ScrollView>
 
-      {/* Shed items for the partner on screen */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
-        <ItemShelf partnerId={current.id} onToast={setToast} />
-      </View>
     </Screen>
   );
 }

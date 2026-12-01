@@ -8,9 +8,10 @@ import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
-import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, IconBtn, LinkBtn, Pix, Screen, T, Wordmark, coinsText } from '../components/ui';
+import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpIntoRank } from '../constants/partners';
+import { ITEMS } from '../constants/items';
 import { useApp } from '../state/store';
 
 export default function Home() {
@@ -70,32 +71,41 @@ export default function Home() {
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />
       </View>
 
-      <View>
-        <T x size={13} style={{ marginBottom: 6 }}>
-          Your family
-        </T>
-        <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-          {PARTNERS.map((p) => {
-            const owned = profile.owned.includes(p.id);
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => router.push({ pathname: '/partner', params: { id: p.id } })}
-                accessibilityRole="button"
-                accessibilityLabel={p.name}
-                style={{ width: 36, alignItems: 'center' }}
-              >
-                <Avatar stem={p.portrait} size={36} grey={!owned} />
-                {!owned ? (
-                  <T x size={10}>
-                    R{p.unlockRank}
-                  </T>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <TileRow
+        title="Your family"
+        tiles={PARTNERS.map((p) => {
+          const owned = profile.owned.includes(p.id);
+          return {
+            key: p.id,
+            art: (size) => <Avatar stem={p.portrait} size={size} />,
+            dim: !owned,
+            caption: owned ? undefined : `R${p.unlockRank}`,
+            label: p.name,
+            onPress: () => router.push({ pathname: '/partner', params: { id: p.id } }),
+          };
+        })}
+      />
+
+      {/* The Shed: every item, owned ones in full colour. Tap to shop. */}
+      <TileRow
+        title="Your shed"
+        tiles={ITEMS.map((it) => {
+          const stock = it.id === 'clover' ? profile.clover : it.id === 'shades' ? profile.shades : it.id === 'mirror' ? profile.mirror : 0;
+          const have = it.once ? stock > 0 : !!profile.items[it.id];
+          return {
+            key: it.id,
+            art: (size) => (
+              <View style={{ width: size, height: size, backgroundColor: COLORS.wood, alignItems: 'center', justifyContent: 'center' }}>
+                <ItemIcon id={it.id} size={size - 6} />
+              </View>
+            ),
+            dim: !have,
+            caption: it.once ? (have ? `×${stock}` : String(it.price)) : have ? undefined : String(it.price),
+            label: `${it.name}${have ? (it.once ? `, you have ${stock}` : ', owned') : `, ${it.price} Coins`}`,
+            onPress: () => router.push('/shed'),
+          };
+        })}
+      />
 
       {last && lastResult ? (
         <Pressable

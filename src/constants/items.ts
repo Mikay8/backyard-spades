@@ -1,13 +1,14 @@
-// Shed items — from the design canvas. Each adds +1 to one or two stats
-// (capped at 5), shown as ◆ in the stat dots and drawn on the portrait.
-import { PARTNERS, type PartnerDef, type StatKey, type Stats } from './partners';
+// Shed items. Wearable ones raise one or two of a partner's stats by 1–3
+// (each stat still caps at 5), shown as ◆ in the stat dots and drawn on the
+// portrait. Prices rise with the total boost. One-use items stack up instead.
+import { PARTNERS, STAT_LABELS, type PartnerDef, type StatKey, type Stats } from './partners';
 
 export interface ItemDef {
   id: string;
   name: string;
   price: number;
-  /** Stats this item boosts. */
-  boost: StatKey[];
+  /** How much each stat goes up while a partner wears it. */
+  boost: Partial<Record<StatKey, number>>;
   note: string;
   /** Lucky Clover: used during a deal to redeal you a stronger hand (applyClover). */
   lucky?: boolean;
@@ -15,32 +16,41 @@ export interface ItemDef {
   once?: boolean;
 }
 
+// Cheapest first; this is also the order the Shed and Pick Items list them.
+// Stats: bidsBig = Bold, savesSpades = Patient, wontSteal = Team Player,
+// avoidsExtras = Precise, lovesZero = Daredevil, leadsStrong = Confident.
 export const ITEMS: ItemDef[] = [
-  { id: 'glasses', name: 'Grandma’s Glasses', price: 20, boost: ['bidsBig', 'leadsStrong'], note: '' },
-  { id: 'lemonade', name: 'Cold Lemonade', price: 30, boost: ['lovesZero', 'savesSpades'], note: '' },
-  { id: 'notebook', name: 'Score Notebook', price: 30, boost: ['bidsBig', 'avoidsExtras'], note: '' },
-  { id: 'tongs', name: 'BBQ Tongs', price: 40, boost: ['savesSpades', 'wontSteal'], note: '' },
-  { id: 'sunhat', name: 'Sun Hat', price: 40, boost: ['lovesZero', 'leadsStrong'], note: '' },
-  { id: 'nose', name: 'Clown Nose', price: 15, boost: ['bidsBig', 'lovesZero'], note: 'Honk. Promises bolder and goes zero more often.' },
-  { id: 'stache', name: 'Fake Mustache', price: 25, boost: ['wontSteal', 'avoidsExtras'], note: 'Looks very trustworthy. More of a team player, more precise.' },
-  { id: 'chicken', name: 'Rubber Chicken', price: 35, boost: ['leadsStrong', 'savesSpades'], note: 'Squeaks when he leads. More confident, more patient.' },
-  { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: [], once: true, note: 'Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
-  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: [], once: true, note: 'One look at everyone’s cards, one time. It’s used up when you peek.' },
-  { id: 'clover', name: 'Lucky Clover', price: 200, boost: [], once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
+  { id: 'nose', name: 'Clown Nose', price: 20, boost: { bidsBig: 2, lovesZero: 1 }, note: 'Honk. Promises bolder and goes zero more often.' },
+  { id: 'glasses', name: 'Grandma’s Glasses', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: '' },
+  { id: 'stache', name: 'Fake Mustache', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'Looks very trustworthy. More of a team player, more precise.' },
+  { id: 'lemonade', name: 'Cold Lemonade', price: 40, boost: { savesSpades: 2, lovesZero: 1 }, note: '' },
+  { id: 'notebook', name: 'Score Notebook', price: 60, boost: { avoidsExtras: 2, bidsBig: 2 }, note: '' },
+  { id: 'chicken', name: 'Rubber Chicken', price: 60, boost: { leadsStrong: 2, savesSpades: 2 }, note: 'Squeaks when he leads. More confident, more patient.' },
+  { id: 'tongs', name: 'BBQ Tongs', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: '' },
+  { id: 'sunhat', name: 'Sun Hat', price: 80, boost: { lovesZero: 3, leadsStrong: 2 }, note: '' },
+  { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: {}, once: true, note: 'Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
+  { id: 'clover', name: 'Lucky Clover', price: 200, boost: {}, once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
+  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'One look at everyone’s cards, one time. It’s used up when you peek.' },
 ];
 
 export const itemById = (id: string | null | undefined): ItemDef | null =>
   (id && ITEMS.find((i) => i.id === id)) || null;
 
-export const boostedKeys = (p: PartnerDef, item: ItemDef | null): StatKey[] => {
-  if (!item) return [];
-  return item.boost;
-};
+/** An item's boosts, biggest first: [[stat, amount], ...]. */
+export const boostList = (item: ItemDef | null): [StatKey, number][] =>
+  item ? (Object.entries(item.boost) as [StatKey, number][]).sort((a, b) => b[1] - a[1]) : [];
+
+/** "+2 Bold, +1 Daredevil". */
+export const boostLabel = (item: ItemDef | null, sep = ', '): string =>
+  boostList(item)
+    .map(([k, n]) => `+${n} ${STAT_LABELS[k]}`)
+    .join(sep);
+
+export const boostedKeys = (_p: PartnerDef, item: ItemDef | null): StatKey[] => boostList(item).map(([k]) => k);
 
 export const effectiveStats = (p: PartnerDef, item: ItemDef | null): Stats => {
-  const keys = boostedKeys(p, item);
   const out = { ...p.stats };
-  for (const k of keys) out[k] = Math.min(5, out[k] + 1);
+  for (const [k, n] of boostList(item)) out[k] = Math.min(5, out[k] + n);
   return out;
 };
 

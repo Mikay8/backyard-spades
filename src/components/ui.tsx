@@ -2,6 +2,7 @@
 // Ink outlines with hard drop shadows, cream/paper surfaces, wood-framed
 // pixel portraits, Press Start 2P display type over Nunito body copy.
 // Pixel-art images render from base64 data URIs (src/assets).
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
@@ -453,6 +454,65 @@ export const Coin: React.FC<{ size?: number }> = ({ size = 18 }) => <Pix uri={IM
 /** Coins as the player sees them: ∞ in the dev build, the real count
  *  elsewhere. The dev balance itself is DEV_COINS (see devmode.ts). */
 export const coinsText = (coins: number): string => (DEV_UNLOCK_ALL ? '∞' : String(coins));
+
+/** One small square in a TileRow. */
+export interface Tile {
+  key: string;
+  /** Draws the tile's picture at the given size. */
+  art: (size: number) => React.ReactNode;
+  /** Faded, for something you don't have yet. */
+  dim?: boolean;
+  /** Small caption under the tile ("R3", "40", "×2"). */
+  caption?: string;
+  label: string;
+  onPress: () => void;
+}
+
+/** A titled row of small square tiles, as in "Your family" on Home. */
+export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size = 36 }) => (
+  <View>
+    <T x size={13} style={{ marginBottom: 6 }}>
+      {title}
+    </T>
+    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+      {tiles.map((t) => (
+        <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={t.label} style={{ width: size, alignItems: 'center' }}>
+          <View style={{ width: size, height: size }}>
+            {t.art(size)}
+            {t.dim ? <LockedWash /> : null}
+          </View>
+          {t.caption ? (
+            <T x size={10}>
+              {t.caption}
+            </T>
+          ) : null}
+        </Pressable>
+      ))}
+    </View>
+  </View>
+);
+
+/** Coin balance for a screen header; tap it to buy more Coins. */
+export const CoinsPill: React.FC = () => {
+  const { profile } = useApp();
+  return (
+    <Pressable
+      onPress={() => router.push('/coins')}
+      accessibilityRole="button"
+      accessibilityLabel={`${coinsText(profile.coins)} Coins, buy more Coins`}
+      testID="coins-pill"
+      style={{ flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingHorizontal: 10, minHeight: 44 }}
+    >
+      <Coin />
+      <T x size={13}>
+        {coinsText(profile.coins)}
+      </T>
+      <T x size={15} aria-hidden>
+        +
+      </T>
+    </Pressable>
+  );
+};
 
 /** Dev-build marker — renders nothing in production. Only the Railway
  *  development build sets EXPO_PUBLIC_DEV_UNLOCK_ALL=1, so this pill
