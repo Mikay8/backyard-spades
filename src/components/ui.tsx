@@ -688,12 +688,15 @@ export const PixelCard: React.FC<{
           borderColor: COLORS.ink,
           borderRadius: 5,
           overflow: 'hidden',
-          opacity: dim ? 0.4 : fade ? 0.6 : 1,
+          opacity: dim ? 0.4 : fade ? 0.45 : 1,
+          // Winner: yellow ring with a dark outline so it reads on any
+          // background. Lifted, not scaled: iOS scales a view's existing
+          // bitmap, so scale > 1 made the winning card's text look soft.
           boxShadow: win
-            ? `0 0 0 4px ${COLORS.sun}, 0 3px 0 4px ${COLORS.ink}`
+            ? `0 0 0 4px ${COLORS.sun}, 0 0 0 7px ${COLORS.ink}, 0 9px 0 4px ${COLORS.ink}`
             : `0 3px 0 ${COLORS.ink}`,
           borderStyle: win && pal.cvm ? 'dashed' : 'solid',
-          transform: [{ translateY: raised ? -10 : 0 }, { scale: win ? 1.06 : 1 }],
+          transform: [{ translateY: raised ? -10 : win ? -6 : 0 }],
         },
         style,
       ]}

@@ -318,7 +318,7 @@ export default function Settings() {
       ) : null}
 
       <H t="Feel" />
-      <Toggle label="Haptics" sub="Light tap on card land" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />
+      <Toggle label="Haptics" sub="Taps when you play a card, win a round, and finish a deal" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />
       <Toggle
         label="Reduced motion"
         sub="Fades and instant counts instead of slides and shakes"

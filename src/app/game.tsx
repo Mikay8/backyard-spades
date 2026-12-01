@@ -2,10 +2,11 @@
 // table with both opponents and the cards in play, rule pills, a status
 // coach line, your fanned hand and your promise panel. Sheets: promise,
 // deal score, pause, quit, peek (Cheater's Mirror).
-import { router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useSfx } from '../audio/AudioProvider';
+import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
@@ -32,6 +33,7 @@ export default function Game() {
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const playSfx = useSfx();
+  const buzz = useHaptics();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
 
@@ -42,6 +44,7 @@ export default function Game() {
     if (key && key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
+      if (w === YOU || w === PARTNER) buzz('round');
       setBanner(
         w === YOU
           ? 'You took the round.'
@@ -53,14 +56,35 @@ export default function Game() {
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [game, settings.reducedMotion]);
+  }, [game, settings.reducedMotion, buzz]);
+
+  // End of a deal (and of the game): success if your side made its promise
+  // or won the game, error if not. Once per deal.
+  const dealBuzzRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game || (game.phase !== 'dealScore' && game.phase !== 'gameOver') || !game.lastDeal) return;
+    const key = `${game.dealNumber}-${game.phase}`;
+    if (dealBuzzRef.current === key) return;
+    dealBuzzRef.current = key;
+    if (game.phase === 'gameOver') buzz(game.winner === 'us' ? 'won' : 'lost');
+    else buzz(game.lastDeal.usWon >= game.lastDeal.usPromise ? 'made' : 'missed');
+  }, [game, buzz]);
+
+  // Settings opens on top of the table; the game waits until you come back.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
 
   // AI turns, one at a time, paused while the round banner or a sheet shows.
   useEffect(() => {
-    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet) return undefined;
+    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet || !focused) return undefined;
     const t = setTimeout(() => setGame(playAiTurn(game)), AI_DELAY_MS);
     return () => clearTimeout(t);
-  }, [game, banner, sheet, setGame]);
+  }, [game, banner, sheet, focused, setGame]);
 
   // Card sound whenever anyone plays a card (a hand gets smaller).
   const cardsInHands = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
@@ -107,6 +131,7 @@ export default function Game() {
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
     if (!isLegal(card)) {
+      buzz('nope');
       if (ledSuit && game.hands[YOU].some((c) => c.suit === ledSuit)) {
         setHint(`You have a ${SUIT_NAME[ledSuit].slice(0, -1)} — play a ${SUIT_NAME[ledSuit].slice(0, -1)} first.`);
       } else if (ledSuit === null && card.suit === 'S' && !game.spadesBroken) {
@@ -117,6 +142,7 @@ export default function Game() {
       return;
     }
     setHint(null);
+    buzz('card');
     setGame(playCard(game, YOU, card));
   };
 
@@ -263,7 +289,7 @@ export default function Game() {
         </>
       }
     >
-      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} />
+      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
       <PartnerRow
         name={partner.name}
         stem={partner.portrait}

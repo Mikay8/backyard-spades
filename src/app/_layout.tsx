@@ -56,7 +56,9 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <BootGate fontsReady={fontsReady}>
         <AudioProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.cream } }}>
+        {/* No swipe-back gesture: screens change only through the app's own
+            buttons (back arrows, Home, etc.). */}
+        <Stack screenOptions={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: COLORS.cream } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="pick" />
           <Stack.Screen name="partner" />

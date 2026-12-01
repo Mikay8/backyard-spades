@@ -7,6 +7,7 @@ import { COLORS } from '../constants/theme';
 import { likelyWinnersHint } from '../engine/ai';
 import { type Card } from '../engine/cards';
 import { BtnP, T, usePalette } from './ui';
+import { useHaptics } from '../feedback/haptics';
 
 const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean }> = ({ n, on, onPress, hint }) => {
   const pal = usePalette();
@@ -52,7 +53,9 @@ export const PromisePicker: React.FC<{
   const pal = usePalette();
   const [picked, setPicked] = useState<number | null>(null);
   const likely = likelyWinnersHint(hand);
+  const buzz = useHaptics();
   const tap = (n: number) => {
+    buzz('tick');
     if (suggested !== undefined && n !== suggested) {
       onWrongTap?.(n);
       return;
