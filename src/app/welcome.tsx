@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
-import { Avatar, BtnP, BtnS, DevBadge, Pix, Screen, T, Wordmark } from '../components/ui';
+import { Avatar, BtnP, BtnS, DevBadge, Pix, Screen, T, Wordmark, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { EXPERIENCE_LEVELS, experienceDef, type ExperienceLevel } from '../constants/experience';
 import { PARTNERS } from '../constants/partners';
@@ -13,6 +13,7 @@ import { useApp } from '../state/store';
 
 export default function Welcome() {
   const { completeWelcome } = useApp();
+  const pal = usePalette();
   const [experience, setExperience] = useState<ExperienceLevel>('new');
   const def = experienceDef(experience);
 
@@ -23,7 +24,10 @@ export default function Welcome() {
 
   return (
     <Screen contentStyle={{ paddingTop: 22, gap: 10 }}>
-      <View style={{ alignItems: 'center' }}>
+      <View style={{ alignItems: 'center', gap: 2 }}>
+        <T px size={34} center color={pal.tomato}>
+          WELCOME!
+        </T>
         <Wordmark size={36} />
       </View>
       <DevBadge />
