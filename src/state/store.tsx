@@ -39,6 +39,7 @@ import {
   type PartnerStatsRecord,
 } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
+import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -65,6 +66,10 @@ export interface Profile {
   partnerStats: Record<string, PartnerStatsRecord>;
   lastGame: LastGame | null;
   tutorialDone: boolean;
+  /** The welcome screen has been through (first run only). */
+  welcomed: boolean;
+  /** Experience level picked on the welcome screen (sets starting difficulty). */
+  experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
   items: Record<string, boolean>;
   /** Equipped item per partner (partnerId → itemId). One item per partner. */
@@ -90,6 +95,8 @@ export const EMPTY_PROFILE: Profile = {
   partnerStats: {},
   lastGame: null,
   tutorialDone: false,
+  welcomed: false,
+  experience: null,
   items: {},
   equip: {},
   mirror: 0,
@@ -214,6 +221,10 @@ interface AppContextValue {
   setFavourite: (partnerId: string | null) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   markTutorialDone: () => void;
+  /** Finish the welcome screen: record experience, set starting difficulty. */
+  completeWelcome: (experience: ExperienceLevel) => void;
+  /** Change experience later (Settings) — also resets the difficulty choice. */
+  setExperience: (experience: ExperienceLevel) => void;
   resetAll: () => void;
   /** Buy a Shed item. Returns false when short of Coins. */
   buyItem: (itemId: string) => boolean;
@@ -303,6 +314,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           items,
           equip,
           partnerStats,
+          // Players from before the welcome screen existed skip it.
+          welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
@@ -489,6 +502,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveProfile({ ...p, tutorialDone: true });
   }, [saveProfile]);
 
+  const completeWelcome = useCallback(
+    (experience: ExperienceLevel) => {
+      const p = profileRef.current;
+      saveProfile({ ...p, welcomed: true, experience });
+      updateSettings({ difficulty: difficultyForExperience(experience) });
+    },
+    [saveProfile, updateSettings],
+  );
+
+  const setExperience = useCallback(
+    (experience: ExperienceLevel) => {
+      const p = profileRef.current;
+      saveProfile({ ...p, experience });
+      updateSettings({ difficulty: difficultyForExperience(experience) });
+    },
+    [saveProfile, updateSettings],
+  );
+
   const buyItem = useCallback(
     (itemId: string): boolean => {
       const p = profileRef.current;
@@ -593,6 +624,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFavourite,
       updateSettings,
       markTutorialDone,
+      completeWelcome,
+      setExperience,
       resetAll,
       buyItem,
       equipItem,
@@ -603,7 +636,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRank,
       setPicked,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

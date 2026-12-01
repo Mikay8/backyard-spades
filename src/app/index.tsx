@@ -3,7 +3,7 @@
 // PLAY, tutorial, How to Play, family strip (tap a face for their page), last game.
 // No accounts, no sign-in.
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { IMAGES } from '../assets/images';
@@ -15,8 +15,12 @@ import { ITEMS } from '../constants/items';
 import { useApp } from '../state/store';
 
 export default function Home() {
-  const { profile, rank, lastResult } = useApp();
+  const { profile, rank, lastResult, loaded } = useApp();
   const [showRank, setShowRank] = useState(false);
+  // First run: the welcome screen comes before everything.
+  useEffect(() => {
+    if (loaded && !profile.welcomed) router.replace('/welcome');
+  }, [loaded, profile.welcomed]);
   const firstRun = profile.gamesPlayed === 0;
   const last = profile.lastGame;
   const picked = partnerById(profile.picked);
