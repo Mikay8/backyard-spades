@@ -21,12 +21,12 @@ export type CoachTerm = 'promise' | 'round' | 'followSuit' | 'spades' | 'extra' 
 
 export const TERM_TEXT: Record<CoachTerm, string> = {
   promise: 'promise = rounds you say you’ll win',
-  round: 'round = one card from everyone; highest wins',
-  followSuit: 'follow suit = play the same suit that was led',
+  round: 'round = one card from everyone',
+  followSuit: 'follow suit = play the suit that was led',
   spades: 'spades beat everything',
-  extra: 'extra = a round over your promise (+1 point)',
-  goZero: 'go zero = promise 0 rounds (+100 if you win none, −100 if you win one)',
-  partner: 'your partner sits across from you — you win and lose together',
+  extra: 'extra = a round over your promise (+1)',
+  goZero: 'go zero = win no rounds (+100 / −100)',
+  partner: 'your partner sits across from you',
 };
 
 /** "Queen of hearts", "Ace of spades", "9 of clubs". */
@@ -71,7 +71,7 @@ export const coachPromiseLine = (hand: Card[]): { suggested: number; line: strin
       : 'No Aces or Kings to count on — promise small.';
   return {
     suggested,
-    line: `Before we play, we each make a promise — how many rounds we think we’ll win. ${counted} I’d promise ${suggested}.`,
+    line: `${counted} I’d promise ${suggested}.`,
   };
 };
 

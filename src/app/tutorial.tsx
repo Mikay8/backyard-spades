@@ -4,10 +4,10 @@
 // the scoring at the end. Practice only — no Coins or XP are saved.
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
 import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
-import { Avatar, BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
+import { BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
@@ -40,7 +40,28 @@ import {
 } from '../engine/game';
 
 const AI_DELAY_MS = 650;
-const ROUND_PAUSE_MS = 1900;
+const ROUND_PAUSE_MS = 3200;
+
+/** Grandma's Continue button — gently pulses so new players spot it. */
+const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }> = ({ onPress, reducedMotion }) => {
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reducedMotion) return undefined;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.07, duration: 650, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 650, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scale, reducedMotion]);
+  return (
+    <Animated.View style={{ alignSelf: 'flex-start', marginTop: 4, transform: [{ scale }] }}>
+      <BtnP label="Continue" size={13} style={{ minHeight: 44, paddingHorizontal: 18 }} onPress={onPress} testID="coach-continue" />
+    </Animated.View>
+  );
+};
 
 const createTutorialGame = (): GameState => {
   const g = createGame({
@@ -72,8 +93,30 @@ export default function Tutorial() {
   const [coachTerm, setCoachTerm] = useState<CoachTerm | null>('partner');
   const [taught, setTaught] = useState<ReadonlySet<CoachTerm>>(new Set(['partner']));
   const [pausing, setPausing] = useState(false);
-  const [askPulse, setAskPulse] = useState(false);
+  const [bottomH, setBottomH] = useState(280);
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pauseGameRef = useRef<GameState | null>(null);
+
+  /** End the round-recap pause (Continue tap or the timer). */
+  const endPause = () => {
+    if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
+    const next = pauseGameRef.current;
+    setPausing(false);
+    if (!next) return;
+    if (next.phase !== 'play') {
+      setCoachLine('That’s the deal, dear — let’s count it up together.');
+      setStage('scoring');
+      return;
+    }
+    const h = coachHint(next, taught);
+    if (h) {
+      setCoachLine(h.line);
+      setCoachTerm(h.term);
+      if (h.term) {
+        setTaught(new Set(taught).add(h.term));
+      }
+    }
+  };
 
   const hint = useMemo(
     () => (stage === 'play' && !pausing ? coachHint(game, taught) : null),
@@ -98,9 +141,11 @@ export default function Tutorial() {
       if (recap) {
         setCoachLine(recap.line);
         teach(recap.term);
+        if (!recap.term) setCoachTerm(null);
       }
       setTaught(nextTaught);
       setPausing(true);
+      pauseGameRef.current = next;
       if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = setTimeout(() => {
         setPausing(false);
@@ -112,9 +157,9 @@ export default function Tutorial() {
         const h = coachHint(next, nextTaught);
         if (h) {
           setCoachLine(h.line);
+          setCoachTerm(h.term);
           if (h.term) {
             nextTaught.add(h.term);
-            setCoachTerm(h.term);
             setTaught(new Set(nextTaught));
           }
         }
@@ -126,6 +171,7 @@ export default function Tutorial() {
       if (h) {
         setCoachLine(overrideLine ?? h.line);
         teach(h.term);
+        if (!h.term) setCoachTerm(null);
       } else if (overrideLine) {
         setCoachLine(overrideLine);
       }
@@ -213,14 +259,63 @@ export default function Tutorial() {
     { label: 'You', left: 168, top: 206, open: true },
   ];
 
+  const coachBubble = stage !== 'scoring' ? (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: 12,
+        right: 12,
+        bottom: bottomH + (stage === 'promise' ? 8 : 100),
+      }}
+    >
+      <View
+        style={{
+          backgroundColor: COLORS.note,
+          borderWidth: 4,
+          borderColor: COLORS.ink,
+          borderRadius: 10,
+          paddingVertical: 8,
+          paddingHorizontal: 12,
+          gap: 4,
+          boxShadow: `0 4px 0 ${COLORS.ink}`,
+        }}
+      >
+        <T px size={10}>
+          GRANDMA
+        </T>
+        <T x size={14} accessibilityLiveRegion="polite">
+          {coachLine}
+        </T>
+        {coachTerm ? (
+          <View style={{ alignSelf: 'flex-start', backgroundColor: COLORS.sun, borderWidth: 2, borderColor: COLORS.ink, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <T x size={11}>{TERM_TEXT[coachTerm]}</T>
+          </View>
+        ) : null}
+        {stage === 'intro' ? (
+          <AnimatedContinue
+            reducedMotion={settings.reducedMotion}
+            onPress={() => {
+              setCoachLine(promiseInfo.line);
+              setTaught(new Set(taught).add('promise'));
+              setCoachTerm('promise');
+              setStage('promise');
+            }}
+          />
+        ) : null}
+        {pausing ? <AnimatedContinue reducedMotion={settings.reducedMotion} onPress={endPause} /> : null}
+      </View>
+    </View>
+  ) : null;
+
   return (
-    <Screen contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }}>
+    <Screen scroll={stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
       <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
       <PartnerRow
         name="Grandma"
         stem="grandma"
         mood={mood}
-        compact={short}
+        compact={short || stage === 'promise'}
         info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
       />
       <TableScene
@@ -228,7 +323,7 @@ export default function Tutorial() {
         right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
         plays={displayPlays}
         winnerSeat={winnerSeat}
-        maxH={stage === 'promise' ? 150 : short ? 190 : undefined}
+        maxH={stage === 'promise' ? 120 : short ? 190 : undefined}
       >
         {stage === 'intro' ? (
           <>
@@ -240,96 +335,39 @@ export default function Tutorial() {
         ) : null}
       </TableScene>
 
+      <View style={{ flex: 1 }} />
       {stage !== 'promise' ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
           <Pill label={stage === 'play' || stage === 'scoring' ? coachTracker(game) : 'Spades beat everything'} />
           <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
         </View>
       ) : null}
-
-      {/* Grandma's coaching bubble */}
-      <View style={{ marginHorizontal: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        <Avatar stem="grandma" size={48} mood={mood} />
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: COLORS.note,
-            borderWidth: 4,
-            borderColor: COLORS.ink,
-            borderRadius: 10,
-            paddingVertical: 8,
-            paddingHorizontal: 12,
-            gap: 4,
-          }}
-        >
-          <T px size={10}>
-            GRANDMA
-          </T>
-          <T x size={14} accessibilityLiveRegion="polite">
-            {coachLine}
-          </T>
-          {coachTerm ? (
-            <View style={{ alignSelf: 'flex-start', backgroundColor: COLORS.sun, borderWidth: 2, borderColor: COLORS.ink, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2 }}>
-              <T x size={11}>{TERM_TEXT[coachTerm]}</T>
+      <View
+        onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}
+        style={{ justifyContent: 'flex-end', paddingBottom: 12, gap: 6 }}
+      >
+        {stage === 'promise' ? (
+          <View>
+            <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => {}} disabled />
+            <View style={{ marginHorizontal: 12, marginTop: 2 }}>
+              <PromisePicker
+                hand={myHand}
+                partnerPromise={4}
+                partnerName="Grandma"
+                seePartnerPromise
+                opponentPromises={[
+                  { name: 'Left', promise: 2 },
+                  { name: 'Right', promise: 2 },
+                ]}
+                suggested={promiseInfo.suggested}
+                guided
+                pulseSuggested
+                onWrongTap={(n) => setCoachLine(coachPromiseReaction(n, promiseInfo.suggested))}
+                onConfirm={onPromise}
+              />
             </View>
-          ) : null}
-          {stage === 'intro' ? (
-            <BtnS
-              label="Got it"
-              size={14}
-              style={{ width: 110, minHeight: 44, marginTop: 4 }}
-              onPress={() => {
-                setCoachLine(promiseInfo.line);
-                setTaught(new Set(taught).add('promise'));
-                setCoachTerm('promise');
-                setStage('promise');
-              }}
-            />
-          ) : null}
-          {stage === 'play' && game.turnSeat === YOU && !pausing ? (
-            <BtnS
-              label="Ask Grandma"
-              size={13}
-              style={{ width: 130, minHeight: 40, marginTop: 4 }}
-              onPress={() => {
-                if (hint) {
-                  setCoachLine(hint.line);
-                  if (hint.term) {
-                    setTaught(new Set(taught).add(hint.term));
-                    setCoachTerm(hint.term);
-                  }
-                  setAskPulse(true);
-                  setTimeout(() => setAskPulse(false), 1800);
-                }
-              }}
-            />
-          ) : null}
-        </View>
-      </View>
-
-      {stage === 'promise' ? (
-        <View style={{ marginTop: 4 }}>
-          <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => {}} disabled />
-          <View style={{ marginHorizontal: 12, marginTop: 2 }}>
-            <PromisePicker
-            hand={myHand}
-            partnerPromise={4}
-            partnerName="Grandma"
-            seePartnerPromise
-            opponentPromises={[
-              { name: 'Left', promise: 2 },
-              { name: 'Right', promise: 2 },
-            ]}
-            suggested={promiseInfo.suggested}
-            guided
-            onWrongTap={(n) => setCoachLine(coachPromiseReaction(n, promiseInfo.suggested))}
-              onConfirm={onPromise}
-            />
           </View>
-        </View>
-      ) : null}
-
-      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 12, gap: 6, marginTop: 6 }}>
+        ) : null}
         {stage === 'scoring' ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>
             <Panel style={{ gap: 6 }}>
@@ -377,12 +415,14 @@ export default function Tutorial() {
                   if (stage !== 'play' || game.turnSeat !== YOU || pausing) return null;
                   return legalForTurn(game).some((x) => x.suit === c.suit && x.rank === c.rank);
                 }}
-                pulse={(c) => !!hint && hint.card.suit === c.suit && hint.card.rank === c.rank && (askPulse || game.rounds.length < 4)}
+                pulse={(c) => !!hint && hint.card.suit === c.suit && hint.card.rank === c.rank && game.rounds.length < 4}
                 onTap={onTapCard}
                 disabled={stage !== 'play' || pausing || game.turnSeat !== YOU}
               />
             ) : null}
-            <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            {stage !== 'promise' ? (
+              <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            ) : null}
           </>
         )}
       </View>
