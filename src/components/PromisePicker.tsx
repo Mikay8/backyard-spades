@@ -1,17 +1,35 @@
 // Promise picker — design canvas floating promise sheet. 1–13 grid, a
 // dashed "Go zero" bar, live help for the tapped number, team total.
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, View } from 'react-native';
 import { Pressable } from './Pressable';
 import { COLORS } from '../constants/theme';
 import { likelyWinnersHint } from '../engine/ai';
 import { type Card } from '../engine/cards';
 import { BtnP, T, usePalette } from './ui';
 import { useHaptics } from '../feedback/haptics';
+import { useApp } from '../state/store';
 
-const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean }> = ({ n, on, onPress, hint }) => {
+const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean; pulse?: boolean }> = ({ n, on, onPress, hint, pulse }) => {
   const pal = usePalette();
+  const [scale] = useState(() => new Animated.Value(1));
+  const pulsing = !!pulse && !on;
+  useEffect(() => {
+    if (!pulsing) {
+      scale.setValue(1);
+      return undefined;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.18, duration: 550, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 550, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulsing, scale]);
   return (
+    <Animated.View style={{ transform: [{ scale }] }}>
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
@@ -34,6 +52,7 @@ const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolea
         {n}
       </T>
     </Pressable>
+    </Animated.View>
   );
 };
 
@@ -49,10 +68,13 @@ export const PromisePicker: React.FC<{
   onWrongTap?: (n: number) => void;
   /** Guided tutorial: other taps still select (Grandma reacts, then accepts). */
   guided?: boolean;
+  /** Tutorial: pulse the suggested number so new players spot it. */
+  pulseSuggested?: boolean;
   /** Tutorial coaching line shown in place of the computed help. */
   helpOverride?: string;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided }) => {
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided, pulseSuggested }) => {
   const pal = usePalette();
+  const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
   const likely = likelyWinnersHint(hand);
   const buzz = useHaptics();
@@ -99,7 +121,7 @@ export const PromisePicker: React.FC<{
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {Array.from({ length: 13 }).map((_, i) => (
-          <Num key={i + 1} n={i + 1} on={picked === i + 1} hint={suggested === i + 1} onPress={() => tap(i + 1)} />
+          <Num key={i + 1} n={i + 1} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
         ))}
       </View>
       <Pressable
