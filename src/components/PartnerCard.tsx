@@ -8,7 +8,8 @@ import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
-import { BtnS, Frame, Panel, T, statDots, usePalette, ItemIcon } from './ui';
+import { BtnS, Frame, Hearts, Panel, T, statDots, usePalette, ItemIcon } from './ui';
+import { chemistryLevelName } from '../constants/chemistry';
 
 /** Small padlock drawn with Views (no icon font needed). */
 export const Lock: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -93,6 +94,16 @@ export const PartnerCard: React.FC<{
           <T size={12 * z} center={wide} style={{ marginTop: 4, marginBottom: 6, minHeight: wide ? 0 : 48 }}>
             {p.quirk}
           </T>
+          {owned ? (
+            <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: 6 }}>
+              <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={13 * z} />
+              <T size={11 * z} style={{ marginTop: 2 }}>
+                {(profile.partnerStats[p.id]?.games ?? 0) > 0
+                  ? `${profile.partnerStats[p.id].games} games together • ${Math.round((100 * profile.partnerStats[p.id].wins) / profile.partnerStats[p.id].games)}% wins • ${chemistryLevelName(profile.partnerStats[p.id].chemistry)}`
+                  : 'New at the table — play together to build chemistry'}
+              </T>
+            </View>
+          ) : null}
         </Pressable>
         <View style={{ paddingHorizontal: wide ? 14 : 8 }}>
           {item ? (

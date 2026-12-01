@@ -4,9 +4,10 @@
 // game.tsx owns showing, timing, and the one-yell-per-round cap.
 
 import { PARTNER_ACCENT } from '../constants/partners';
-import { talkLines, type TalkTrigger } from '../constants/tableTalk';
+import { chemistryLines, talkLines, type TalkTrigger } from '../constants/tableTalk';
 import { roundWinner, type Play } from './cards';
-import { LEFT, PARTNER, RIGHT, TEAM_OF, YOU, type DealResult, type GameState } from './game';
+import { LEFT, PARTNER, RIGHT, YOU, type DealResult, type GameState } from './game';
+import { detectRoundEvents } from './roundEvents';
 
 export interface TalkEvent {
   /** Seat doing the talking (never YOU — your partner speaks for your side). */
@@ -28,12 +29,6 @@ export const shouldShowTalk = (
   roundKey: string,
 ): boolean => !shown || shown.roundKey !== roundKey || candidate.priority > shown.priority;
 
-const partnerOf = (seat: number): number => (seat + 2) % 4;
-
-/** Who was winning the round just before plays[idx] landed (null if first). */
-const winnerBefore = (plays: Play[], idx: number): number | null =>
-  idx <= 0 ? null : roundWinner(plays.slice(0, idx));
-
 const best = (candidates: TalkEvent[]): TalkEvent | null =>
   candidates.length === 0 ? null : candidates.reduce((a, b) => (b.priority > a.priority ? b : a));
 
@@ -52,50 +47,35 @@ export interface CompletedRoundContext {
  *  of spades, or a zero saved or busted. */
 export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | null => {
   const { plays, promises, wonRounds, roundIndex } = ctx;
-  if (plays.length !== 4) return null;
-  const winner = roundWinner(plays);
-  const winnerIdx = plays.findIndex((p) => p.seat === winner);
-  const before = winnerBefore(plays, winnerIdx);
-  const beforePlay = before === null ? null : (plays.find((p) => p.seat === before) ?? null);
   const out: TalkEvent[] = [];
   const add = (seat: number, trigger: TalkTrigger, priority: number) => out.push({ seat, trigger, priority, roundIndex });
-
-  // A go-zero player won a round: the zero is busted (only the first one yells).
-  if (promises[winner] === 0 && wonRounds[winner] === 1) {
-    add(winner === YOU ? PARTNER : winner, winner === YOU ? 'zeroBustedYou' : 'zeroBusted', 100);
-  }
-  // A go-zero player was winning, and their partner topped the round: saved.
-  for (const z of [YOU, LEFT, PARTNER, RIGHT]) {
-    if (promises[z] === 0 && wonRounds[z] === 0 && winner === partnerOf(z) && before === z) {
-      add(z === YOU ? PARTNER : z, z === YOU ? 'zeroSavedYou' : 'zeroSaved', 90);
+  // The moments themselves live in roundEvents (shared with the chemistry
+  // stats); here each one becomes a yell with its priority.
+  for (const e of detectRoundEvents(plays, promises, wonRounds)) {
+    switch (e.kind) {
+      case 'zeroBusted':
+        add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'zeroBustedYou' : 'zeroBusted', 100);
+        break;
+      case 'zeroSaved':
+        add(e.zeroSeat === YOU ? PARTNER : (e.zeroSeat ?? e.seat), e.zeroSeat === YOU ? 'zeroSavedYou' : 'zeroSaved', 90);
+        break;
+      case 'steal':
+        add(PARTNER, 'steal', 80);
+        break;
+      case 'stealYou':
+        add(PARTNER, 'stealYou', 75);
+        break;
+      case 'save':
+        add(PARTNER, 'save', 70);
+        break;
+      case 'cutAce':
+        add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'cutAceYou' : 'cutAce', 72);
+        break;
+      case 'aceSpades':
+        add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'aceSpadesYou' : 'aceSpades', 50);
+        break;
     }
   }
-  // Your partner took a round you already had covered.
-  if (winner === PARTNER && before === YOU) add(PARTNER, 'steal', 80);
-  // You took a round your partner had covered.
-  if (winner === YOU && before === PARTNER) add(PARTNER, 'stealYou', 75);
-  // Your partner topped a round the other side was winning. Only a big
-  // save yells: the other side was winning with a King or Ace, or your
-  // partner cut a Queen-or-better with a spade. Topping a Queen with a
-  // King is just playing cards.
-  const bigSave =
-    beforePlay !== null &&
-    (beforePlay.card.rank >= 13 || (plays[winnerIdx].card.suit === 'S' && beforePlay.card.rank >= 12));
-  if (winner === PARTNER && before !== null && TEAM_OF[before] === 'them' && bigSave) add(PARTNER, 'save', 70);
-  // A spade cut the other side's ace (outranks the plain save yell).
-  if (
-    plays[winnerIdx].card.suit === 'S' &&
-    before !== null &&
-    TEAM_OF[before] !== TEAM_OF[winner] &&
-    beforePlay !== null &&
-    beforePlay.card.rank === 14 &&
-    beforePlay.card.suit !== 'S'
-  ) {
-    add(winner === YOU ? PARTNER : winner, winner === YOU ? 'cutAceYou' : 'cutAce', 72);
-  }
-  // The Ace of spades hit the table.
-  const ace = plays.find((p) => p.card.suit === 'S' && p.card.rank === 14);
-  if (ace) add(ace.seat === YOU ? PARTNER : ace.seat, ace.seat === YOU ? 'aceSpadesYou' : 'aceSpades', 50);
   return best(out);
 };
 
@@ -185,17 +165,26 @@ export const castIdForSeat = (state: GameState, seat: number): string =>
 export const accentForSeat = (state: GameState, seat: number): string | undefined =>
   PARTNER_ACCENT[castIdForSeat(state, seat)];
 
+/** Lines for a seat: at Getting Along or better, your partner's pool grows
+ *  personal lines that nod to your history together. */
+const linesFor = (state: GameState, seat: number, trigger: TalkTrigger): string[] => {
+  const id = castIdForSeat(state, seat);
+  const base = talkLines(id, trigger);
+  if (seat !== PARTNER || state.chemistryLevel < 1) return base;
+  return [...base, ...chemistryLines(id, trigger)];
+};
+
 /** The exact words for an event, picked steadily from the game's seed so a
  *  replayed deal yells the same lines. */
 export const lineForTalk = (state: GameState, event: TalkEvent): string => {
-  const lines = talkLines(castIdForSeat(state, event.seat), event.trigger);
+  const lines = linesFor(state, event.seat, event.trigger);
   const pick = Math.abs(state.seed + state.dealNumber * 131 + event.roundIndex * 17 + event.seat * 7 + event.trigger.length * 3);
   return lines[pick % lines.length];
 };
 
 /** Words for a deal-score quote (partner or opponent seat). */
 export const lineForDealTalk = (state: GameState, seat: number, trigger: TalkTrigger): string => {
-  const lines = talkLines(castIdForSeat(state, seat), trigger);
+  const lines = linesFor(state, seat, trigger);
   const pick = Math.abs(state.seed + state.dealNumber * 131 + seat * 7 + trigger.length * 3);
   return lines[pick % lines.length];
 };

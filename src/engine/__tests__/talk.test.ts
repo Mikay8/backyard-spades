@@ -2,7 +2,7 @@
 // events only, one yell per round unless a bigger moment replaces it.
 // Nobody talks while promises are being made.
 import { PARTNERS } from '../../constants/partners';
-import { TALK_TRIGGERS, talkLines } from '../../constants/tableTalk';
+import { CHEMISTRY_CAST_IDS, TALK_TRIGGERS, chemistryLines, talkLines } from '../../constants/tableTalk';
 import { parseCard, type Play } from '../cards';
 import { LEFT, PARTNER, RIGHT, YOU, createGame, type DealResult } from '../game';
 import {
@@ -234,6 +234,28 @@ describe('line banks', () => {
         expect(talkLines(p.id, trigger)).not.toEqual(talkLines('nobody', trigger));
       }
     }
+  });
+  it('chemistry lines obey the same bubble rules and join the pool at Getting Along', () => {
+    for (const id of CHEMISTRY_CAST_IDS) {
+      for (const trigger of TALK_TRIGGERS) {
+        for (const line of chemistryLines(id, trigger)) {
+          expect(line.length).toBeLessThanOrEqual(64);
+          expect(line).not.toMatch(/\b(bid|trick|trump|bag|nil)\b/i);
+        }
+      }
+    }
+    // Every partner has personal lines for the core chemistry moments.
+    for (const p of PARTNERS) {
+      expect(chemistryLines(p.id, 'save').length).toBeGreaterThan(0);
+      expect(chemistryLines(p.id, 'zeroSavedYou').length).toBeGreaterThan(0);
+    }
+    // At chemistry level 1+ the partner can yell a personal line; at 0, never.
+    const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 0 };
+    const warm = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 1 });
+    const pool = [...talkLines('dre', 'save'), ...chemistryLines('dre', 'save')];
+    expect(pool).toContain(lineForTalk(warm, ev));
+    const cold = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 0 });
+    expect(talkLines('dre', 'save')).toContain(lineForTalk(cold, ev));
   });
   it('the same moment yells the same line on a replay', () => {
     const g = createGame({ partnerId: 'theo', seed: 42 });

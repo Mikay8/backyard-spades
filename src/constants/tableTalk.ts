@@ -306,5 +306,63 @@ const VOICES: Record<string, LineBank> = {
 export const talkLines = (castId: string, trigger: TalkTrigger): string[] =>
   VOICES[castId]?.[trigger] ?? GENERIC[trigger];
 
+/** Chemistry lines — personal yells a partner earns at Getting Along or
+ *  better. They nod to your history together instead of just the moment.
+ *  Partner voices only (opponents never build chemistry with you). */
+const CHEMISTRY_VOICES: Record<string, Partial<Record<TalkTrigger, string[]>>> = {
+  grandma: {
+    save: ['Saved you, dear. Like always.', 'Grandma’s got you. Every time.'],
+    zeroSavedYou: ['Your zero is safe, sweetheart.', 'Not on Grandma’s watch, dear.'],
+    dealMade: ['We did it again, dear.', 'Another one for our scrapbook.'],
+  },
+  dre: {
+    save: ['Got you! That’s what I do.', 'You knew I had that. I knew too.'],
+    zeroSavedYou: ['Zero saved! We planned that.', 'I saw it coming. Covered you.'],
+    dealMade: ['We’re getting good at this!', 'That’s the team right there!'],
+  },
+  marcus: {
+    save: ['Covered. We’ve done this before.', 'Right on cue, partner.'],
+    zeroSavedYou: ['Zero safe. I read that one early.', 'Handled. That’s teamwork.'],
+    dealMade: ['Made it. Smooth as ever.', 'We keep doing this. Love it.'],
+  },
+  theo: {
+    save: ['Saved! Did you see that coming?', 'I had a feeling. Nailed it!'],
+    zeroSavedYou: ['Your zero lives! Teamwork!', 'Covered you — no thanks needed!'],
+    dealMade: ['We made it! Again!', 'Best team at this table!'],
+  },
+  june: {
+    save: ['Saved you! You’re welcome.', 'See? I watch out for you.'],
+    zeroSavedYou: ['Zero saved. I owe you one anyway.', 'Got it off you. We’re even.'],
+    dealMade: ['Made it! We’re on a roll.', 'Told you we’d get there.'],
+  },
+  mom: {
+    save: ['There. Mom’s got it handled.', 'Saved you, honey. As always.'],
+    zeroSavedYou: ['Your zero is safe, sweetie.', 'Mom saw that coming a mile off.'],
+    dealMade: ['We made it, honey. Proud of us.', 'Another deal in the books.'],
+  },
+  dad: {
+    save: ['Got it. That’s the job.', 'Saved. You can count on Dad.'],
+    zeroSavedYou: ['Zero’s safe. Dad handled it.', 'Took that off you. No problem.'],
+    dealMade: ['Made it. Steady as she goes.', 'That’s how we do it.'],
+  },
+  mae: {
+    save: ['Saved you, darling!', 'Mae to the rescue, again!'],
+    zeroSavedYou: ['Your zero lives, darling!', 'Covered! Aren’t we a pair?'],
+    dealMade: ['We made it, darling!', 'Another win for the dream team!'],
+  },
+  bill: {
+    save: ['Saved. Seen that play before.', 'Covered you. Old habit.'],
+    zeroSavedYou: ['Zero safe. Read it early.', 'Took it off you. That’s the job.'],
+    dealMade: ['Made it. Like clockwork.', 'We play well together, kid.'],
+  },
+};
+
+/** Personal lines a partner adds at Getting Along or better ([] otherwise). */
+export const chemistryLines = (castId: string, trigger: TalkTrigger): string[] =>
+  CHEMISTRY_VOICES[castId]?.[trigger] ?? [];
+
+/** Every partner id with chemistry lines (for tests). */
+export const CHEMISTRY_CAST_IDS = Object.keys(CHEMISTRY_VOICES);
+
 /** Every cast id with a voice bank (partners + neighbours). */
 export const TALK_CAST_IDS = Object.keys(VOICES);

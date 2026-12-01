@@ -17,6 +17,7 @@ import { partnerById, type Stats } from '../constants/partners';
 import { type Difficulty } from '../constants/difficulty';
 import { castById, pickOpponents } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
+import { detectRoundEvents } from './roundEvents';
 
 export const YOU = 0;
 export const LEFT = 1;
@@ -48,10 +49,22 @@ export interface DealResult {
 }
 
 export interface PartnerGameStats {
+  /** Partner's promise for the current deal. */
   promisedTotal: number;
+  /** Rounds the partner has won in the current deal. */
   wonTotal: number;
+  /** Whole-game counters, incremented live as rounds finish. They carry
+   *  across deals (unlike `rounds`, which only holds the current deal),
+   *  so chemistry stats never lose earlier deals. */
   ledLow: number;
+  /** Rounds the partner took that you already had covered. */
   stole: number;
+  /** Partner big saves (PR #18 rule: King/Ace topped, or Queen+ cut). */
+  bigSaves: number;
+  /** Times the partner saved your go-zero. */
+  zeroSaves: number;
+  /** Times you covered the partner's go-zero. */
+  zeroCovered: number;
 }
 
 export type GamePhase = 'promise' | 'play' | 'dealScore' | 'gameOver';
@@ -99,6 +112,9 @@ export interface GameState {
   cloverUsed: boolean;
   /** Sneaky Sunglasses on: you may play any card this deal (resets on the next). */
   shades: boolean;
+  /** Chemistry level with this partner (0–3), fixed for the whole game.
+   *  Drives the teamwork perks: signal leads, zero cover, steal restraint. */
+  chemistryLevel: number;
 }
 
 export interface NewGameOptions {
@@ -112,6 +128,8 @@ export interface NewGameOptions {
   partnerTraits?: Stats;
   /** Partner card skill (default: the partner's own). */
   partnerSkill?: Difficulty;
+  /** Chemistry level with this partner, 0–3 (default 0). */
+  chemistryLevel?: number;
   seed?: number;
   /** Deal number (varies the AI's chances from deal to deal). */
   dealNumber?: number;
@@ -190,6 +208,7 @@ export const applyClover = (state: GameState): GameState => {
     difficulty: state.difficulty,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
+    chemistryLevel: state.chemistryLevel,
     seed: state.seed,
     dealNumber: state.dealNumber,
     opponents: state.opponents,
@@ -201,6 +220,7 @@ export const applyClover = (state: GameState): GameState => {
     extrasBank: state.extrasBank,
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
+    partnerStats: carryPartnerCounters(fresh, state.partnerStats),
     cloverUsed: true,
     shades: state.shades,
   };
@@ -249,7 +269,15 @@ export const createGame = (opts: NewGameOptions): GameState => {
     winner: null,
     lastRoundWinner: null,
     lastRoundPlays: [],
-    partnerStats: { promisedTotal: promises[PARTNER] ?? 0, wonTotal: 0, ledLow: 0, stole: 0 },
+    partnerStats: {
+      promisedTotal: promises[PARTNER] ?? 0,
+      wonTotal: 0,
+      ledLow: 0,
+      stole: 0,
+      bigSaves: 0,
+      zeroSaves: 0,
+      zeroCovered: 0,
+    },
     playerWentZeroClean: false,
     seePartnerPromise: opts.seePartnerPromise ?? false,
     target: opts.target ?? 500,
@@ -262,8 +290,20 @@ export const createGame = (opts: NewGameOptions): GameState => {
     opponents,
     cloverUsed: false,
     shades: false,
+    chemistryLevel: opts.chemistryLevel ?? 0,
   };
 };
+
+/** Whole-game partner counters carry into the next deal; the per-deal
+ *  promise/won fields come from the fresh deal. */
+const carryPartnerCounters = (fresh: GameState, prev: PartnerGameStats): PartnerGameStats => ({
+  ...fresh.partnerStats,
+  ledLow: prev.ledLow,
+  stole: prev.stole,
+  bigSaves: prev.bigSaves,
+  zeroSaves: prev.zeroSaves,
+  zeroCovered: prev.zeroCovered,
+});
 
 /** Team promise, excluding any go-zero player (brief §8.1). */
 export const teamPromise = (state: GameState, team: 'us' | 'them'): number => {
@@ -340,6 +380,15 @@ export const playCard = (state: GameState, seat: number, card: Card): GameState 
   next.lastRoundWinner = winner;
   next.lastRoundPlays = next.currentPlays;
   next.rounds = [...state.rounds, next.currentPlays];
+  // Count the round's big moments live, with the same detection table
+  // talk yells from — never by replaying rounds at game end (`rounds`
+  // only holds the current deal, so a replay would lose earlier deals).
+  for (const e of detectRoundEvents(next.currentPlays, state.promises, next.wonRounds)) {
+    if (e.kind === 'save') next.partnerStats.bigSaves += 1;
+    else if (e.kind === 'steal') next.partnerStats.stole += 1;
+    else if (e.kind === 'zeroSaved' && e.zeroSeat === YOU) next.partnerStats.zeroSaves += 1;
+    else if (e.kind === 'zeroSaved' && e.zeroSeat === PARTNER) next.partnerStats.zeroCovered += 1;
+  }
   next.currentPlays = [];
   next.leaderSeat = winner;
   next.turnSeat = winner;
@@ -378,6 +427,19 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   const currentWinnerSeat =
     state.currentPlays.length > 0 ? roundWinner(state.currentPlays) : null;
   const team = TEAM_OF[seat];
+  // Chemistry: your partner reads your signals — the last suit you won a
+  // round with a King or Ace is the suit you showed strength in.
+  let signalSuit: Card['suit'] | null = null;
+  if (seat === PARTNER) {
+    for (let i = state.rounds.length - 1; i >= 0; i--) {
+      const r = state.rounds[i];
+      if (roundWinner(r) === YOU) {
+        const mine = r.find((p) => p.seat === YOU);
+        if (mine && mine.card.rank >= 13) signalSuit = mine.card.suit;
+        break;
+      }
+    }
+  }
   const choice = chooseCard(player, {
     hand: state.hands[seat],
     ledSuit,
@@ -393,6 +455,10 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     rounds: state.rounds,
     partnerGoingZero: cleanZero(partnerSeat),
     zeroTargets: otherTeam.filter(cleanZero),
+    chemistryLevel: seat === PARTNER ? state.chemistryLevel : 0,
+    partnerNeedsRounds:
+      seat === PARTNER ? Math.max(0, (state.promises[PARTNER] ?? 0) - state.wonRounds[PARTNER]) : 0,
+    signalSuit,
   }, rand);
   // Record partner quirk stats before the play mutates state.
   const before = state;
@@ -400,7 +466,8 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   if (after === before) return state;
   if (seat === PARTNER) {
     after.partnerStats.ledLow += choice.ledLow && ledSuit === null ? 1 : 0;
-    after.partnerStats.stole += choice.stole ? 1 : 0;
+    // `stole` is counted when the round completes (playCard), so a steal
+    // the last seat overtakes never counts — same as the table-talk yell.
   }
   return after;
 };
@@ -482,6 +549,7 @@ export const nextDeal = (state: GameState): GameState => {
     difficulty: state.difficulty,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
+    chemistryLevel: state.chemistryLevel,
     seed: state.seed,
     dealNumber: state.dealNumber + 1,
     opponents: state.opponents,
@@ -493,6 +561,7 @@ export const nextDeal = (state: GameState): GameState => {
     extrasBank: state.extrasBank,
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
+    partnerStats: carryPartnerCounters(fresh, state.partnerStats),
   };
 };
 

@@ -36,6 +36,30 @@ export const ITEMS: ItemDef[] = [
 export const itemById = (id: string | null | undefined): ItemDef | null =>
   (id && ITEMS.find((i) => i.id === id)) || null;
 
+/** Each partner's signature item — half price at Family Favourite chemistry. */
+export const SIGNATURE_ITEM: Record<string, string> = {
+  grandma: 'glasses',
+  dre: 'chicken',
+  marcus: 'stache',
+  theo: 'lemonade',
+  june: 'sunhat',
+  mom: 'notebook',
+  dad: 'tongs',
+  mae: 'nose',
+  bill: 'mirror',
+};
+
+/** Price actually charged: a partner's signature item is half price once
+ *  your chemistry with them reaches Family Favourite (80). */
+export const itemPrice = (
+  item: ItemDef,
+  partnerStats: Record<string, { chemistry: number }>,
+): number => {
+  const owner = Object.entries(SIGNATURE_ITEM).find(([, it]) => it === item.id)?.[0];
+  if (owner && (partnerStats[owner]?.chemistry ?? 0) >= 80) return Math.ceil(item.price / 2);
+  return item.price;
+};
+
 /** An item's boosts, biggest first: [[stat, amount], ...]. */
 export const boostList = (item: ItemDef | null): [StatKey, number][] =>
   item ? (Object.entries(item.boost) as [StatKey, number][]).sort((a, b) => b[1] - a[1]) : [];

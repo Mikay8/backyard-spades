@@ -245,6 +245,15 @@ export default function HowToPlay() {
         <HNote>
           Your family talks during the game, but only on big events — a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
         </HNote>
+        <T x size={13}>Chemistry</T>
+        <T size={12}>
+          The more you play with one partner, the better you play together. Chemistry grows when you finish games, make your team promise, save each other’s go-zeros, and win close ones — and it never goes down. Watch it on their card and page.
+        </T>
+        <View>
+          <HRow l="Getting Along (20) — they learn your signals and lead your strong suits" r="♥" ok />
+          <HRow l="In Sync (50) — they cover your go-zero, stop stealing your card, and you see their promise from Rank 3" r="♥" ok />
+          <HRow l="Family Favourite (80) — +5 Coins per win together and their signature item at half price" r="♥" ok />
+        </View>
         {PARTNERS.map((p) => (
           <View key={p.id}>
             <Divider />

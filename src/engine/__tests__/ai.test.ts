@@ -147,6 +147,34 @@ describe('opponent skill', () => {
   });
 });
 
+describe('chemistry perks', () => {
+  // You are winning with QH; partner holds AH + 2H and would steal at
+  // Won't Steal 1. coveredCtx is exactly that spot.
+  it('In Sync: partner never steals your covered card, even at Won’t Steal 1', () => {
+    const ctx = { ...coveredCtx, chemistryLevel: 2, partnerNeedsRounds: 0 };
+    expect(chooseCard(traits({ wontSteal: 1 }), ctx, never).stole).toBe(false);
+    expect(chooseCard(traits({ wontSteal: 1 }), ctx, never).card).toEqual(parseCard('2H'));
+  });
+  it('In Sync: partner may still take it when they need rounds and time is short', () => {
+    const desperate = { ...coveredCtx, chemistryLevel: 2, partnerNeedsRounds: 2, roundsLeft: 3 };
+    expect(chooseCard(traits({ wontSteal: 1 }), desperate, never).stole).toBe(true);
+    const comfortable = { ...coveredCtx, chemistryLevel: 2, partnerNeedsRounds: 2, roundsLeft: 10 };
+    expect(chooseCard(traits({ wontSteal: 1 }), comfortable, never).stole).toBe(false);
+  });
+  it('In Sync: partner covers your go-zero at Normal skill (Hard+ behaviour)', () => {
+    const ctx = { ...coveredCtx, chemistryLevel: 2, partnerGoingZero: true };
+    expect(chooseCard(traits({ wontSteal: 5 }), ctx, never).card).toEqual(parseCard('AH'));
+    const noChem = { ...coveredCtx, chemistryLevel: 0, partnerGoingZero: true };
+    expect(chooseCard(traits({ wontSteal: 5 }), noChem, never).card).toEqual(parseCard('2H'));
+  });
+  it('Getting Along: partner leads low in the suit you signalled', () => {
+    const lead = baseCtx({ hand: hand('KD', '9D', '2C', '5H'), chemistryLevel: 1, signalSuit: 'D' as const });
+    expect(chooseCard(traits({ leadsStrong: 1 }), lead, never).card).toEqual(parseCard('9D'));
+    const noChem = baseCtx({ hand: hand('KD', '9D', '2C', '5H'), chemistryLevel: 0, signalSuit: 'D' as const });
+    expect(chooseCard(traits({ leadsStrong: 1 }), noChem, never).card).toEqual(parseCard('2C'));
+  });
+});
+
 describe('difficulty levels', () => {
   it('rank sets the minimum: Easy 1–4, Normal 5–9, Hard 10–14, Expert 15+', () => {
     expect([1, 4, 5, 9, 10, 14, 15, 30].map(minDifficultyForRank)).toEqual(['easy', 'easy', 'normal', 'normal', 'hard', 'hard', 'expert', 'expert']);
