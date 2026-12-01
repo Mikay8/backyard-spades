@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
 import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
-import { Avatar, BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
+import { BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
@@ -267,15 +267,10 @@ export default function Tutorial() {
         left: 12,
         right: 12,
         bottom: bottomH + (stage === 'promise' ? 8 : 100),
-        flexDirection: 'row',
-        gap: 10,
-        alignItems: 'flex-start',
       }}
     >
-      <Avatar stem="grandma" size={48} mood={mood} />
       <View
         style={{
-          flex: 1,
           backgroundColor: COLORS.note,
           borderWidth: 4,
           borderColor: COLORS.ink,
