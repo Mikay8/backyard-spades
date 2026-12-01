@@ -22,6 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { OVERLAYS } from '../assets/overlays';
 import { PORTRAITS } from '../assets/portraits';
+import { ITEM_ART, ITEM_BOX, ITEM_WORN } from '../assets/items';
+import { itemRect, placeItem } from '../constants/itemPlacement';
 import { COLORS, CVM, FONT, PHONE_W } from '../constants/theme';
 import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
@@ -365,6 +367,14 @@ export const LockedWash: React.FC = () => (
   <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(232,224,206,0.62)' }} />
 );
 
+/** An item's art (src/assets/items), falling back to the old pixel icon. */
+export const ItemIcon: React.FC<{ id: string; size: number; label?: string }> = ({ id, size, label }) =>
+  ITEM_ART[id] ? (
+    <Image source={ITEM_ART[id]} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={label} accessible={!!label} />
+  ) : (
+    <Pix uri={IMAGES[`i-${id}`]} size={size} label={label} />
+  );
+
 export const portraitUri = (stem: string, mood: 'happy' | 'neutral' | 'wince' = 'neutral'): string =>
   IMAGES[`${stem}-${mood}`] ?? IMAGES[`${stem}-neutral`] ?? IMAGES['grandma-neutral'];
 
@@ -380,14 +390,30 @@ export const Avatar: React.FC<{
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
   const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`];
+  const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
   return (
-    <View style={{ width: size, height: size }}>
+    // overflow hidden: a hat brim or held item stays inside the portrait.
+    <View style={{ width: size, height: size, overflow: 'hidden' }}>
       {art ? (
         <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
       ) : (
         <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
       )}
-      {item && OVERLAYS[item] ? <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} /> : null}
+      {item && place ? (
+        <Image
+          source={ITEM_WORN[item] ?? ITEM_ART[item]}
+          resizeMode="contain"
+          style={{
+            position: 'absolute',
+            left: place.left * size,
+            top: place.top * size,
+            width: place.size * size,
+            height: place.size * size,
+          }}
+        />
+      ) : item && OVERLAYS[item] ? (
+        <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} />
+      ) : null}
       {grey ? <LockedWash /> : null}
     </View>
   );

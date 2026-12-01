@@ -395,6 +395,30 @@ const VOICES: Record<string, LineBank> = {
     oppDealMade: ['We made ours. Rita is pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },
+  nbr3: {
+    promise: ['Bea promises steady, neighbor.'],
+    firstSpade: ['Spades open! Bea is watching.'],
+    cutAce: ['Ace cut! Bea had that spade ready.'],
+    aceSpades: ['Ace of spades! Bea brought the big one.'],
+    zeroDanger: ['No no — Bea can’t win this one!'],
+    zeroBusted: ['Bea won one. Zero is gone. Dang.'],
+    zeroSaved: ['Phew! Bea’s zero lives. Thank you!'],
+    streakThem: ['Three in a row for Bea’s side!'],
+    oppDealMade: ['We made ours. Bea is pleased.'],
+    oppDealMissed: ['We missed ours. Next deal, neighbor.'],
+  },
+  nbr4: {
+    promise: ['Ray promises. Ray shows up.'],
+    firstSpade: ['Spades open! Ray felt that one.'],
+    cutAce: ['Ace cut! Ray saw it coming.'],
+    aceSpades: ['Ace of spades! Ray kept the big one.'],
+    zeroDanger: ['No no no — Ray can’t win this!'],
+    zeroBusted: ['Ray won one. Zero is gone. Ouch.'],
+    zeroSaved: ['Saved! Ray’s zero lives. Thanks!'],
+    streakThem: ['Three straight for Ray’s side!'],
+    oppDealMade: ['We made ours. Ray is pleased.'],
+    oppDealMissed: ['We missed ours. Next deal, neighbor.'],
+  },
 };
 
 /** Lines for a cast member and trigger (their voice, else the fallback). */

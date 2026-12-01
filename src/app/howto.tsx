@@ -6,7 +6,7 @@ import { goBack } from '../navigation';
 import React from 'react';
 import { View } from 'react-native';
 import { IMAGES } from '../assets/images';
-import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette } from '../components/ui';
+import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette, ItemIcon } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS } from '../constants/items';
 import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead } from '../constants/partners';
@@ -279,7 +279,7 @@ export default function HowToPlay() {
           {ITEMS.map((it) => (
             <View key={it.id} style={{ width: 56, alignItems: 'center' }}>
               <View style={{ width: 38, height: 38, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, backgroundColor: COLORS.paper, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
-                <Pix uri={IMAGES[`i-${it.id}`]} size={24} />
+                <ItemIcon id={it.id} size={24} />
               </View>
               <T x size={10} center>
                 {it.name}

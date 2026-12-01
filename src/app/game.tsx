@@ -11,9 +11,8 @@ import { PromisePicker } from '../components/PromisePicker';
 import { SpeechBubble } from '../components/SpeechBubble';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T } from '../components/ui';
-import { IMAGES } from '../assets/images';
-import { PARTNER_ACCENT, partnerById } from '../constants/partners';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
+import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
@@ -21,6 +20,7 @@ import { useApp } from '../state/store';
 import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
 import { SUIT_NAME, roundWinner, sortHand, type Card } from '../engine/cards';
 import {
+  accentForSeat,
   analyzeCompletedRound,
   analyzeLivePlays,
   castIdForSeat,
@@ -107,7 +107,7 @@ export default function Game() {
         trigger: ev.trigger,
         text: lineForTalk(g, ev),
         speakerName: cast.name,
-        accent: PARTNER_ACCENT[cast.id],
+        accent: accentForSeat(g, ev.seat),
         id: `${roundKey}-${ev.trigger}-${ev.priority}`,
       });
       clearTalkTimer();
@@ -273,7 +273,7 @@ export default function Game() {
   const shadesBtn = canShades ? (
     <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-        <Pix uri={IMAGES['i-shades']} size={20} />
+        <ItemIcon id="shades" size={22} />
         <T x size={12}>
           Put on Sunglasses ({profile.shades})
         </T>
@@ -316,7 +316,7 @@ export default function Game() {
             partnerText: lineForDealTalk(game, PARTNER, dt.partnerTrigger),
             oppText: lineForDealTalk(game, dt.oppSeat, dt.oppTrigger),
             oppName: oppCast.name,
-            oppAccent: PARTNER_ACCENT[oppCast.id],
+            oppAccent: accentForSeat(game, dt.oppSeat),
           };
         })()
       : null;
@@ -363,7 +363,7 @@ export default function Game() {
                 {d.goZeroDeltaThem !== 0 ? <T size={13}>The other side went zero: {d.goZeroDeltaThem > 0 ? '+100' : '−100'}.</T> : null}
                 {dealQuotes ? (
                   <View style={{ gap: 6 }}>
-                    <View style={{ borderLeftWidth: 4, borderColor: PARTNER_ACCENT[partner.id] ?? COLORS.ink, paddingLeft: 8 }}>
+                    <View style={{ borderLeftWidth: 4, borderColor: accentForSeat(game, PARTNER) ?? COLORS.ink, paddingLeft: 8 }}>
                       <T size={13}>
                         <T x size={13}>
                           {first}:{' '}
@@ -498,7 +498,7 @@ export default function Game() {
             {canClover ? (
               <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-                  <Pix uri={IMAGES['i-clover']} size={20} />
+                  <ItemIcon id="clover" size={22} />
                   <T x size={13}>
                     Use Lucky Clover ({profile.clover})
                   </T>
@@ -552,7 +552,7 @@ export default function Game() {
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                  <Pix uri={IMAGES['i-mirror']} size={18} />
+                  <ItemIcon id="mirror" size={20} />
                   <T x size={12}>
                     Peek ({profile.mirror})
                   </T>

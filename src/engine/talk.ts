@@ -3,6 +3,7 @@
 // be unit-tested without the UI. The words live in constants/tableTalk.ts;
 // game.tsx owns showing, timing, and the one-yell-per-round cap.
 
+import { PARTNER_ACCENT } from '../constants/partners';
 import { talkLines, type TalkTrigger } from '../constants/tableTalk';
 import { roundWinner, type Play } from './cards';
 import { LEFT, PARTNER, RIGHT, TEAM_OF, YOU, type DealResult, type GameState } from './game';
@@ -232,6 +233,10 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
 
 export const castIdForSeat = (state: GameState, seat: number): string =>
   seat === PARTNER ? state.partnerId : seat === LEFT ? state.opponents[0] : state.opponents[1];
+
+/** Bubble accent colour for a seat's speaker (neighbours use the default). */
+export const accentForSeat = (state: GameState, seat: number): string | undefined =>
+  PARTNER_ACCENT[castIdForSeat(state, seat)];
 
 /** The exact words for an event, picked steadily from the game's seed so a
  *  replayed deal yells the same lines. */
