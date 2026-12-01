@@ -1,6 +1,6 @@
 // Shed items — from the design canvas. Each adds +1 to one or two stats
 // (capped at 5), shown as ◆ in the stat dots and drawn on the portrait.
-import { PARTNERS, STAT_ORDER, type PartnerDef, type StatKey, type Stats } from './partners';
+import { PARTNERS, type PartnerDef, type StatKey, type Stats } from './partners';
 
 export interface ItemDef {
   id: string;
@@ -9,9 +9,9 @@ export interface ItemDef {
   /** Stats this item boosts. */
   boost: StatKey[];
   note: string;
-  /** Lucky Clover: +1 to the partner's lowest stat instead. */
+  /** Lucky Clover: used during a deal to redeal you a stronger hand (applyClover). */
   lucky?: boolean;
-  /** Cheater's Mirror: one-time use, never equipped. */
+  /** One-time use, bought into a stock, never equipped (Mirror, Clover, Sunglasses). */
   once?: boolean;
 }
 
@@ -24,8 +24,9 @@ export const ITEMS: ItemDef[] = [
   { id: 'nose', name: 'Clown Nose', price: 15, boost: ['bidsBig', 'lovesZero'], note: 'Honk. Promises bolder and goes zero more often.' },
   { id: 'stache', name: 'Fake Mustache', price: 25, boost: ['wontSteal', 'avoidsExtras'], note: 'Looks very trustworthy. More of a team player, more precise.' },
   { id: 'chicken', name: 'Rubber Chicken', price: 35, boost: ['leadsStrong', 'savesSpades'], note: 'Squeaks when he leads. More confident, more patient.' },
+  { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: [], once: true, note: 'Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
   { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: [], once: true, note: 'One look at everyone’s cards, one time. It’s used up when you peek.' },
-  { id: 'clover', name: 'Lucky Clover', price: 60, boost: [], lucky: true, note: 'Adds +1 to the partner’s lowest stat. Same every game — no dice.' },
+  { id: 'clover', name: 'Lucky Clover', price: 200, boost: [], once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
 ];
 
 export const itemById = (id: string | null | undefined): ItemDef | null =>
@@ -33,11 +34,6 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 
 export const boostedKeys = (p: PartnerDef, item: ItemDef | null): StatKey[] => {
   if (!item) return [];
-  if (item.lucky) {
-    let lo = STAT_ORDER[0];
-    for (const k of STAT_ORDER) if (p.stats[k] < p.stats[lo]) lo = k;
-    return [lo];
-  }
   return item.boost;
 };
 

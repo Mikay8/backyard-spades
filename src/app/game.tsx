@@ -16,7 +16,7 @@ import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise } from '../engine/game';
 import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
 import { loseFloor } from '../engine/scoring';
 
@@ -26,7 +26,7 @@ const AI_DELAY_MS = 450;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Game() {
-  const { game, setGame, finishGame, profile, settings, spendMirror } = useApp();
+  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const short = useWindowDimensions().height < 760;
   const [hint, setHint] = useState<string | null>(null);
@@ -127,6 +127,37 @@ export default function Game() {
   const partnerMood: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
   const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
+  // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
+  const canClover = profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
+  const playClover = () => {
+    const next = applyClover(game);
+    if (next === game) return;
+    // Reshuffled and redealt; the new hand just appears (no "what changed").
+    spendClover();
+    playSfx('card');
+    buzz('made');
+    setGame(next);
+  };
+  // Sneaky Sunglasses: once per deal, any time before the deal ends.
+  const canShades = profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
+  const putOnShades = () => {
+    const next = applySunglasses(game);
+    if (next === game) return;
+    spendShades();
+    buzz('made');
+    setHint(null);
+    setGame(next);
+  };
+  const shadesBtn = canShades ? (
+    <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+        <Pix uri={IMAGES['i-shades']} size={20} />
+        <T x size={12}>
+          Put on Sunglasses ({profile.shades})
+        </T>
+      </View>
+    </BtnS>
+  ) : null;
 
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
@@ -302,7 +333,19 @@ export default function Game() {
       {game.phase === 'promise' ? (
         <>
           {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
-          <View style={{ marginHorizontal: 12, marginBottom: 8 }}>
+          <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+            {canClover ? (
+              <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pix uri={IMAGES['i-clover']} size={20} />
+                  <T x size={13}>
+                    Use Lucky Clover ({profile.clover})
+                  </T>
+                </View>
+              </BtnS>
+            ) : null}
+            {shadesBtn}
+            {game.shades ? <Pill label="Sunglasses on — play any card this deal" open /> : null}
             <PromisePicker
               hand={myHand}
               partnerPromise={game.promises[PARTNER]}
@@ -331,6 +374,8 @@ export default function Game() {
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap' }}>
             {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+            {game.shades ? <Pill label="Sunglasses on — play any card" open /> : null}
+            {shadesBtn}
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
