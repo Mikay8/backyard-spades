@@ -95,7 +95,6 @@ export const PartnerCard: React.FC<{
           </T>
         </Pressable>
         <View style={{ paddingHorizontal: wide ? 14 : 8 }}>
-          {owned ? <ItemChips partnerId={p.id} big={wide} /> : null}
           {item ? (
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
               <ItemIcon id={item.id} size={20} />

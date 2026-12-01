@@ -273,7 +273,7 @@ export default function HowToPlay() {
 
       <HP n={8} title="Items" color="#b83a6c">
         <T size={14}>
-          Buy items in the Shed with Coins and equip one on a partner. Each adds <T x>+1 to a stat or two</T>, shown as ◆, and shows on their portrait.
+          Buy items in the Shed with Coins, then put one on a partner from the item chips on their card in Pick Your Partner. Each raises <T x>one or two stats by 1 to 3</T> (stats top out at 5), shown as ◆, and shows on their portrait. Bigger boosts cost more.
         </T>
         <Row>
           {ITEMS.map((it) => (

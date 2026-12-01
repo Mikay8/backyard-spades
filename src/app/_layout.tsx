@@ -62,6 +62,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" />
           <Stack.Screen name="pick" />
           <Stack.Screen name="partner" />
+          <Stack.Screen name="items" />
           <Stack.Screen name="shed" />
           <Stack.Screen name="coins" />
           <Stack.Screen name="game" />

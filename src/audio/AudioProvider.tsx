@@ -1,11 +1,16 @@
 // Background music and sound effects. Mounted once in the root layout so the
-// one music track (game-play.mp3) loops without a break across every screen.
+// music keeps going across every screen: the game-play tracks play one after
+// another and wrap around, starting from a random one each time the app opens.
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useApp } from '../state/store';
 
-const GAME_MUSIC = require('../assets/music/game-play.mp3');
+const MUSIC_TRACKS = [
+  require('../assets/music/game-play.mp3'),
+  require('../assets/music/game-play2.mp3'),
+  require('../assets/music/game-play3.mp3'),
+];
 // card-deal.wav is card-deal.mp3 with the ~55ms of silence before the snap cut
 // off, so the sound lands with the card (a WAV also has no MP3 decoder delay).
 const CARD_DEAL = require('../assets/sounds/card-deal.wav');
@@ -35,14 +40,37 @@ const makeVoices = (source: number): Voices => ({
 
 // One set of players for the app's lifetime, created on first use (inside an
 // effect, so the static web render never touches audio).
-let players: { music: AudioPlayer; sfx: Record<Sfx, Voices> } | null = null;
+let players: { music: AudioPlayer[]; sfx: Record<Sfx, Voices> } | null = null;
+// Which music track is playing, and the volume it should play at.
+let musicAt = Math.floor(Math.random() * MUSIC_TRACKS.length);
+let musicGainNow = 0;
+let lastAdvance = 0;
+
+/** Move to the next music track (wrapping), carrying on at the same volume. */
+const advanceMusic = () => {
+  const now = Date.now();
+  if (now - lastAdvance < 1500) return; // the finish event and the end check can both fire
+  lastAdvance = now;
+  const list = getPlayers().music;
+  const done = list[musicAt];
+  done.pause();
+  void done.seekTo(0).catch(() => undefined);
+  musicAt = (musicAt + 1) % list.length;
+  const next = list[musicAt];
+  next.volume = musicGainNow;
+  if (musicGainNow > 0) next.play();
+};
+
 const getPlayers = () => {
   if (!players) {
-    players = {
-      music: createAudioPlayer(GAME_MUSIC),
-      sfx: { card: makeVoices(CARD_DEAL), click: makeVoices(BUTTON_CLICK) },
-    };
-    players.music.loop = true;
+    const music = MUSIC_TRACKS.map((src) => createAudioPlayer(src));
+    music.forEach((p) => {
+      p.loop = false;
+      p.addListener('playbackStatusUpdate', (st) => {
+        if (st.didJustFinish && players && players.music[musicAt] === p) advanceMusic();
+      });
+    });
+    players = { music, sfx: { card: makeVoices(CARD_DEAL), click: makeVoices(BUTTON_CLICK) } };
   }
   return players;
 };
@@ -71,18 +99,34 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => sub.remove();
   }, []);
 
-  // Start (or pause) the music. Called again whenever the volume changes so
-  // dragging up from 0 starts it.
+  // Start (or pause) the current track. Called again whenever the volume
+  // changes so dragging up from 0 starts it.
   const syncMusic = useCallback(() => {
     const { music } = getPlayers();
-    music.volume = musicGain;
-    if (musicGain > 0) music.play();
-    else music.pause();
+    musicGainNow = musicGain;
+    music.forEach((p, i) => {
+      if (i !== musicAt && p.playing) p.pause();
+    });
+    const cur = music[musicAt];
+    cur.volume = musicGain;
+    if (musicGain > 0) cur.play();
+    else cur.pause();
   }, [musicGain]);
 
   useEffect(() => {
     syncMusic();
   }, [syncMusic]);
+
+  // Backup for the finish event (browsers only report it on their next status
+  // check): once a second, move on if the current track has reached its end.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (musicGainNow <= 0) return;
+      const cur = getPlayers().music[musicAt];
+      if (cur.duration > 0 && cur.currentTime >= cur.duration - 0.3) advanceMusic();
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Browsers block audio until the player taps or presses a key, and Safari
   // only accepts play() called right inside that gesture. So retry on every
@@ -94,7 +138,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
     const events = ['pointerdown', 'click', 'touchend', 'keydown'] as const;
-    const unlock = () => syncRef.current();
+    // Safari only lets an audio element play on its own later if it was
+    // started inside a tap once, so on the first tap start-and-stop the other
+    // tracks silently; then the next track can begin when this one ends.
+    let primed = false;
+    const unlock = () => {
+      if (!primed) {
+        primed = true;
+        getPlayers().music.forEach((p, i) => {
+          if (i === musicAt) return;
+          p.volume = 0;
+          p.play();
+          p.pause();
+        });
+      }
+      syncRef.current();
+    };
     events.forEach((e) => document.addEventListener(e, unlock, true));
     return () => events.forEach((e) => document.removeEventListener(e, unlock, true));
   }, []);
