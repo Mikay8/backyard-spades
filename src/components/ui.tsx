@@ -566,18 +566,22 @@ export const Bar: React.FC<{ pct: number; kind?: 'xp' | 'trust' | 'them'; height
   );
 };
 
-/** Chemistry hearts: five hearts, filled by chemistry points (20 each). */
+/** Chemistry hearts: five pixel hearts (the cards' own heart suit art),
+ *  filled by chemistry points (20 each). Unfilled hearts fade back. */
 export const Hearts: React.FC<{ chemistry: number; size?: number }> = ({ chemistry, size = 15 }) => {
   const filled = Math.max(0, Math.min(5, Math.round(chemistry / 20)));
   return (
     <View
-      style={{ flexDirection: 'row', gap: 2 }}
+      style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}
       accessibilityLabel={`Chemistry ${chemistry} of 100`}
     >
       {[0, 1, 2, 3, 4].map((i) => (
-        <T key={i} size={size} style={{ color: i < filled ? COLORS.accent : COLORS.inkSoft, opacity: i < filled ? 1 : 0.35 }}>
-          ♥
-        </T>
+        <Pix
+          key={i}
+          uri={IMAGES['s-H']}
+          size={size + 2}
+          style={{ opacity: i < filled ? 1 : 0.18 }}
+        />
       ))}
     </View>
   );
