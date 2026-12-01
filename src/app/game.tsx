@@ -8,15 +8,32 @@ import { View, useWindowDimensions } from 'react-native';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
+import { SpeechBubble } from '../components/SpeechBubble';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
+import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise } from '../engine/game';
-import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
+import { SUIT_NAME, roundWinner, sortHand, type Card } from '../engine/cards';
+import {
+  accentForSeat,
+  analyzeCompletedRound,
+  analyzeLivePlays,
+  castIdForSeat,
+  dealTalk,
+  lineForDealTalk,
+  lineForTalk,
+  promiseTalk,
+  shouldShowTalk,
+  talkMood,
+  talkRoundKey,
+  type TalkEvent,
+} from '../engine/talk';
+import type { TalkTrigger } from '../constants/tableTalk';
 import { loseFloor } from '../engine/scoring';
 
 // Pause before each computer player's card — short enough to keep games moving,
@@ -56,6 +73,102 @@ export default function Game() {
     }
     return undefined;
   }, [game, settings.reducedMotion, buzz]);
+
+  // Table talk: the family yells on big moments (first spade, a save, a
+  // steal, go-zero danger, a streak). One yell per round unless a bigger
+  // moment replaces it. Detection is pure (engine/talk.ts); this owns the
+  // showing, the timing, and the cap.
+  const [talk, setTalk] = useState<{
+    seat: number;
+    trigger: TalkTrigger;
+    text: string;
+    speakerName: string;
+    accent?: string;
+    id: string;
+  } | null>(null);
+  const prevGameRef = useRef<GameState | null>(null);
+  const shownTalkRef = useRef<{ roundKey: string; priority: number } | null>(null);
+  const promiseTalkDealRef = useRef(0);
+  const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearTalkTimer = useCallback(() => {
+    if (talkTimerRef.current) {
+      clearTimeout(talkTimerRef.current);
+      talkTimerRef.current = null;
+    }
+  }, []);
+  const showTalk = useCallback(
+    (g: GameState, ev: TalkEvent, durationMs: number) => {
+      const roundKey = talkRoundKey(g.dealNumber, ev.roundIndex);
+      if (!shouldShowTalk(shownTalkRef.current, ev, roundKey)) return;
+      shownTalkRef.current = { roundKey, priority: ev.priority };
+      const cast = castById(castIdForSeat(g, ev.seat));
+      setTalk({
+        seat: ev.seat,
+        trigger: ev.trigger,
+        text: lineForTalk(g, ev),
+        speakerName: cast.name,
+        accent: accentForSeat(g, ev.seat),
+        id: `${roundKey}-${ev.trigger}-${ev.priority}`,
+      });
+      clearTalkTimer();
+      talkTimerRef.current = setTimeout(() => setTalk(null), durationMs);
+    },
+    [clearTalkTimer],
+  );
+
+  useEffect(() => {
+    const prev = prevGameRef.current;
+    prevGameRef.current = game;
+    if (!game) {
+      shownTalkRef.current = null;
+      promiseTalkDealRef.current = 0;
+      clearTalkTimer();
+      return;
+    }
+    if (!settings.tableTalk) {
+      clearTalkTimer();
+      return;
+    }
+    if (game.phase === 'promise') {
+      if (promiseTalkDealRef.current !== game.dealNumber) {
+        promiseTalkDealRef.current = game.dealNumber;
+        shownTalkRef.current = null;
+        showTalk(game, promiseTalk(game), 3400);
+      }
+      return;
+    }
+    if (game.phase !== 'play') {
+      clearTalkTimer();
+      return;
+    }
+    if (!prev || prev.dealNumber !== game.dealNumber) return;
+    // Spades were already open before a given round if any earlier finished
+    // round contains a spade.
+    const brokenBefore = (rounds: GameState['rounds']) => rounds.some((r) => r.some((p) => p.card.suit === 'S'));
+    if (game.rounds.length > prev.rounds.length) {
+      const ev = analyzeCompletedRound({
+        plays: game.lastRoundPlays,
+        promises: game.promises,
+        wonRounds: game.wonRounds,
+        prevSpadesBroken: brokenBefore(game.rounds.slice(0, -1)),
+        roundWinners: game.rounds.map((r) => roundWinner(r)),
+        roundIndex: game.rounds.length - 1,
+      });
+      if (ev) showTalk(game, ev, 1800);
+    } else if (game.currentPlays.length > prev.currentPlays.length) {
+      const ev = analyzeLivePlays({
+        plays: game.currentPlays,
+        promises: game.promises,
+        wonRounds: game.wonRounds,
+        prevSpadesBroken: brokenBefore(game.rounds),
+        spadesBroken: game.spadesBroken,
+        roundIndex: game.rounds.length,
+      });
+      if (ev) showTalk(game, ev, 1800);
+    }
+  }, [game, settings.tableTalk, showTalk, clearTalkTimer]);
+
+  useEffect(() => clearTalkTimer, [clearTalkTimer]);
 
   // End of a deal (and of the game): success if your side made its promise
   // or won the game, error if not. Once per deal.
@@ -112,6 +225,10 @@ export default function Game() {
 
   const partner = partnerById(game.partnerId);
   const first = partnerFirstName(partner.id);
+  // A yell shows only while the table is up: not under a sheet, not on the
+  // deal-score sheet, and never when table talk is switched off.
+  const visibleTalk =
+    talk && settings.tableTalk && !sheet && (game.phase === 'play' || game.phase === 'promise') ? talk : null;
   const myHand = sortHand(game.hands[YOU]);
   const myTurn = game.phase === 'play' && game.turnSeat === YOU && !banner;
   const legal = myTurn ? legalForTurn(game) : [];
@@ -123,7 +240,10 @@ export default function Game() {
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
   const usMade = d ? d.usWon >= d.usPromise : false;
-  const partnerMood: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
+  const partnerMoodBase: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
+  // While someone yells, their face matches the yell.
+  const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
+  const partnerMood: 'happy' | 'neutral' | 'wince' = talkMoodFor(PARTNER) ?? partnerMoodBase;
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
   const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
   // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
@@ -132,6 +252,9 @@ export default function Game() {
     const next = applyClover(game);
     if (next === game) return;
     // Reshuffled and redealt; the new hand just appears (no "what changed").
+    // The partner's promise may have changed with the new hands: let them
+    // yell their new promise.
+    promiseTalkDealRef.current = 0;
     spendClover();
     playSfx('card');
     buzz('made');
@@ -181,7 +304,22 @@ export default function Game() {
   const seatName = (s: number) => (s === YOU ? 'You' : s === LEFT ? leftCast.short : s === PARTNER ? first : rightCast.short);
   // Opponents smile when their side takes the round or makes its promise.
   const oppMood = (s: number): 'happy' | 'neutral' | 'wince' =>
-    dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral';
+    talkMoodFor(s) ??
+    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral');
+  // Deal-score quotes: your partner and one opponent react to the deal.
+  const dealQuotes =
+    settings.tableTalk && d
+      ? (() => {
+          const dt = dealTalk(d, game.wonRounds);
+          const oppCast = castById(castIdForSeat(game, dt.oppSeat));
+          return {
+            partnerText: lineForDealTalk(game, PARTNER, dt.partnerTrigger),
+            oppText: lineForDealTalk(game, dt.oppSeat, dt.oppTrigger),
+            oppName: oppCast.name,
+            oppAccent: accentForSeat(game, dt.oppSeat),
+          };
+        })()
+      : null;
   let status = '';
   if (game.phase === 'promise') status = 'Make your promise';
   else if (banner) status = banner;
@@ -223,6 +361,26 @@ export default function Game() {
                 ) : null}
                 {d.goZeroDeltaUs !== 0 ? <T size={13}>Go zero: {d.goZeroDeltaUs > 0 ? '+100' : '−100'}.</T> : null}
                 {d.goZeroDeltaThem !== 0 ? <T size={13}>The other side went zero: {d.goZeroDeltaThem > 0 ? '+100' : '−100'}.</T> : null}
+                {dealQuotes ? (
+                  <View style={{ gap: 6 }}>
+                    <View style={{ borderLeftWidth: 4, borderColor: accentForSeat(game, PARTNER) ?? COLORS.ink, paddingLeft: 8 }}>
+                      <T size={13}>
+                        <T x size={13}>
+                          {first}:{' '}
+                        </T>
+                        “{dealQuotes.partnerText}”
+                      </T>
+                    </View>
+                    <View style={{ borderLeftWidth: 4, borderColor: dealQuotes.oppAccent ?? COLORS.inkSoft, paddingLeft: 8 }}>
+                      <T size={13}>
+                        <T x size={13}>
+                          {dealQuotes.oppName}:{' '}
+                        </T>
+                        “{dealQuotes.oppText}”
+                      </T>
+                    </View>
+                  </View>
+                ) : null}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <T x size={12}>
                     You {game.scores.us}
@@ -326,6 +484,7 @@ export default function Game() {
         mood={partnerMood}
         item={profile.equip[partner.id]}
         compact={short}
+        speaking={visibleTalk?.seat === PARTNER}
         info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER), game.phase === 'promise' && !game.seePartnerPromise)}
       />
 
@@ -333,6 +492,9 @@ export default function Game() {
         <>
           {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
           <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+            {visibleTalk ? (
+              <SpeechBubble key={visibleTalk.id} text={visibleTalk.text} speakerName={visibleTalk.speakerName} placement="inline" accent={visibleTalk.accent} reducedMotion={settings.reducedMotion} />
+            ) : null}
             {canClover ? (
               <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -367,8 +529,20 @@ export default function Game() {
             plays={plays}
             winnerSeat={winnerSeat}
             maxH={short ? 190 : undefined}
-            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT) }}
-            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT) }}
+            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
+            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
+            talk={
+              visibleTalk
+                ? {
+                    placement: visibleTalk.seat === PARTNER ? 'partner' : visibleTalk.seat === LEFT ? 'left' : 'right',
+                    text: visibleTalk.text,
+                    speakerName: visibleTalk.speakerName,
+                    accent: visibleTalk.accent,
+                    id: visibleTalk.id,
+                  }
+                : null
+            }
+            reducedMotion={settings.reducedMotion}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap' }}>
             {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
