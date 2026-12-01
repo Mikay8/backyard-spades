@@ -32,10 +32,6 @@ export default function Welcome() {
       <T size={14} center>
         Spades with the family — pick a partner and play.
       </T>
-      <T size={13} center>
-        9 family members. Everyone plays their own way.
-      </T>
-
       <T x size={15} style={{ marginTop: 4 }}>
         How much Spades have you played?
       </T>
