@@ -6,7 +6,7 @@ import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth } from './Scaled';
-import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots } from './ui';
+import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
 
 export const TopBar: React.FC<{
   us: number;
@@ -66,7 +66,7 @@ export const PartnerRow: React.FC<{
         <T x size={16}>
           {name}
         </T>
-        {item ? <Pix uri={IMAGES[`i-${item}`]} size={20} label="Equipped item" /> : null}
+        {item ? <ItemIcon id={item} size={20} label="Equipped item" /> : null}
       </View>
       <T size={13} style={{ marginTop: 2 }}>
         Promised {info.promise} • Won {info.won}

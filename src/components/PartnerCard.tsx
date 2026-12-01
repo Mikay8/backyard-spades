@@ -4,12 +4,11 @@
 import React from 'react';
 import { View } from 'react-native';
 import { Pressable } from './Pressable';
-import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
-import { BtnS, Frame, Panel, Pix, T, statDots, usePalette } from './ui';
+import { BtnS, Frame, Panel, T, statDots, usePalette, ItemIcon } from './ui';
 
 /** Small padlock drawn with Views (no icon font needed). */
 export const Lock: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -54,7 +53,7 @@ export const ItemChips: React.FC<{ partnerId: string; big?: boolean }> = ({ part
               justifyContent: 'center',
             }}
           >
-            <Pix uri={IMAGES[`i-${it.id}`]} size={24} />
+            <ItemIcon id={it.id} size={24} />
           </Pressable>
         );
       })}
@@ -99,7 +98,7 @@ export const PartnerCard: React.FC<{
           {owned ? <ItemChips partnerId={p.id} big={wide} /> : null}
           {item ? (
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-              <Pix uri={IMAGES[`i-${item.id}`]} size={20} />
+              <ItemIcon id={item.id} size={20} />
               <T x size={11}>
                 {item.name}
               </T>
