@@ -1,18 +1,12 @@
 // Table talk — the family's reactive yells. Speech bubbles pop up on big
-// moments only (first spade, a save, a steal, go-zero danger, a streak,
-// the end of a deal), in each character's own voice. Plain language only:
+// events only: a save, a steal, a cut ace, the Ace of spades, a zero in
+// danger, saved, or busted, and the end of a deal. Nobody talks while
+// promises are being made, and routine rounds stay quiet. Plain language only:
 // the old Spades words stay in the "Know Spades?" box, never in a yell.
 // Detection lives in src/engine/talk.ts; this file is just the words.
 
 export type TalkTrigger =
-  | 'promise'
-  | 'promiseBig'
-  | 'promiseZero'
-  | 'matchPoint'
-  | 'firstSpade'
-  | 'firstSpadeYou'
   | 'save'
-  | 'thankSave'
   | 'steal'
   | 'stealYou'
   | 'cutAce'
@@ -25,8 +19,6 @@ export type TalkTrigger =
   | 'zeroBustedYou'
   | 'zeroSaved'
   | 'zeroSavedYou'
-  | 'streak'
-  | 'streakThem'
   | 'dealMade'
   | 'dealMissedClose'
   | 'dealMissed'
@@ -35,14 +27,7 @@ export type TalkTrigger =
   | 'oppDealMissed';
 
 export const TALK_TRIGGERS: TalkTrigger[] = [
-  'promise',
-  'promiseBig',
-  'promiseZero',
-  'matchPoint',
-  'firstSpade',
-  'firstSpadeYou',
   'save',
-  'thankSave',
   'steal',
   'stealYou',
   'cutAce',
@@ -55,8 +40,6 @@ export const TALK_TRIGGERS: TalkTrigger[] = [
   'zeroBustedYou',
   'zeroSaved',
   'zeroSavedYou',
-  'streak',
-  'streakThem',
   'dealMade',
   'dealMissedClose',
   'dealMissed',
@@ -69,14 +52,7 @@ type LineBank = Partial<Record<TalkTrigger, string[]>>;
 
 /** Fallback lines for any seat, so every trigger always has words. */
 const GENERIC: Record<TalkTrigger, string[]> = {
-  promise: ['I’ve got a good feeling about this deal.', 'Steady now. We’ve got this.'],
-  promiseBig: ['Big promise. Big plans.', 'Going big this deal — watch.'],
-  promiseZero: ['Going zero. Wish me luck.', 'Zero for me. No rounds at all.'],
-  matchPoint: ['This deal could finish it. Deep breaths.', 'So close now. Every round counts.'],
-  firstSpade: ['Spades are open!', 'There it is — first spade down.'],
-  firstSpadeYou: ['Nice — spades are open now.', 'You opened the spades. Good.'],
   save: ['Got it — that round is ours.', 'Covered. I’ve got you.'],
-  thankSave: ['Thank you! That saved us.', 'Yes! Perfect cover.'],
   steal: ['Sorry — I had to take that one.', 'Oops, that one was yours. My bad.'],
   stealYou: ['Hey, that was mine! …Fine, take it.', 'You took my round. I see how it is.'],
   cutAce: ['Cut! That ace is mine.', 'Spade beats ace. Sorry!'],
@@ -89,8 +65,6 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   zeroBustedYou: ['Oh no — your zero is gone.', 'You won one. Zero is over, sadly.'],
   zeroSaved: ['Phew! Zero lives. Thank you!', 'Saved! Still on zero.'],
   zeroSavedYou: ['Got you — your zero lives!', 'Covered you. Zero is safe.'],
-  streak: ['Three in a row! We’re rolling.', 'That’s three straight. Keep going!'],
-  streakThem: ['Three in a row for us. Your move.', 'We’re on a run over here.'],
   dealMade: ['We made it. Good deal.', 'Promise kept. That’s the way.'],
   dealMissedClose: ['Missed by one. So close.', 'One round short. Argh.'],
   dealMissed: ['That deal got away from us.', 'Not our deal. Next one is ours.'],
@@ -102,14 +76,7 @@ const GENERIC: Record<TalkTrigger, string[]> = {
 /** Each character's own voice, written from their quirk and styles. */
 const VOICES: Record<string, LineBank> = {
   grandma: {
-    promise: ['I’ll promise two, baby. Steady and sure.', 'Two for Grandma. No fuss.'],
-    promiseBig: ['Well now. Grandma is feeling bold today.'],
-    promiseZero: ['Zero? Alright, baby. Grandma will try.'],
-    matchPoint: ['Oh my. This could be the one, baby.'],
-    firstSpade: ['Oh! A spade. There we go.', 'Was that a spade? Good, good.'],
-    firstSpadeYou: ['You opened the spades, baby. Smart.'],
     save: ['I left that one for you, baby.', 'There you go. Grandma covers.'],
-    thankSave: ['Thank you, baby. Sweet of you.'],
     steal: ['Oh, sorry baby — was that yours?', 'Forgive Grandma, I misread that.'],
     stealYou: ['Take it, baby. Grandma doesn’t mind.'],
     cutAce: ['Oh! My little spade took that ace.'],
@@ -122,8 +89,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Oh, baby. Your zero is gone.'],
     zeroSaved: ['Phew. Grandma is still on zero. Thank you.'],
     zeroSavedYou: ['Got you, baby. Your zero is safe.'],
-    streak: ['Three in a row! Steady wins, baby.'],
-    streakThem: ['Three for us, dears. Steady now.'],
     dealMade: ['We did it! Steady wins, baby.'],
     dealMissedClose: ['Missed by one. So close, baby.'],
     dealMissed: ['That one got away. Next deal, baby.'],
@@ -132,14 +97,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed ours. That’s alright.'],
   },
   dre: {
-    promise: ['Four. Easy. Watch me.', 'I promise big. That’s just how Dre plays.'],
-    promiseBig: ['Big promise, big Dre energy. Let’s go.'],
-    promiseZero: ['Zero? Dre? …Fine. Zero. Watch this.'],
-    matchPoint: ['Match point, baby. Dre time.'],
-    firstSpade: ['Spades open! Now we cookin’.', 'First spade — Dre style.'],
-    firstSpadeYou: ['You opened spades? Now we’re talking.'],
     save: ['Got you! Told y’all I had it.', 'Dre to the rescue. Again.'],
-    thankSave: ['Yes! That’s my partner right there.'],
     steal: ['My bad, my bad — I HAD to take it.', 'Sorry! Dre saw a win and took it.'],
     stealYou: ['Hey! That was Dre’s round! …Respect.'],
     cutAce: ['Cut that ace! Dre don’t play.'],
@@ -152,8 +110,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero just died. Dre felt that.'],
     zeroSaved: ['Phew! Dre’s zero lives!'],
     zeroSavedYou: ['Dre covered you. Zero lives, baby.'],
-    streak: ['Three in a row! Told y’all! Run it back!'],
-    streakThem: ['Three straight for Dre’s side. Watch out.'],
     dealMade: ['Told y’all! Promise kept. Dre delivers.'],
     dealMissedClose: ['By ONE? Dre is sick about it.'],
     dealMissed: ['That deal was not Dre’s fault. Mostly.'],
@@ -162,14 +118,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Dre will fix it next deal.'],
   },
   marcus: {
-    promise: ['Three. I’ve counted twice.', 'Three. The count says three.'],
-    promiseBig: ['A big promise. The numbers support it.'],
-    promiseZero: ['Zero. Low cards, carefully counted.'],
-    matchPoint: ['Close game. Every card matters now.'],
-    firstSpade: ['Spades are open. Counting from here.', 'First spade noted. Twelve to go.'],
-    firstSpadeYou: ['Spades open. I’ll count from here.'],
     save: ['Covered. That’s the safe play.', 'Taken. The count approved.'],
-    thankSave: ['Good cover. Exactly right.'],
     steal: ['Apologies. The count said take it.', 'Sorry. Safer to take that one.'],
     stealYou: ['You took mine. Noted. Moving on.'],
     cutAce: ['Ace cut. I counted that spade.'],
@@ -182,8 +131,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero is over. One round did it.'],
     zeroSaved: ['Covered. Zero intact. Thank you.'],
     zeroSavedYou: ['Covered. Your zero is intact.'],
-    streak: ['Three in a row. The count likes this.'],
-    streakThem: ['Three straight. We are counting well.'],
     dealMade: ['As calculated. Good deal.'],
     dealMissedClose: ['Missed by one. The count was close.'],
     dealMissed: ['Missed. I will recount next deal.'],
@@ -192,14 +139,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Missed. Recounting next deal.'],
   },
   theo: {
-    promise: ['Three — and I’m coming out swinging.', 'Three. Spades early, promise kept.'],
-    promiseBig: ['Big promise. Theo brings the heat.'],
-    promiseZero: ['Zero? Theo? …Okay. Zero. Deep breaths.'],
-    matchPoint: ['This could end it. Theo is locked in.'],
-    firstSpade: ['BOOM. Spades early, baby!', 'Spades out fast. That’s Theo.'],
-    firstSpadeYou: ['You opened spades? Theo approves.'],
     save: ['SLAM. I got you, I got you.', 'Got it! Theo covers loud.'],
-    thankSave: ['YES. That’s a save right there.'],
     steal: ['Oops — too strong. My bad!', 'Sorry! Theo slammed too hard.'],
     stealYou: ['You took Theo’s round?! …Okay, respect.'],
     cutAce: ['BOOM. Ace cut. Theo style.'],
@@ -212,8 +152,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero! Gone! Theo feels it.'],
     zeroSaved: ['PHEW. Zero lives! Thank you!'],
     zeroSavedYou: ['Theo saved your zero! LET’S GO.'],
-    streak: ['Three in a row! LET’S GO!', 'That’s three straight! Theo is rolling!'],
-    streakThem: ['Three straight! Theo’s side is rolling!'],
     dealMade: ['LET’S GO! Promise kept!', 'Deal made! That’s how it’s done!'],
     dealMissedClose: ['BY ONE?! Theo is pacing the yard.'],
     dealMissed: ['That deal hurt. Next one, we slam.'],
@@ -222,14 +160,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Missed it. Theo will slam next deal.'],
   },
   june: {
-    promise: ['I got nothing — going zero!', 'Zero for June. I mean it this time.'],
-    promiseBig: ['Big promise? June is feeling spicy.'],
-    promiseZero: ['I got nothing — going zero!', 'Zero. June lives for this.'],
-    matchPoint: ['Close game. June is holding her breath.'],
-    firstSpade: ['A spade? Fine, fine — not mine though.', 'Spades open. June stays low.'],
-    firstSpadeYou: ['Spades open. June will stay out of the way.'],
     save: ['Take it, take it — not for me!', 'Covered! June helped. Shocking.'],
-    thankSave: ['Thank you! June needed that.'],
     steal: ['No! I didn’t want that one!', 'Sorry! June took it by accident.'],
     stealYou: ['Take it! June didn’t want it anyway.'],
     cutAce: ['Cut! June did that? June did that.'],
@@ -242,8 +173,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero is gone. June mourns it.'],
     zeroSaved: ['Phew! June’s zero lives!', 'Saved! Still zero. June breathes.'],
     zeroSavedYou: ['Got you! Your zero lives!'],
-    streak: ['Three in a row! June is thrilled.'],
-    streakThem: ['Three straight for us! June cheers.'],
     dealMade: ['We made it! June is delighted.'],
     dealMissedClose: ['Missed by one. June is dramatic about it.'],
     dealMissed: ['That deal got away. June sighs.'],
@@ -252,14 +181,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed ours. June sighs loudly.'],
   },
   mom: {
-    promise: ['Three. Mama’s got a plan.', 'Three, sweetheart. We’ll be fine.'],
-    promiseBig: ['Big promise. Mama can handle it.'],
-    promiseZero: ['Zero for Mama. Quiet and careful.'],
-    matchPoint: ['Close now, sweetheart. Stay calm.'],
-    firstSpade: ['Spades open, sweetheart. Stay sharp.', 'First spade down. Mama noted it.'],
-    firstSpadeYou: ['You opened spades. Good, sweetheart.'],
     save: ['I got you. Play your card.', 'Covered, baby. Mama’s here.'],
-    thankSave: ['Thank you, sweetheart. Perfect.'],
     steal: ['Sorry! Force of habit, baby.', 'Oops, Mama took yours. Sorry, sweetheart.'],
     stealYou: ['Take it, baby. Mama doesn’t mind.'],
     cutAce: ['Cut that ace. Mama protects this house.'],
@@ -272,8 +194,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Oh, sweetheart. Your zero is gone.'],
     zeroSaved: ['Phew. Mama’s zero lives. Thank you.'],
     zeroSavedYou: ['Got you, baby. Your zero is safe.'],
-    streak: ['Three in a row! Mama’s team is rolling.'],
-    streakThem: ['Three straight for us, sweetheart.'],
     dealMade: ['See? Mama covers. Every time.', 'Promise kept. Good deal, baby.'],
     dealMissedClose: ['Missed by one. So close, sweetheart.'],
     dealMissed: ['That deal got away. Next one, baby.'],
@@ -282,14 +202,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed ours. Next deal.'],
   },
   dad: {
-    promise: ['Three. No more, no less.', 'Three. Dad counted. Twice.'],
-    promiseBig: ['Big promise. Dad will keep it tidy.'],
-    promiseZero: ['Zero. Dad can do quiet.'],
-    matchPoint: ['Close game. Dad stays calm.'],
-    firstSpade: ['Spade’s out. Now we play careful.', 'First spade noted. Easy does it.'],
-    firstSpadeYou: ['Spades open. Careful from here.'],
     save: ['One more. Just one. Then we stop.', 'Covered. That’s enough now.'],
-    thankSave: ['Good. That’s exactly enough.'],
     steal: ['Hm. That one was extra. Sorry.', 'Sorry. Dad took one too many.'],
     stealYou: ['Take it. Dad hates extras anyway.'],
     cutAce: ['Ace cut. Clean and tidy.'],
@@ -302,8 +215,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero is over. One round did it.'],
     zeroSaved: ['Covered. Zero intact. Good.'],
     zeroSavedYou: ['Got you. Zero stays clean.'],
-    streak: ['Three in a row. Careful — extras add up.'],
-    streakThem: ['Three straight. Dad keeps it tidy.'],
     dealMade: ['Won by a little. Perfect.', 'Promise kept. No extras wasted.'],
     dealMissedClose: ['Missed by one. Dad is quiet about it.'],
     dealMissed: ['Missed. Dad will tidy up next deal.'],
@@ -312,14 +223,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Missed ours. Next deal.'],
   },
   mae: {
-    promise: ['Four! Or zero. One of those!', 'Mae promises… something big!'],
-    promiseBig: ['BIG promise! Mae energy!'],
-    promiseZero: ['Zero! Mae loves a dare!'],
-    matchPoint: ['SO close! Mae is bouncing!'],
-    firstSpade: ['Spades! Chaos time!', 'First spade! Mae did that!'],
-    firstSpadeYou: ['Spades open! Chaos time!'],
     save: ['WHEEE — got it, got it!', 'Saved it! Mae to the rescue!'],
-    thankSave: ['YES YES YES. Perfect save!'],
     steal: ['Oops. Big oops. Still fun?', 'Sorry! Mae got excited!'],
     stealYou: ['Take it! Mae has more chaos coming!'],
     cutAce: ['CUT! Mae cut that ace!'],
@@ -332,8 +236,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero! Gone! Mae is sad!'],
     zeroSaved: ['PHEW! Zero lives! Mae lives!'],
     zeroSavedYou: ['Mae saved your zero! WHEEE!'],
-    streak: ['Three in a row! HUGE streak!', 'That’s three straight! Mae is rolling!'],
-    streakThem: ['Three straight! Mae’s side is chaos!'],
     dealMade: ['HUGE win! Did you SEE that?!', 'Deal made! Mae is thrilled!'],
     dealMissedClose: ['By ONE?! Mae is on the floor.'],
     dealMissed: ['Big miss. Mae will swing again.'],
@@ -342,14 +244,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Missed it! Mae swings next deal!'],
   },
   bill: {
-    promise: ['Three. Was that hearts? Three.', 'Three. The old pro has spoken.'],
-    promiseBig: ['Big promise. Grandpa still has it.'],
-    promiseZero: ['Zero. Grandpa has done this before.'],
-    matchPoint: ['Close game. Grandpa has seen closer.'],
-    firstSpade: ['Was that a spade? …Good. As planned.', 'First spade. Right on schedule.'],
-    firstSpadeYou: ['Spades open. Good. As planned.'],
     save: ['There. Exactly where I wanted it.', 'Covered. Grandpa saw it coming.'],
-    thankSave: ['Good cover. Grandpa approves.'],
     steal: ['Hm? Oh. That was yours? …Sorry.', 'Grandpa took that one. Old habits.'],
     stealYou: ['Take it. Grandpa has seen worse.'],
     cutAce: ['Ace cut. Grandpa planned that Tuesday.'],
@@ -362,8 +257,6 @@ const VOICES: Record<string, LineBank> = {
     zeroBustedYou: ['Your zero is gone. Grandpa winces.'],
     zeroSaved: ['Covered. Zero lives. As planned.'],
     zeroSavedYou: ['Got you. Zero lives. As planned.'],
-    streak: ['Three in a row. Old pro still got it.'],
-    streakThem: ['Three straight. Grandpa’s side rolls.'],
     dealMade: ['Old pro still got it. Good deal.', 'Promise kept. Grandpa nods.'],
     dealMissedClose: ['Missed by one. Grandpa mutters.'],
     dealMissed: ['That deal got away. Grandpa adjusts.'],
@@ -372,50 +265,38 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Missed ours. Grandpa adjusts.'],
   },
   nbrL: {
-    promise: ['Gus promises fair and square.'],
-    firstSpade: ['Cut! Sorry, neighbor.', 'Spades open, neighbor!'],
     cutAce: ['Cut that ace, neighbor. Gus had to.'],
     aceSpades: ['Ace of spades! Gus brought it over the fence.'],
     zeroDanger: ['No no — Gus can’t win this one!'],
     zeroBusted: ['Gus won one. Zero is gone. Dang.'],
     zeroSaved: ['Phew! Thanks, Rita. Zero lives!'],
-    streakThem: ['Three in a row for the neighbors!'],
     oppDealMade: ['We made ours, neighbor. Good deal.'],
     oppDealMissed: ['We missed ours. Fair and square.'],
   },
   nbrR: {
-    promise: ['Rita promises. Rita delivers.'],
-    firstSpade: ['Spades open! Rita felt that one.'],
     cutAce: ['Ace cut! Rita saw it coming.'],
     aceSpades: ['Ace of spades! Rita kept the big one.'],
     zeroDanger: ['No no no — Rita can’t win this!'],
     zeroBusted: ['Rita won one. Zero is gone. Ouch.'],
     zeroSaved: ['Saved! Rita’s zero lives. Thanks, Gus!'],
-    streakThem: ['Three straight for Rita’s side!'],
     oppDealMade: ['We made ours. Rita is pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },
   nbr3: {
-    promise: ['Bea promises steady, neighbor.'],
-    firstSpade: ['Spades open! Bea is watching.'],
     cutAce: ['Ace cut! Bea had that spade ready.'],
     aceSpades: ['Ace of spades! Bea brought the big one.'],
     zeroDanger: ['No no — Bea can’t win this one!'],
     zeroBusted: ['Bea won one. Zero is gone. Dang.'],
     zeroSaved: ['Phew! Bea’s zero lives. Thank you!'],
-    streakThem: ['Three in a row for Bea’s side!'],
     oppDealMade: ['We made ours. Bea is pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },
   nbr4: {
-    promise: ['Ray promises. Ray shows up.'],
-    firstSpade: ['Spades open! Ray felt that one.'],
     cutAce: ['Ace cut! Ray saw it coming.'],
     aceSpades: ['Ace of spades! Ray kept the big one.'],
     zeroDanger: ['No no no — Ray can’t win this!'],
     zeroBusted: ['Ray won one. Zero is gone. Ouch.'],
     zeroSaved: ['Saved! Ray’s zero lives. Thanks!'],
-    streakThem: ['Three straight for Ray’s side!'],
     oppDealMade: ['We made ours. Ray is pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },

@@ -243,7 +243,7 @@ export default function HowToPlay() {
         </View>
         <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
         <HNote>
-          Your family talks during the game: watch for speech bubbles on big moments — the first spade, a save, a zero in danger. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
+          Your family talks during the game, but only on big events — a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
         </HNote>
         {PARTNERS.map((p) => (
           <View key={p.id}>

@@ -14,7 +14,7 @@ export interface TalkEvent {
   trigger: TalkTrigger;
   /** Bigger moments win when two triggers fire in the same round. */
   priority: number;
-  /** 0-based round within the deal (-1 = promise phase). */
+  /** 0-based round within the deal. */
   roundIndex: number;
 }
 
@@ -43,16 +43,15 @@ export interface CompletedRoundContext {
   promises: (number | null)[];
   /** Rounds won per seat AFTER this round. */
   wonRounds: number[];
-  /** Was a spade already played before this round? */
-  prevSpadesBroken: boolean;
-  /** Winner of every finished round this deal, including this one. */
-  roundWinners: number[];
   roundIndex: number;
 }
 
-/** The yell for a finished round, if the round had a big moment. */
+/** The yell for a finished round — big events only. Routine rounds stay
+ *  quiet: no first-spade chatter, no streak counts, no thank-yous. A yell
+ *  means something actually happened: a save, a steal, a cut ace, the Ace
+ *  of spades, or a zero saved or busted. */
 export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | null => {
-  const { plays, promises, wonRounds, prevSpadesBroken, roundWinners, roundIndex } = ctx;
+  const { plays, promises, wonRounds, roundIndex } = ctx;
   if (plays.length !== 4) return null;
   const winner = roundWinner(plays);
   const winnerIdx = plays.findIndex((p) => p.seat === winner);
@@ -75,23 +74,15 @@ export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | n
   if (winner === PARTNER && before === YOU) add(PARTNER, 'steal', 80);
   // You took a round your partner had covered.
   if (winner === YOU && before === PARTNER) add(PARTNER, 'stealYou', 75);
-  // Your partner topped a round the other side was winning. Only a real
-  // save yells: the other side was winning with a Queen or better, or the
-  // save came from cutting with a spade. Topping a 7 with an Ace is just
-  // playing cards, and yelling it every time would drown the big moments.
-  const bigSave = beforePlay !== null && (beforePlay.card.rank >= 12 || plays[winnerIdx].card.suit === 'S');
+  // Your partner topped a round the other side was winning. Only a big
+  // save yells: the other side was winning with a King or Ace, or your
+  // partner cut a Queen-or-better with a spade. Topping a Queen with a
+  // King is just playing cards.
+  const bigSave =
+    beforePlay !== null &&
+    (beforePlay.card.rank >= 13 || (plays[winnerIdx].card.suit === 'S' && beforePlay.card.rank >= 12));
   if (winner === PARTNER && before !== null && TEAM_OF[before] === 'them' && bigSave) add(PARTNER, 'save', 70);
-  // You topped a round the other side was winning, after your partner played.
-  if (
-    winner === YOU &&
-    before !== null &&
-    TEAM_OF[before] === 'them' &&
-    bigSave &&
-    plays.slice(0, winnerIdx).some((p) => p.seat === PARTNER)
-  ) {
-    add(PARTNER, 'thankSave', 65);
-  }
-  // A spade cut the other side's ace.
+  // A spade cut the other side's ace (outranks the plain save yell).
   if (
     plays[winnerIdx].card.suit === 'S' &&
     before !== null &&
@@ -100,27 +91,11 @@ export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | n
     beforePlay.card.rank === 14 &&
     beforePlay.card.suit !== 'S'
   ) {
-    add(winner === YOU ? PARTNER : winner, winner === YOU ? 'cutAceYou' : 'cutAce', 60);
-  }
-  // The first spade of the deal landed in this round.
-  if (!prevSpadesBroken) {
-    const first = plays.find((p) => p.card.suit === 'S');
-    if (first) add(first.seat === YOU ? PARTNER : first.seat, first.seat === YOU ? 'firstSpadeYou' : 'firstSpade', 55);
+    add(winner === YOU ? PARTNER : winner, winner === YOU ? 'cutAceYou' : 'cutAce', 72);
   }
   // The Ace of spades hit the table.
   const ace = plays.find((p) => p.card.suit === 'S' && p.card.rank === 14);
   if (ace) add(ace.seat === YOU ? PARTNER : ace.seat, ace.seat === YOU ? 'aceSpadesYou' : 'aceSpades', 50);
-  // Three rounds in a row for one side (yells on the third, not the fourth).
-  if (roundWinners.length >= 3) {
-    const team = TEAM_OF[winner];
-    const last3 = roundWinners.slice(-3);
-    const streakIsThree =
-      last3.every((s) => TEAM_OF[s] === team) &&
-      (roundWinners.length === 3 || TEAM_OF[roundWinners[roundWinners.length - 4]] !== team);
-    if (streakIsThree) {
-      add(winner === YOU ? PARTNER : winner, team === 'us' ? 'streak' : 'streakThem', 40);
-    }
-  }
   return best(out);
 };
 
@@ -129,27 +104,14 @@ export interface LivePlaysContext {
   plays: Play[];
   promises: (number | null)[];
   wonRounds: number[];
-  prevSpadesBroken: boolean;
-  spadesBroken: boolean;
   roundIndex: number;
 }
 
-/** Mid-round yells: the first spade slamming down, a zero in danger. */
+/** The one mid-round yell: a go-zero player is winning the round. */
 export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
-  const { plays, promises, wonRounds, prevSpadesBroken, spadesBroken, roundIndex } = ctx;
+  const { plays, promises, wonRounds, roundIndex } = ctx;
   if (plays.length === 0 || plays.length >= 4) return null;
   const out: TalkEvent[] = [];
-  if (!prevSpadesBroken && spadesBroken) {
-    const first = plays.find((p) => p.card.suit === 'S');
-    if (first) {
-      out.push({
-        seat: first.seat === YOU ? PARTNER : first.seat,
-        trigger: first.seat === YOU ? 'firstSpadeYou' : 'firstSpade',
-        priority: 55,
-        roundIndex,
-      });
-    }
-  }
   const winning = roundWinner(plays);
   if (promises[winning] === 0 && wonRounds[winning] === 0) {
     out.push({
@@ -160,14 +122,6 @@ export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
     });
   }
   return best(out);
-};
-
-/** Your partner's opening yell for a deal. */
-export const promiseTalk = (state: GameState): TalkEvent => {
-  const close = state.dealNumber > 1 && Math.max(state.scores.us, state.scores.them) >= state.target - 30;
-  const promise = state.promises[PARTNER] ?? 0;
-  const trigger: TalkTrigger = close ? 'matchPoint' : promise === 0 ? 'promiseZero' : promise >= 5 ? 'promiseBig' : 'promise';
-  return { seat: PARTNER, trigger, priority: 30, roundIndex: -1 };
 };
 
 export interface DealTalk {
@@ -199,22 +153,15 @@ export const dealTalk = (deal: DealResult, wonRounds: number[]): DealTalk => {
 export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
   switch (trigger) {
     case 'save':
-    case 'thankSave':
     case 'cutAce':
     case 'cutAceYou':
     case 'aceSpades':
     case 'aceSpadesYou':
     case 'zeroSaved':
     case 'zeroSavedYou':
-    case 'streak':
-    case 'streakThem':
     case 'dealMade':
     case 'zeroMade':
     case 'oppDealMade':
-    case 'firstSpade':
-    case 'firstSpadeYou':
-    case 'promiseBig':
-    case 'promiseZero':
       return 'happy';
     case 'steal':
     case 'stealYou':

@@ -8,7 +8,6 @@ import { View, useWindowDimensions } from 'react-native';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
-import { SpeechBubble } from '../components/SpeechBubble';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
@@ -18,7 +17,7 @@ import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
-import { SUIT_NAME, roundWinner, sortHand, type Card } from '../engine/cards';
+import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
 import {
   accentForSeat,
   analyzeCompletedRound,
@@ -27,7 +26,6 @@ import {
   dealTalk,
   lineForDealTalk,
   lineForTalk,
-  promiseTalk,
   shouldShowTalk,
   talkMood,
   talkRoundKey,
@@ -39,6 +37,9 @@ import { loseFloor } from '../engine/scoring';
 // Pause before each computer player's card — short enough to keep games moving,
 // long enough to see who played what.
 const AI_DELAY_MS = 450;
+// How long a table-talk yell stays up: long enough to read at a glance
+// without the next round playing under it for long.
+const TALK_MS = 2400;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Game() {
@@ -88,7 +89,6 @@ export default function Game() {
   } | null>(null);
   const prevGameRef = useRef<GameState | null>(null);
   const shownTalkRef = useRef<{ roundKey: string; priority: number } | null>(null);
-  const promiseTalkDealRef = useRef(0);
   const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearTalkTimer = useCallback(() => {
     if (talkTimerRef.current) {
@@ -121,7 +121,6 @@ export default function Game() {
     prevGameRef.current = game;
     if (!game) {
       shownTalkRef.current = null;
-      promiseTalkDealRef.current = 0;
       clearTalkTimer();
       return;
     }
@@ -130,11 +129,8 @@ export default function Game() {
       return;
     }
     if (game.phase === 'promise') {
-      if (promiseTalkDealRef.current !== game.dealNumber) {
-        promiseTalkDealRef.current = game.dealNumber;
-        shownTalkRef.current = null;
-        showTalk(game, promiseTalk(game), 3400);
-      }
+      // Nobody talks while promises are being made.
+      clearTalkTimer();
       return;
     }
     if (game.phase !== 'play') {
@@ -142,29 +138,22 @@ export default function Game() {
       return;
     }
     if (!prev || prev.dealNumber !== game.dealNumber) return;
-    // Spades were already open before a given round if any earlier finished
-    // round contains a spade.
-    const brokenBefore = (rounds: GameState['rounds']) => rounds.some((r) => r.some((p) => p.card.suit === 'S'));
     if (game.rounds.length > prev.rounds.length) {
       const ev = analyzeCompletedRound({
         plays: game.lastRoundPlays,
         promises: game.promises,
         wonRounds: game.wonRounds,
-        prevSpadesBroken: brokenBefore(game.rounds.slice(0, -1)),
-        roundWinners: game.rounds.map((r) => roundWinner(r)),
         roundIndex: game.rounds.length - 1,
       });
-      if (ev) showTalk(game, ev, 1800);
+      if (ev) showTalk(game, ev, TALK_MS);
     } else if (game.currentPlays.length > prev.currentPlays.length) {
       const ev = analyzeLivePlays({
         plays: game.currentPlays,
         promises: game.promises,
         wonRounds: game.wonRounds,
-        prevSpadesBroken: brokenBefore(game.rounds),
-        spadesBroken: game.spadesBroken,
         roundIndex: game.rounds.length,
       });
-      if (ev) showTalk(game, ev, 1800);
+      if (ev) showTalk(game, ev, TALK_MS);
     }
   }, [game, settings.tableTalk, showTalk, clearTalkTimer]);
 
@@ -254,7 +243,6 @@ export default function Game() {
     // Reshuffled and redealt; the new hand just appears (no "what changed").
     // The partner's promise may have changed with the new hands: let them
     // yell their new promise.
-    promiseTalkDealRef.current = 0;
     spendClover();
     playSfx('card');
     buzz('made');
@@ -492,9 +480,6 @@ export default function Game() {
         <>
           {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
           <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
-            {visibleTalk ? (
-              <SpeechBubble key={visibleTalk.id} text={visibleTalk.text} speakerName={visibleTalk.speakerName} placement="inline" accent={visibleTalk.accent} reducedMotion={settings.reducedMotion} />
-            ) : null}
             {canClover ? (
               <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
