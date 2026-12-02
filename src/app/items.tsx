@@ -11,6 +11,7 @@ import { COLORS } from '../constants/theme';
 import { ITEMS, boostLabel, effectiveStats, itemById, partnerFirstName, type ItemDef } from '../constants/items';
 import { partnerById } from '../constants/partners';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
+import { houseRulesSummary } from '../constants/houseRules';
 import { useApp } from '../state/store';
 
 const ItemOption: React.FC<{
@@ -85,6 +86,9 @@ export default function PickItems() {
         <>
           <T size={12} center>
             {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
+          </T>
+          <T size={12} center>
+            House rules: {houseRulesSummary(settings.houseRules)}
           </T>
           <BtnP
             label="START GAME"

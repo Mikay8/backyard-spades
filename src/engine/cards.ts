@@ -82,13 +82,14 @@ export const roundWinner = (plays: Play[]): number => {
 
 /**
  * Legal cards for a seat. Leading (ledSuit null): spades may not be led until
- * one has been played, unless the leader has only spades left. Following: must
- * follow the led suit if you have it.
+ * one has been played, unless the leader has only spades left — or the house
+ * rule says spades can start a round any time. Following: must follow the
+ * led suit if you have it.
  */
-export const legalCards = (hand: Card[], ledSuit: Suit | null, spadesBroken: boolean): Card[] => {
+export const legalCards = (hand: Card[], ledSuit: Suit | null, spadesBroken: boolean, leadAnytime = false): Card[] => {
   if (ledSuit === null) {
     const nonSpades = hand.filter((c) => c.suit !== 'S');
-    if (!spadesBroken && nonSpades.length > 0) return nonSpades;
+    if (!spadesBroken && !leadAnytime && nonSpades.length > 0) return nonSpades;
     return [...hand];
   }
   const follow = hand.filter((c) => c.suit === ledSuit);

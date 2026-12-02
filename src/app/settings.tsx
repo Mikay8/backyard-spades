@@ -10,12 +10,18 @@ import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } fr
 import { COLORS } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { EXPERIENCE_LEVELS } from '../constants/experience';
+import { type ExtrasMode } from '../constants/houseRules';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
 const GAME_LENGTHS = [
   { id: 'quick', label: 'Quick — 250' },
   { id: 'classic', label: 'Classic — 500' },
+] as const;
+const EXTRAS_COSTS = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'double', label: 'Double' },
+  { id: 'off', label: 'Don’t cost' },
 ] as const;
 const TABLE_THEMES = [
   { id: 'check', label: 'Picnic Check' },
@@ -350,6 +356,42 @@ export default function Settings() {
       </T>
       <ExperiencePicker />
       <DifficultyPicker />
+
+      <H t="House rules" />
+      <T size={12} style={{ paddingBottom: 6 }}>
+        Your table, your rules. Everyone plays by them — your partner and the other side too. Applies to your next game.
+      </T>
+      <Toggle
+        label="Lead spades anytime"
+        sub="Spades can start a round any time"
+        value={settings.houseRules.leadSpadesAnytime}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, leadSpadesAnytime: v } })}
+      />
+      <Choice
+        t="Extras cost"
+        options={EXTRAS_COSTS}
+        value={settings.houseRules.extras}
+        onPick={(id) => updateSettings({ houseRules: { ...settings.houseRules, extras: id as ExtrasMode } })}
+      />
+      <T size={12} style={{ paddingBottom: 6 }}>
+        {settings.houseRules.extras === 'double'
+          ? 'Every 10 extras costs 200 instead of 100.'
+          : settings.houseRules.extras === 'off'
+            ? 'Extras don’t cost anything — win as many rounds as you like.'
+            : 'Every 10 extras costs 100, like always.'}
+      </T>
+      <Toggle
+        label="Blind go zero"
+        sub="Promise zero before seeing your cards — +200 or −200. Big swing in a Quick game!"
+        value={settings.houseRules.blindGoZero}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, blindGoZero: v } })}
+      />
+      <Toggle
+        label="First round: 2 of clubs starts"
+        sub="The 2 of clubs starts the first round"
+        value={settings.houseRules.firstRoundClub}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, firstRoundClub: v } })}
+      />
 
       <H t="Sound" />
       <Toggle label="Sound" sub="Mutes all music and sound effects" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />

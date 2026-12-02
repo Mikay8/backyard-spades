@@ -12,9 +12,10 @@ import {
   type Card,
   type Play,
 } from './cards';
-import { chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
+import { chooseBlindZero, chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
 import { partnerById, type Stats } from '../constants/partners';
 import { type Difficulty } from '../constants/difficulty';
+import { DEFAULT_HOUSE_RULES, type HouseRules } from '../constants/houseRules';
 import { castById, pickOpponents } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
 import { detectRoundEvents } from './roundEvents';
@@ -43,6 +44,10 @@ export interface DealResult {
   themExtras: number;
   goZeroDeltaUs: number;
   goZeroDeltaThem: number;
+  /** Rounds won per seat this deal (go-zero seats included). */
+  seatWon: number[];
+  /** Seats that promised zero blind this deal (house rule). */
+  blindZeros: boolean[];
   /** Partner's own promise / rounds won this deal (for the result review line). */
   partnerPromise: number;
   partnerWon: number;
@@ -75,6 +80,8 @@ export interface GameState {
   dealerSeat: number;
   hands: Card[][];
   promises: (number | null)[];
+  /** Seats that promised zero blind this deal (house rule; promise is 0). */
+  blindZeros: boolean[];
   spadesBroken: boolean;
   currentPlays: Play[];
   leaderSeat: number;
@@ -96,6 +103,8 @@ export interface GameState {
   target: number;
   /** How well the opponents play. */
   difficulty: Difficulty;
+  /** House rules for this game, snapshotted from Settings at createGame. */
+  rules: HouseRules;
   /** The partner's stat dots for this game (item boost included) — the AI plays from these. */
   partnerTraits: Stats;
   /** How well the partner plays the cards (pricier partners play better). */
@@ -124,6 +133,8 @@ export interface NewGameOptions {
   target?: number;
   /** Opponent skill (default 'normal'). */
   difficulty?: Difficulty;
+  /** House rules for this game (default: standard rules). */
+  rules?: HouseRules;
   /** Partner dots incl. item boost (default: the partner's own dots). */
   partnerTraits?: Stats;
   /** Partner card skill (default: the partner's own). */
@@ -206,6 +217,7 @@ export const applyClover = (state: GameState): GameState => {
     target: state.target,
     dealerSeat: state.dealerSeat,
     difficulty: state.difficulty,
+    rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,
@@ -239,23 +251,48 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const deal = opts.dealNumber ?? 1;
   const hands = dealHands(opts.fixedHands);
   const dealerSeat = opts.dealerSeat ?? YOU;
-  const leaderSeat = (dealerSeat + 1) % 4;
+  const rules: HouseRules = { ...(opts.rules ?? DEFAULT_HOUSE_RULES) };
+  // House rule: the 2 of clubs starts the first round of the deal.
+  const clubSeat = hands.findIndex((h) => h.some((c) => c.suit === 'C' && c.rank === 2));
+  const leaderSeat = rules.firstRoundClub && clubSeat >= 0 ? clubSeat : (dealerSeat + 1) % 4;
   // AI promises are made at deal start (partner + both opponents).
   const difficulty = opts.difficulty ?? 'normal';
   const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
   const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
   const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
+  const blindZeros = [false, false, false, false];
   const promiseRand = (seat: number) => makeRand(seed + deal * 1009 + seat * 97 + 7);
-  promises[LEFT] = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
-  promises[PARTNER] = choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill }, promiseRand(PARTNER));
-  promises[RIGHT] = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
+  // House rule: an AI seat may promise zero blind — decided from Daredevil
+  // and skill before "seeing" its hand, on its own rand stream so the
+  // normal promise streams never shift. Both sides roll the same way.
+  const aiPromiseFor = (seat: number, player: AiPlayer, normal: () => number): number => {
+    if (rules.blindGoZero && chooseBlindZero(player, makeRand(seed + deal * 1009 + seat * 97 + 31))) {
+      blindZeros[seat] = true;
+      return 0;
+    }
+    return normal();
+  };
+  promises[LEFT] = aiPromiseFor(
+    LEFT,
+    opponentPlayer(difficulty, castById(opponents[0]).stats),
+    () => opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal),
+  );
+  promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill }, () =>
+    choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill }, promiseRand(PARTNER)),
+  );
+  promises[RIGHT] = aiPromiseFor(
+    RIGHT,
+    opponentPlayer(difficulty, castById(opponents[1]).stats),
+    () => opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal),
+  );
   return {
     partnerId: opts.partnerId,
     dealNumber: deal,
     dealerSeat,
     hands,
     promises,
+    blindZeros,
     spadesBroken: false,
     currentPlays: [],
     leaderSeat,
@@ -282,6 +319,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     seePartnerPromise: opts.seePartnerPromise ?? false,
     target: opts.target ?? 500,
     difficulty,
+    rules,
     partnerTraits,
     partnerSkill,
     seed,
@@ -327,10 +365,16 @@ export const teamWon = (state: GameState, team: 'us' | 'them'): number => {
 
 export const isGoZero = (state: GameState, seat: number): boolean => state.promises[seat] === 0;
 
-export const setPlayerPromise = (state: GameState, promise: number): GameState => {
+/** The seat promised zero without seeing its cards (house rule). */
+export const isBlindZero = (state: GameState, seat: number): boolean =>
+  isGoZero(state, seat) && state.blindZeros[seat] === true;
+
+export const setPlayerPromise = (state: GameState, promise: number, blind = false): GameState => {
   if (state.phase !== 'promise') return state;
-  const next: GameState = { ...state, promises: [...state.promises] };
+  const next: GameState = { ...state, promises: [...state.promises], blindZeros: [...state.blindZeros] };
   next.promises[YOU] = promise;
+  // Blind only counts on a zero promise, and only with the house rule on.
+  next.blindZeros[YOU] = blind && promise === 0 && state.rules.blindGoZero;
   next.phase = 'play';
   next.turnSeat = next.leaderSeat;
   return next;
@@ -343,7 +387,7 @@ export const legalForTurn = (state: GameState): Card[] => {
   // Sneaky Sunglasses: anything in your hand goes.
   if (state.shades && state.turnSeat === YOU) return state.hands[YOU];
   const ledSuit = state.currentPlays.length > 0 ? state.currentPlays[0].card.suit : null;
-  return legalCards(state.hands[state.turnSeat], ledSuit, state.spadesBroken);
+  return legalCards(state.hands[state.turnSeat], ledSuit, state.spadesBroken, state.rules.leadSpadesAnytime);
 };
 
 /**
@@ -445,6 +489,8 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     ledSuit,
     plays: state.currentPlays,
     spadesBroken: state.spadesBroken,
+    leadAnytime: state.rules.leadSpadesAnytime,
+    extrasMode: state.rules.extras,
     mySeat: seat,
     partnerSeat,
     currentWinnerSeat,
@@ -494,19 +540,21 @@ const finishDeal = (state: GameState): GameState => {
     teamPromise: usPromise,
     teamWon: usWon,
     goZero: [
-      { attempted: isGoZero(state, YOU), won: state.wonRounds[YOU] },
-      { attempted: isGoZero(state, PARTNER), won: state.wonRounds[PARTNER] },
+      { attempted: isGoZero(state, YOU), won: state.wonRounds[YOU], blind: isBlindZero(state, YOU) },
+      { attempted: isGoZero(state, PARTNER), won: state.wonRounds[PARTNER], blind: isBlindZero(state, PARTNER) },
     ],
     extrasBankBefore: state.extrasBank.us,
+    extrasMode: state.rules.extras,
   });
   const themScore = scoreDeal({
     teamPromise: themPromise,
     teamWon: themWon,
     goZero: [
-      { attempted: isGoZero(state, LEFT), won: state.wonRounds[LEFT] },
-      { attempted: isGoZero(state, RIGHT), won: state.wonRounds[RIGHT] },
+      { attempted: isGoZero(state, LEFT), won: state.wonRounds[LEFT], blind: isBlindZero(state, LEFT) },
+      { attempted: isGoZero(state, RIGHT), won: state.wonRounds[RIGHT], blind: isBlindZero(state, RIGHT) },
     ],
     extrasBankBefore: state.extrasBank.them,
+    extrasMode: state.rules.extras,
   });
   const deal: DealResult = {
     deal: state.dealNumber,
@@ -520,6 +568,8 @@ const finishDeal = (state: GameState): GameState => {
     themExtras: themScore.extrasThisDeal,
     goZeroDeltaUs: usScore.goZeroDelta,
     goZeroDeltaThem: themScore.goZeroDelta,
+    seatWon: [...state.wonRounds],
+    blindZeros: [...state.blindZeros],
     partnerPromise: state.promises[PARTNER] ?? 0,
     partnerWon: state.wonRounds[PARTNER],
   };
@@ -547,6 +597,7 @@ export const nextDeal = (state: GameState): GameState => {
     target: state.target,
     dealerSeat: (state.dealerSeat + 1) % 4,
     difficulty: state.difficulty,
+    rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,

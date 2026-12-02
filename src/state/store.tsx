@@ -39,6 +39,7 @@ import {
   type PartnerStatsRecord,
 } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
+import { DEFAULT_HOUSE_RULES, mergeHouseRules, type HouseRules } from '../constants/houseRules';
 import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
@@ -133,6 +134,8 @@ export interface Settings {
   gameLength: 'quick' | 'classic';
   /** Difficulty you chose. You never play below your rank's minimum (effectiveDifficulty). */
   difficulty: Difficulty;
+  /** House rules: table preferences, snapshotted into each game at start. */
+  houseRules: HouseRules;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -149,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardBack: 'check',
   gameLength: 'quick',
   difficulty: 'easy',
+  houseRules: DEFAULT_HOUSE_RULES,
 };
 
 export interface GameResult {
@@ -167,6 +171,8 @@ export interface GameResult {
   newlyBuyable: PartnerDef[];
   /** Difficulty the game was played at (sets the win Coins). */
   difficulty: Difficulty;
+  /** House rules the game was played under (for the scorecard). */
+  rules: HouseRules;
   /** Chemistry earned with this partner, for the result screen. */
   chemistry: {
     from: number;
@@ -326,7 +332,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }
-      if (s) setSettings({ ...DEFAULT_SETTINGS, ...s });
+      if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
       setLoaded(true);
     })();
   }, []);
@@ -361,6 +367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
+          rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
           chemistryLevel: chemistryLevel(chem),
@@ -451,6 +458,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         playerWentZeroClean: g.playerWentZeroClean,
         newlyBuyable: unlocked,
         difficulty: g.difficulty,
+        rules: g.rules,
         chemistry: {
           from: prevStats.chemistry,
           to: nextStats.chemistry,
