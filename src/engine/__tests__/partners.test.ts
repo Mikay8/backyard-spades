@@ -1,16 +1,5 @@
 // Partners + rank + Coins — brief §§9–10 (exact).
-import {
-  PARTNERS,
-  RANK_ADVANTAGES,
-  STARTER_COINS,
-  STAT_BLURBS,
-  STAT_LABELS,
-  STAT_ORDER,
-  STAT_TEXT,
-  rankForXp,
-  xpForRank,
-  xpToNextRank,
-} from '../../constants/partners';
+import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForRank, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId } from '../../constants/partners';
 
 describe('partners', () => {
   it('every stat is 1 to 5 dots', () => {
@@ -23,17 +12,17 @@ describe('partners', () => {
   });
   it('there are 9 family partners, Grandpa included', () => {
     expect(PARTNERS).toHaveLength(9);
-    expect(PARTNERS.map((p) => p.id)).toContain('bill');
+    expect(PARTNERS.map((p) => p.id)).toContain('grandpa');
   });
   it('starters are free, the rest are locked by rank + Coins', () => {
-    expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id).sort()).toEqual(['dre', 'grandma']);
-    expect(PARTNERS.find((p) => p.id === 'marcus')).toMatchObject({ unlockRank: 3, price: 25 });
-    expect(PARTNERS.find((p) => p.id === 'theo')).toMatchObject({ unlockRank: 5, price: 60 });
-    expect(PARTNERS.find((p) => p.id === 'june')).toMatchObject({ unlockRank: 8, price: 60 });
-    expect(PARTNERS.find((p) => p.id === 'mom')).toMatchObject({ unlockRank: 10, price: 120 });
-    expect(PARTNERS.find((p) => p.id === 'dad')).toMatchObject({ unlockRank: 12, price: 120 });
+    expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id).sort()).toEqual(['grandma', 'mikayla']);
+    expect(PARTNERS.find((p) => p.id === 'derek')).toMatchObject({ unlockRank: 3, price: 25 });
+    expect(PARTNERS.find((p) => p.id === 'kendall')).toMatchObject({ unlockRank: 5, price: 60 });
+    expect(PARTNERS.find((p) => p.id === 'milo')).toMatchObject({ unlockRank: 8, price: 60 });
+    expect(PARTNERS.find((p) => p.id === 'sandra')).toMatchObject({ unlockRank: 10, price: 120 });
+    expect(PARTNERS.find((p) => p.id === 'carol')).toMatchObject({ unlockRank: 12, price: 120 });
     expect(PARTNERS.find((p) => p.id === 'mae')).toMatchObject({ unlockRank: 15, price: 120 });
-    expect(PARTNERS.find((p) => p.id === 'bill')).toMatchObject({ unlockRank: 15, price: 200 });
+    expect(PARTNERS.find((p) => p.id === 'grandpa')).toMatchObject({ unlockRank: 15, price: 200 });
   });
   it('you get what you pay for: skill never drops as the price rises, and the priciest plays best', () => {
     const order = ['easy', 'normal', 'hard', 'expert'];
@@ -42,7 +31,7 @@ describe('partners', () => {
     const top = byPrice[byPrice.length - 1];
     expect(free.every((p) => p.skill === 'normal')).toBe(true);
     expect(PARTNERS.filter((p) => p.price >= 120).every((p) => order.indexOf(p.skill) >= order.indexOf('hard'))).toBe(true);
-    expect(top.id).toBe('bill');
+    expect(top.id).toBe('grandpa');
     expect(top.skill).toBe('expert');
   });
 });
@@ -106,5 +95,15 @@ describe('rank math — brief §10', () => {
     xp += 25; coins += 5;
     expect(rankForXp(xp)).toBe(2);
     expect(coins).toBe(50);
+  });
+});
+
+describe('new cast migration', () => {
+  it('maps every old partner id to a partner that exists', () => {
+    const ids = PARTNERS.map((p) => p.id);
+    for (const [, to] of Object.entries(LEGACY_PARTNER_IDS)) expect(ids).toContain(to);
+    expect(currentPartnerId('dre')).toBe('mikayla');
+    expect(currentPartnerId('bill')).toBe('grandpa');
+    expect(currentPartnerId('grandma')).toBe('grandma');
   });
 });

@@ -24,8 +24,9 @@ import {
   rankForXp,
   type PartnerDef,
   xpForRank,
+  currentPartnerId,
 } from '../constants/partners';
-import { effectiveStats, itemById, itemPrice } from '../constants/items';
+import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
   EMPTY_PARTNER_STATS,
   applyDayStreak,
@@ -88,7 +89,7 @@ export interface Profile {
 export const EMPTY_PROFILE: Profile = {
   xp: 0,
   coins: STARTER_COINS,
-  owned: ['grandma', 'dre'],
+  owned: ['grandma', 'mikayla'],
   favourite: null,
   gamesPlayed: 0,
   wins: 0,
@@ -276,10 +277,10 @@ export const partnerReviewLines = (
     line2 = `Grandma led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
     line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
-  } else if (g.partnerId === 'theo') {
-    line2 = 'Theo got the spades out early.';
-  } else if (g.partnerId === 'marcus') {
-    line2 = 'Marcus never wasted a spade.';
+  } else if (g.partnerId === 'mikayla') {
+    line2 = 'Mikayla got the spades out early.';
+  } else if (g.partnerId === 'sandra') {
+    line2 = 'Sandra never wasted a spade.';
   }
   return { line1, line2 };
 };
@@ -302,6 +303,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       const [p, s] = await Promise.all([getJSON<Profile>(PROFILE_KEY), getJSON<Settings>(SETTINGS_KEY)]);
       if (p) {
+        // New cast (Dec 2026): move anything saved under an old partner id
+        // (Uncle Dre, Marcus, ...) over to the character who took that slot.
+        const mid = currentPartnerId;
+        const remap = <T,>(o: Record<string, T> | undefined): Record<string, T> =>
+          Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [mid(k), v]));
+        p.owned = (p.owned ?? []).map(mid);
+        p.equip = remap(p.equip);
+        p.gamesWithPartner = remap(p.gamesWithPartner);
+        p.partnerStats = remap(p.partnerStats);
+        if (p.picked) p.picked = mid(p.picked);
+        if (p.favourite) p.favourite = mid(p.favourite);
+        if (p.lastGame) p.lastGame = { ...p.lastGame, partnerId: mid(p.lastGame.partnerId) };
+        // Items replaced over time (Grandma's Glasses -> Slice of Cake).
+        p.items = Object.fromEntries(Object.entries(p.items ?? {}).map(([k, v]) => [currentItemId(k), v]));
+        p.equip = Object.fromEntries(Object.entries(p.equip).map(([k, v]) => [k, currentItemId(v)]));
         // The Lucky Clover used to be worn by a partner; it's now a one-use
         // item. Turn an owned clover into one use and take it off whoever wore it.
         const hadClover = !!p.items?.clover;
@@ -328,7 +344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // plus the bottomless balance.
           owned: DEV_UNLOCK_ALL
             ? ALL_PARTNER_IDS
-            : Array.from(new Set(['grandma', 'dre', ...(p.owned ?? [])])),
+            : Array.from(new Set(['grandma', 'mikayla', ...(p.owned ?? [])])),
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }

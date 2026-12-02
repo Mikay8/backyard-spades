@@ -3,9 +3,9 @@
 import type { ImageSourcePropType } from 'react-native';
 
 export const ITEM_ART: Record<string, ImageSourcePropType> = {
+  cake: require('./items/cake.png'),
   chicken: require('./items/chicken.png'),
   clover: require('./items/clover.png'),
-  glasses: require('./items/glasses.png'),
   lemonade: require('./items/lemonade.png'),
   mirror: require('./items/mirror.png'),
   nose: require('./items/nose.png'),
@@ -18,14 +18,13 @@ export const ITEM_ART: Record<string, ImageSourcePropType> = {
 
 /** How an item looks worn on a portrait, where that differs from its icon. */
 export const ITEM_WORN: Record<string, ImageSourcePropType> = {
-  glasses: require('./items/glasses-worn.png'),
 };
 
 /** Where the item itself sits inside its square art: [x0, y0, x1, y1] as fractions. */
 export const ITEM_BOX: Record<string, [number, number, number, number]> = {
+  cake: [0.098, 0.059, 0.902, 0.941],
   chicken: [0.227, 0.059, 0.773, 0.941],
   clover: [0.121, 0.059, 0.879, 0.938],
-  glasses: [0.059, 0.305, 0.941, 0.691],
   lemonade: [0.188, 0.059, 0.812, 0.941],
   mirror: [0.254, 0.059, 0.746, 0.941],
   nose: [0.066, 0.059, 0.930, 0.938],

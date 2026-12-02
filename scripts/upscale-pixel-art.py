@@ -18,7 +18,7 @@ TARGET = 512
 # Images drawn wide get more: the backyard scene fills the screen width
 # (up to 432pt, about 1300px on a 3x phone).
 TARGETS = {'IMG_scene': 1560}
-FILES = ['src/assets/images.ts', 'src/assets/overlays.ts']
+FILES = ['src/assets/images.ts']
 URI = re.compile(r"(\w+)?(: string = |': )?'data:image/png;base64,([A-Za-z0-9+/=]+)'")
 
 def upscale(match):

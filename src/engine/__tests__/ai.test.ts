@@ -59,7 +59,7 @@ describe('promise — Bids Big and Loves Going Zero dots', () => {
     expect(choosePromise(risky, traits({ lovesZero: 5 }), always)).toBeGreaterThan(0);
   });
   it('June (Loves Going Zero 5) goes zero on a weak hand, Grandma (1) does not', () => {
-    expect(choosePromise(weak, partnerById('june').id)).toBe(0);
+    expect(choosePromise(weak, partnerById('milo').id)).toBe(0);
     expect(choosePromise(weak, partnerById('grandma').id)).toBeGreaterThan(0);
   });
 });
@@ -74,10 +74,10 @@ describe('play — each dot is a chance', () => {
     expect(r).toBeGreaterThan(0.7);
     expect(r).toBeLessThan(0.8);
   });
-  it('an item really changes play: Fake Mustache (+1 Won’t Steal) makes Dre steal less', () => {
-    const dre = partnerById('dre');
-    const plain: AiPlayer = { traits: dre.stats, skill: 'normal' };
-    const withStache: AiPlayer = { traits: effectiveStats(dre, itemById('stache')), skill: 'normal' };
+  it('an item really changes play: Fake Mustache (+2 Team Player) makes Mikayla steal less', () => {
+    const mikayla = partnerById('mikayla');
+    const plain: AiPlayer = { traits: mikayla.stats, skill: 'normal' };
+    const withStache: AiPlayer = { traits: effectiveStats(mikayla, itemById('stache')), skill: 'normal' };
     const a = rate(3000, (rand) => stealsFrom(plain, rand));
     const b = rate(3000, (rand) => stealsFrom(withStache, rand));
     expect(a).toBeGreaterThan(b + 0.15); // 75% → 50%
@@ -112,7 +112,7 @@ describe('play — each dot is a chance', () => {
   });
   it('without a rand function, choices are deterministic', () => {
     const ctx = baseCtx({ hand: hand('AS', 'KH', '2C'), spadesBroken: true });
-    expect(chooseCard('theo', ctx).card).toEqual(chooseCard('theo', ctx).card);
+    expect(chooseCard('kendall', ctx).card).toEqual(chooseCard('kendall', ctx).card);
   });
   it('every partner plays a legal card in every situation', () => {
     for (const p of PARTNERS) {

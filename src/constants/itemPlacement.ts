@@ -4,9 +4,10 @@ import { ITEM_BOX } from '../assets/items';
 // fractions of the (square) portrait: the item's art (a square with the item
 // centred, src/assets/items) is drawn `size` wide, centred on (x, y).
 //
-// Face items follow each portrait's face, measured from the art: glasses on
-// the eyes, the clown nose on the nose, the mustache between nose and mouth,
-// the sun hat with its brim just above the eyes. Held items sit lower right.
+// Face items follow each portrait's face, measured from the art: the clown
+// nose on the nose, the mustache between nose and mouth, the sun hat with its
+// brim just above the eyes. Held items (cake, lemonade, notebook, tongs,
+// chicken) sit lower right.
 
 interface Face {
   /** Centre line of the face. */
@@ -22,30 +23,23 @@ interface Face {
   hatScale?: number;
 }
 
-// Eyes found from the whites of the eyes on the 256px neutral portraits
-// (src/assets/portraits); nose, mouth and head width measured by hand.
+// New cast (Dec 2026): eyes found from the whites of the eyes on the 256px
+// neutral portraits (Grandma, Derek, Milo and Carol measured by hand); nose, mouth
+// and head width estimated from the eyes.
 const FACES: Record<string, Face> = {
-  grandma: { cx: 0.497, eyeY: 0.48, eyeGap: 0.169, noseY: 0.535, mouthY: 0.59, headW: 0.4, hatScale: 0.8 },
-  bill: { cx: 0.501, eyeY: 0.381, eyeGap: 0.191, noseY: 0.446, mouthY: 0.496, headW: 0.46, hatScale: 0.8 },
-  'p-dad': { cx: 0.498, eyeY: 0.344, eyeGap: 0.193, noseY: 0.424, mouthY: 0.494, headW: 0.4, hatScale: 0.8 },
-  'p-mom': { cx: 0.49, eyeY: 0.432, eyeGap: 0.178, noseY: 0.492, mouthY: 0.542, headW: 0.36 },
-  'p-dre': { cx: 0.497, eyeY: 0.399, eyeGap: 0.213, noseY: 0.469, mouthY: 0.544, headW: 0.42 },
-  'p-june': { cx: 0.5, eyeY: 0.376, eyeGap: 0.18, noseY: 0.446, mouthY: 0.496, headW: 0.36 },
-  'p-mae': { cx: 0.5, eyeY: 0.474, eyeGap: 0.173, noseY: 0.524, mouthY: 0.569, headW: 0.36 },
-  'p-theo': { cx: 0.498, eyeY: 0.413, eyeGap: 0.171, noseY: 0.473, mouthY: 0.533, headW: 0.34, hatScale: 0.8 },
-  'p-marcus': { cx: 0.504, eyeY: 0.356, eyeGap: 0.172, noseY: 0.411, mouthY: 0.461, headW: 0.32 },
+  grandma: { cx: 0.51, eyeY: 0.47, eyeGap: 0.2, noseY: 0.53, mouthY: 0.59, headW: 0.42 },
+  mikayla: { cx: 0.502, eyeY: 0.398, eyeGap: 0.19, noseY: 0.463, mouthY: 0.528, headW: 0.38 },
+  derek: { cx: 0.5, eyeY: 0.34, eyeGap: 0.18, noseY: 0.42, mouthY: 0.47, headW: 0.4, hatScale: 0.8 },
+  kendall: { cx: 0.502, eyeY: 0.406, eyeGap: 0.176, noseY: 0.471, mouthY: 0.536, headW: 0.38 },
+  milo: { cx: 0.55, eyeY: 0.465, eyeGap: 0.24, noseY: 0.565, mouthY: 0.61, headW: 0.5, hatScale: 0.75 },
+  sandra: { cx: 0.519, eyeY: 0.501, eyeGap: 0.199, noseY: 0.566, mouthY: 0.631, headW: 0.4 },
+  carol: { cx: 0.5, eyeY: 0.37, eyeGap: 0.16, noseY: 0.43, mouthY: 0.49, headW: 0.36 },
+  mae: { cx: 0.51, eyeY: 0.478, eyeGap: 0.223, noseY: 0.543, mouthY: 0.6, headW: 0.4 },
+  grandpa: { cx: 0.496, eyeY: 0.361, eyeGap: 0.166, noseY: 0.426, mouthY: 0.49, headW: 0.42, hatScale: 0.8 },
 };
 
 /** Average face, for any portrait not measured above. */
 const DEFAULT_FACE: Face = { cx: 0.5, eyeY: 0.41, eyeGap: 0.18, noseY: 0.47, mouthY: 0.53, headW: 0.38 };
-
-// The worn glasses' lens centres, measured on src/assets/items/glasses-worn.png:
-// 47.4% of the glasses' width apart, 55.3% of the way down.
-const LENS_GAP = 0.474;
-const LENS_Y = 0.553;
-const GLASSES_ASPECT = 0.4376; // height / width of the glasses themselves
-/** Glasses a little larger than an exact eye-to-lens fit, so they read big. */
-const GLASSES_SCALE = 1.12;
 
 // The sun hat's crown (at the band) spans 41% of its square art; the crown
 // is drawn at 0.9 of the head's width.
@@ -65,11 +59,6 @@ export interface Placement {
 export const placeItem = (stem: string, itemId: string): Placement => {
   const f = FACES[stem] ?? DEFAULT_FACE;
   switch (itemId) {
-    case 'glasses': {
-      // Each lens centred on an eye.
-      const w = (f.eyeGap / LENS_GAP) * GLASSES_SCALE;
-      return { x: f.cx, y: f.eyeY - (LENS_Y - 0.5) * GLASSES_ASPECT * w, w, anchor: 'center' };
-    }
     case 'nose':
       return { x: f.cx, y: f.noseY, w: 0.12, anchor: 'center' };
     case 'stache':
@@ -83,6 +72,9 @@ export const placeItem = (stem: string, itemId: string): Placement => {
     case 'lemonade':
       // Held low, its base just below the frame.
       return { x: 0.8, y: 1.03, w: 0.325, anchor: 'bottom' };
+    case 'cake':
+      // A slice held low on the right, like the lemonade.
+      return { x: 0.78, y: 1.02, w: 0.36, anchor: 'bottom' };
     case 'chicken':
       return { x: 0.8, y: 1.0, w: 0.24, anchor: 'bottom' };
     default:

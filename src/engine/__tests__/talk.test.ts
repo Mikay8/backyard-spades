@@ -253,17 +253,17 @@ describe('line banks', () => {
     }
     // At chemistry level 1+ the partner can yell a personal line; at 0, never.
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 0 };
-    const warm = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 1 });
-    const pool = [...talkLines('dre', 'save'), ...chemistryLines('dre', 'save')];
+    const warm = createGame({ partnerId: 'mikayla', seed: 7, chemistryLevel: 1 });
+    const pool = [...talkLines('mikayla', 'save'), ...chemistryLines('mikayla', 'save')];
     expect(pool).toContain(lineForTalk(warm, ev));
-    const cold = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 0 });
-    expect(talkLines('dre', 'save')).toContain(lineForTalk(cold, ev));
+    const cold = createGame({ partnerId: 'mikayla', seed: 7, chemistryLevel: 0 });
+    expect(talkLines('mikayla', 'save')).toContain(lineForTalk(cold, ev));
   });
   it('the same moment yells the same line on a replay', () => {
-    const g = createGame({ partnerId: 'theo', seed: 42 });
+    const g = createGame({ partnerId: 'kendall', seed: 42 });
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 2 };
     expect(lineForTalk(g, ev)).toBe(lineForTalk(g, ev));
-    expect(talkLines('theo', 'save')).toContain(lineForTalk(g, ev));
+    expect(talkLines('kendall', 'save')).toContain(lineForTalk(g, ev));
   });
   it('moods match the moment', () => {
     expect(talkMood('save')).toBe('happy');
