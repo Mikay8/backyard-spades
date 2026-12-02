@@ -15,16 +15,28 @@ The game code is wired (see `src/services/purchases.ts`).
 - **Offering `default` created** (current) with four packages, one per
   product, attached to the Play + Test Store products.
 - **Public keys** (publishable, safe to ship):
+  - iOS: `appl_zYNJYQLDTlUEcwOiKpOaSugfvlZ`
   - Android: `goog_GtvSvypDJfvYgQmKMAWftEcTFEE`
-  - Test Store: `test_ZBaJBgqeufGWEjDZtNWrqQtKHBb` — use in dev builds
-    to test the purchase flow before store setup is finished.
-  - iOS: does not exist yet (generated when the App Store app is created).
-- **iOS app blocked**: RevenueCat's App Store app form requires an App
-  Store Connect In-App Purchase Key (.p8 file + Key ID + Issuer ID;
-  App Store Connect → Users and Access → Integrations → In-App
-  Purchase). With those: create the iOS app (bundle
-  `game.backyardspades.app`), add the four iOS products, attach them to
-  the offering packages, read the `appl_` key.
+  - Test Store: `test_ZBaJBgqeufGWEjDZtNWrqQtKHBb` — can stand in for
+    either platform key in a dev build to test purchases without store
+    accounts.
+- **iOS setup complete (2026-12-02)**: In-App Purchase Key generated in
+  App Store Connect ("Backyard Spades RevenueCat", Key ID
+  `BWP79WJ45P`, Issuer ID `f54827aa-8750-4c36-a830-6d40ff8a1e8e`; the
+  .p8 file is kept at `~/workspace/user/keys/` — Apple allows only one
+  download, keep it safe). Bundle ID `game.backyardspades.app`
+  registered with the In-App Purchase capability. App record created
+  ("Backyard Spades", Apple ID 6842196877, SKU backyard-spades). The
+  four consumable IAPs exist in App Store Connect at $0.99/$2.99/$5.99/
+  $11.99, status "Prepare for Submission". RevenueCat App Store app
+  created with the key ("Valid credentials"), iOS products added and
+  attached to the default offering — all four packages now carry Play +
+  Test Store + App Store products.
+- **Still needed before selling**: sign the Paid Apps agreement +
+  banking/tax in App Store Connect (Business); a review screenshot per
+  IAP; the first consumable submits together with app version 1.0.
+  Optional: App Store Connect API key in RevenueCat for product import;
+  Google Play service-account JSON for the Play app.
 - Test Store placeholder prices for bag/chest are $4.99/$9.99; real
   prices come from the stores once products exist there ($5.99/$11.99
   planned) — placeholders only affect Test Store testing.
