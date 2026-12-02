@@ -167,13 +167,13 @@ export default function Tutorial() {
     setTaught(nextTaught);
   };
 
-  // Grandma's bubble always arrives a beat after the cards do, so the
-  // player can look at the table first: the seats on the intro, their
-  // hand at the promise step, the cards that just landed on their turn,
-  // and the winning card at a recap.
+  // Grandma's bubble arrives a beat after the cards do on the player's
+  // turn and at a recap, so the cards that just landed (or the winning
+  // card) get a look first. The welcome and promise-step bubbles show
+  // right away — no wait before those.
   const bubbleDelay = ((): { key: string; delay: number } | null => {
-    if (stage === 'intro') return { key: 'intro', delay: 1700 };
-    if (stage === 'promise') return { key: 'promise', delay: 2100 };
+    if (stage === 'intro') return { key: 'intro', delay: 0 };
+    if (stage === 'promise') return { key: 'promise', delay: 0 };
     if (stage !== 'play') return null;
     if (pausing) return { key: `recap-${pauseCount}`, delay: 2100 };
     if (reactionShown) return { key: 'reaction', delay: 0 };
