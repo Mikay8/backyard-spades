@@ -255,6 +255,24 @@ describe('AI blind zeros', () => {
       expect(g.blindZeros.every((b) => !b)).toBe(true);
     }
   });
+
+  it('opponents go blind too: Ray the gambler sometimes, Gus never', () => {
+    let rayBlind = 0;
+    let gusBlind = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const g = createGame({
+        partnerId: 'grandma',
+        rules: rules({ blindGoZero: true }),
+        seed,
+        opponents: ['nbr4', 'nbrL'],
+      });
+      if (isBlindZero(g, LEFT)) rayBlind += 1;
+      if (isBlindZero(g, RIGHT)) gusBlind += 1;
+    }
+    expect(rayBlind).toBeGreaterThan(0);
+    expect(rayBlind).toBeLessThan(100);
+    expect(gusBlind).toBe(0);
+  });
 });
 
 describe('AI extras urgency reads the house rule', () => {
