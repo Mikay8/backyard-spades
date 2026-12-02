@@ -51,7 +51,7 @@ export interface PartnerDef {
   unlockRank: number;
   /** Coins to buy once the rank is reached. 0 = free. */
   price: number;
-  /** Portrait file stem in assets/images (p- prefix) or grandma- prefix. */
+  /** Portrait stem in src/assets/portraits (<stem>-<mood>.png). */
   portrait: string;
   /** Quirk icon file stem (i- prefix). */
   icon: string;
@@ -61,106 +61,107 @@ export interface PartnerDef {
 
 export const PARTNERS: PartnerDef[] = [
   {
-    id: 'grandma',
-    name: 'Grandma',
-    role: 'The Steady One',
-    quirk: 'Forgot her glasses again.',
-    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
-    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
-    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
+    id: 'mikayla',
+    name: 'Mikayla',
+    role: 'Plays Spades Early',
+    quirk: 'Slaps the spades down fast.',
+    goodWith: 'Good with you if you want spades out early and the table opened up.',
+    watchOut: 'Watch out: Mikayla burns spades you might have needed later.',
+    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 0,
     price: 0,
-    portrait: 'grandma',
-    skill: 'normal',
-    icon: 'i-glasses',
-  },
-  {
-    id: 'dre',
-    name: 'Uncle Dre',
-    role: 'Overconfident',
-    quirk: 'Promises big and plays bold. Sometimes too bold.',
-    goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
-    watchOut: 'Watch out: he promises 4 when he has 3, and sometimes takes a round you had covered.',
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
-    unlockRank: 0,
-    price: 0,
-    portrait: 'p-dre',
+    portrait: 'mikayla',
     skill: 'normal',
     icon: 'i-stache',
   },
   {
-    id: 'marcus',
-    name: 'Cousin Marcus',
-    role: 'The Calculator',
-    quirk: 'Counts every card out loud.',
-    goodWith: 'Good with you if you want a safe, steady game — he never wastes a spade.',
-    watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
-    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
+    id: 'grandma',
+    name: 'Grandma',
+    role: 'The Steady One',
+    quirk: 'Pearls on, cards close, never in a hurry.',
+    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
+    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
+    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
+    // Joins for free once you reach rank 2 (no purchase).
+    unlockRank: 2,
+    price: 0,
+    portrait: 'grandma',
+    skill: 'normal',
+    icon: 'i-cake',
+  },
+  {
+    id: 'derek',
+    name: 'Derek',
+    role: 'Bold and Sure',
+    quirk: 'Promises big and plays bold. Sometimes too bold.',
+    goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
+    watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
     unlockRank: 3,
     price: 25,
-    portrait: 'p-marcus',
+    portrait: 'derek',
     skill: 'hard',
     icon: 'i-notebook',
   },
   {
-    id: 'theo',
-    name: 'Big Brother Theo',
-    role: 'Plays Spades Early',
-    quirk: 'Slams his spades down fast.',
-    goodWith: 'Good with you if you want spades out early and the table opened up.',
-    watchOut: 'Watch out: he burns spades you might have needed later.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
-    unlockRank: 5,
-    price: 60,
-    portrait: 'p-theo',
-    skill: 'normal',
-    icon: 'i-tongs',
-  },
-  {
-    id: 'june',
-    name: 'Auntie June',
-    role: 'Loves Going Zero',
-    quirk: "'I got nothing' — and she means it.",
-    goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
-    watchOut: 'Watch out: terrible if you just want a safe win.',
-    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
-    unlockRank: 8,
-    price: 60,
-    portrait: 'p-june',
-    skill: 'normal',
-    icon: 'i-sunhat',
-  },
-  {
-    id: 'mom',
-    name: 'Mom',
+    id: 'kendall',
+    name: 'Kendall',
     role: 'The Bold Cover',
     quirk: 'Never steals your win — and starts strong.',
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: her strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
+    unlockRank: 5,
+    price: 60,
+    portrait: 'kendall',
+    skill: 'normal',
+    icon: 'i-tongs',
+  },
+  {
+    id: 'milo',
+    name: 'Milo',
+    role: 'The Cat Who Goes Zero',
+    quirk: 'Naps through the deal and wants nothing. A zero suits him fine.',
+    goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
+    watchOut: 'Watch out: terrible if you just want a safe win.',
+    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
+    unlockRank: 8,
+    price: 60,
+    portrait: 'milo',
+    skill: 'normal',
+    icon: 'i-sunhat',
+  },
+  {
+    id: 'sandra',
+    name: 'Sandra',
+    role: 'The Calculator',
+    quirk: 'Pushes her glasses up and counts every card.',
+    goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade.',
+    watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
+    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
     unlockRank: 10,
     price: 120,
-    portrait: 'p-mom',
+    portrait: 'sandra',
     skill: 'hard',
     icon: 'i-lemonade',
   },
   {
-    id: 'dad',
-    name: 'Dad',
+    id: 'carol',
+    name: 'Carol',
     role: 'Hates Extras',
     quirk: 'Wins by a little, never by too much.',
     goodWith: 'Good with you when the game is tight and extras would cost you.',
-    watchOut: 'Watch out: big wins are rare with him.',
+    watchOut: 'Watch out: big wins are rare with her.',
     stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 4, leadsStrong: 2 },
     unlockRank: 12,
     price: 120,
-    portrait: 'p-dad',
+    portrait: 'carol',
     skill: 'hard',
     icon: 'i-clover',
   },
   {
     id: 'mae',
-    name: 'Little Sister Mae',
+    name: 'Mae',
     role: 'The Big Swing',
     quirk: 'Huge wins or big misses, never in the middle.',
     goodWith: 'Good with you if you like high-risk games.',
@@ -168,25 +169,44 @@ export const PARTNERS: PartnerDef[] = [
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 15,
     price: 120,
-    portrait: 'p-mae',
+    portrait: 'mae',
     skill: 'hard',
     icon: 'i-chicken',
   },
   {
-    id: 'bill',
+    id: 'grandpa',
     name: 'Grandpa',
     role: 'The Old Pro',
     quirk: '“Was that hearts?” He mumbles — then plays the perfect card.',
     goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
     watchOut: 'Watch out: he costs the most, and loves going zero.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
-    unlockRank: 15,
+    unlockRank: 20,
     price: 200,
-    portrait: 'bill',
+    portrait: 'grandpa',
     skill: 'expert',
     icon: 'i-clover',
   },
 ];
+
+/** Free partners join by themselves once your rank reaches theirs (Grandma at 2). */
+export const freePartnersAtRank = (rank: number): string[] =>
+  PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
+
+/** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
+ *  profiles are moved over on load, so nobody loses a partner or history. */
+export const LEGACY_PARTNER_IDS: Record<string, string> = {
+  dre: 'mikayla',
+  marcus: 'derek',
+  theo: 'kendall',
+  june: 'milo',
+  mom: 'sandra',
+  dad: 'carol',
+  grantie: 'carol',
+  bill: 'grandpa',
+};
+export const currentPartnerId = (id: string): string => LEGACY_PARTNER_IDS[id] ?? id;
+
 export const partnerById = (id: string): PartnerDef =>
   PARTNERS.find((p) => p.id === id) ?? PARTNERS[0];
 
@@ -207,10 +227,10 @@ export const rankForXp = (xp: number): number => 1 + Math.floor(Math.max(0, xp) 
 export const xpIntoRank = (xp: number): number => Math.max(0, xp) % 100;
 export const xpToNextRank = (xp: number): number => 100 - xpIntoRank(xp);
 
-/** XP at the start of a rank (rank 1 → 0, rank 15 → 1400). Used by the
- *  dev-only rank chooser; ranks clamp to 1–15. */
+/** XP at the start of a rank (rank 1 → 0, rank 20 → 1900). Used by the
+ *  dev-only rank chooser; ranks clamp to 1–20. */
 export const xpForRank = (rank: number): number =>
-  Math.max(0, Math.min(15, Math.max(1, Math.floor(rank))) - 1) * 100;
+  Math.max(0, Math.min(20, Math.max(1, Math.floor(rank))) - 1) * 100;
 
 export interface RankAdvantage {
   rank: number;
@@ -218,12 +238,14 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
-  { rank: 3, label: 'Cousin Marcus is ready to buy (25 Coins)' },
-  { rank: 5, label: 'Big Brother Theo is ready to buy (60 Coins) + See the promise' },
-  { rank: 8, label: 'Auntie June is ready to buy (60 Coins)' },
-  { rank: 10, label: 'Mom is ready to buy (120 Coins) + Favourite partner + partner review' },
-  { rank: 12, label: 'Dad is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Little Sister Mae (120 Coins) and Grandpa (200 Coins) are ready to buy + Table themes' },
+  { rank: 2, label: 'Grandma joins the family (free)' },
+  { rank: 3, label: 'Derek is ready to buy (25 Coins)' },
+  { rank: 5, label: 'Kendall is ready to buy (60 Coins) + See the promise' },
+  { rank: 8, label: 'Milo is ready to buy (60 Coins)' },
+  { rank: 10, label: 'Sandra is ready to buy (120 Coins) + Favourite partner + partner review' },
+  { rank: 12, label: 'Carol is ready to buy (120 Coins)' },
+  { rank: 15, label: 'Mae is ready to buy (120 Coins) + Table themes' },
+  { rank: 20, label: 'Grandpa is ready to buy (200 Coins)' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
@@ -232,14 +254,14 @@ export const nextUnlockAfter = (rank: number): PartnerDef | null =>
 /** Card header colour per partner — design canvas. */
 export const PARTNER_ACCENT: Record<string, string> = {
   grandma: '#9a7fc8',
-  dre: '#4a8a3a',
-  marcus: '#2f6f8a',
-  theo: '#e8903a',
-  june: '#d9631e',
-  mom: '#2c9c8f',
-  dad: '#3b6fd0',
+  mikayla: '#4a8a3a',
+  derek: '#2f6f8a',
+  kendall: '#e8903a',
+  milo: '#d9631e',
+  sandra: '#2c9c8f',
+  carol: '#3b6fd0',
   mae: '#e0568a',
-  bill: '#c9922e',
+  grandpa: '#c9922e',
 };
 
 /** Plain-language line for each style value 1..5 (partner detail screen). */

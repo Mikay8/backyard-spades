@@ -21,7 +21,6 @@ import {
 import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
-import { OVERLAYS } from '../assets/overlays';
 import { PORTRAITS } from '../assets/portraits';
 import { ITEM_ART, ITEM_BOX, ITEM_WORN } from '../assets/items';
 import { itemRect, placeItem } from '../constants/itemPlacement';
@@ -368,20 +367,15 @@ export const LockedWash: React.FC = () => (
   <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(232,224,206,0.62)' }} />
 );
 
-/** An item's art (src/assets/items), falling back to the old pixel icon. */
+/** An item's art (src/assets/items). */
 export const ItemIcon: React.FC<{ id: string; size: number; label?: string }> = ({ id, size, label }) =>
   ITEM_ART[id] ? (
     <Image source={ITEM_ART[id]} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={label} accessible={!!label} />
   ) : (
-    <Pix uri={IMAGES[`i-${id}`]} size={size} label={label} />
+    <View style={{ width: size, height: size }} />
   );
 
-export const portraitUri = (stem: string, mood: 'happy' | 'neutral' | 'wince' = 'neutral'): string =>
-  IMAGES[`${stem}-${mood}`] ?? IMAGES[`${stem}-neutral`] ?? IMAGES['grandma-neutral'];
-
-/** Portrait with an optional item overlay drawn on top. Characters with new
- *  hi-res art (PORTRAITS) draw that smoothly; the rest keep the 40px pixel
- *  portraits, scaled up crisp. */
+/** Portrait (src/assets/portraits) with an optional item drawn on top. */
 export const Avatar: React.FC<{
   stem: string;
   size: number;
@@ -390,16 +384,12 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`];
+  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['grandma-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
   return (
     // overflow hidden: a hat brim or held item stays inside the portrait.
     <View style={{ width: size, height: size, overflow: 'hidden' }}>
-      {art ? (
-        <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
-      ) : (
-        <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
-      )}
+      <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
       {item && place ? (
         <Image
           source={ITEM_WORN[item] ?? ITEM_ART[item]}
@@ -412,8 +402,6 @@ export const Avatar: React.FC<{
             height: place.size * size,
           }}
         />
-      ) : item && OVERLAYS[item] ? (
-        <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} />
       ) : null}
       {grey ? <LockedWash /> : null}
     </View>
@@ -542,8 +530,6 @@ export const SuitImg: React.FC<{ suit: Card['suit']; size?: number }> = ({ suit,
   <Pix uri={IMAGES[`s-${suit}`]} size={size} label={SUIT_NAME[suit]} />
 );
 
-/** Small quirk/item icon, e.g. 'i-glasses'. */
-export const Icon: React.FC<{ name: string; size?: number }> = ({ name, size = 16 }) => <Pix uri={IMAGES[name]} size={size} />;
 
 // ───────────────────────────── Bits
 

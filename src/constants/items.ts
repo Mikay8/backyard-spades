@@ -21,7 +21,7 @@ export interface ItemDef {
 // avoidsExtras = Precise, lovesZero = Daredevil, leadsStrong = Confident.
 export const ITEMS: ItemDef[] = [
   { id: 'nose', name: 'Clown Nose', price: 20, boost: { bidsBig: 2, lovesZero: 1 }, note: 'Honk. Promises bolder and goes zero more often.' },
-  { id: 'glasses', name: 'Grandma’s Glasses', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: '' },
+  { id: 'cake', name: 'Slice of Cake', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: 'Grandma’s recipe. Sweet enough to play bold.' },
   { id: 'stache', name: 'Fake Mustache', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'Looks very trustworthy. More of a team player, more precise.' },
   { id: 'lemonade', name: 'Cold Lemonade', price: 40, boost: { savesSpades: 2, lovesZero: 1 }, note: '' },
   { id: 'notebook', name: 'Score Notebook', price: 60, boost: { avoidsExtras: 2, bidsBig: 2 }, note: '' },
@@ -38,16 +38,20 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 
 /** Each partner's signature item — half price at Family Favourite chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
-  grandma: 'glasses',
-  dre: 'chicken',
-  marcus: 'stache',
-  theo: 'lemonade',
-  june: 'sunhat',
-  mom: 'notebook',
-  dad: 'tongs',
+  grandma: 'cake',
+  mikayla: 'chicken',
+  derek: 'stache',
+  kendall: 'lemonade',
+  milo: 'sunhat',
+  sandra: 'notebook',
+  carol: 'tongs',
   mae: 'nose',
-  bill: 'mirror',
+  grandpa: 'mirror',
 };
+
+/** Items replaced over time: old id -> new id. Saves are moved over on load. */
+export const LEGACY_ITEM_IDS: Record<string, string> = { glasses: 'cake' };
+export const currentItemId = (id: string): string => LEGACY_ITEM_IDS[id] ?? id;
 
 /** Price actually charged: a partner's signature item is half price once
  *  your chemistry with them reaches Family Favourite (80). */

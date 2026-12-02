@@ -19,6 +19,18 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SRC = 'src/assets/images'
+
+# The source art isn't kept in the repo (it was ~22 MB and the app never
+# loads it). To regenerate, put the strips/sheets back in src/assets/images/,
+# for example restore the last committed copies with:
+#   git checkout 7e01a3b -- src/assets/images
+def require_sources(files):
+    import sys as _sys
+    missing = [f for f in files if not os.path.exists(os.path.join(SRC, f))]
+    if missing:
+        print(f"Source art missing from {SRC}/: {', '.join(missing)}", file=_sys.stderr)
+        print('Restore it with:  git checkout 7e01a3b -- src/assets/images', file=_sys.stderr)
+        _sys.exit(1)
 OUT = 'src/assets/items'
 SIZE = 256
 TOL = 70        # colour distance from the cell's purple still counted as background
@@ -28,15 +40,16 @@ PAD = 0.06      # empty margin around the item, as a share of the square
 # (sheet, (x0, y0, x1, y1)) for each item id. Cells come from the divider lines.
 CELLS = {
     'nose':     ('icon1.png', (0, 0, 512, 512)),
-    'glasses':  ('icon1.png', (512, 0, 1024, 512)),
     'stache':   ('icon1.png', (1024, 0, 1536, 512)),
     'lemonade': ('icon1.png', (0, 512, 768, 1024)),
     'notebook': ('icon1.png', (768, 512, 1536, 1024)),
     'chicken':  ('icon2.png', (0, 0, 512, 512)),
     'shades':   ('icon2.png', (512, 0, 1024, 512)),
     'tongs':    ('icon2.png', (1024, 0, 1536, 512)),
+    # Items with their own picture (the whole image is the item).
+    'cake':     ('cake.png', None),
     # The sun hat has its own picture (front view, drawn to sit on a head).
-    'sunhat':   ('sunhat.png', (0, 0, 1536, 1024)),
+    'sunhat':   ('sunhat.png', None),
     'clover':   ('icon2.png', (512, 512, 1024, 1024)),
     'mirror':   ('icon2.png', (1024, 512, 1536, 1024)),
 }
@@ -77,66 +90,48 @@ def square(item: Image.Image) -> Image.Image:
     return sq.resize((SIZE, SIZE), Image.LANCZOS)
 
 
-def clear_lenses(im: Image.Image) -> Image.Image:
-    """Make the purple lens areas of the glasses transparent (frame, outline
-    and flowers stay). Lenses are the big purple regions: blue well above
-    green, which the brown/gold frame and black outline never are."""
-    im = im.convert('RGBA')
-    a = np.array(im).astype(int)
-    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
-    purple = (al > 0) & (b > g + 15) & (b >= r - 10)
-    # Label purple regions with flood fills; keep only the big ones (the lenses).
-    lab = Image.fromarray((purple * 255).astype(np.uint8)).copy()
-    lens = np.zeros(purple.shape, bool)
-    for y, x in zip(*np.nonzero(purple)):
-        if lab.getpixel((int(x), int(y))) != 255:
-            continue
-        ImageDraw.floodfill(lab, (int(x), int(y)), 100)
-        region = np.array(lab) == 100
-        if region.sum() > 400:
-            lens |= region
-        lab = Image.fromarray(np.where(region, 0, np.array(lab)).astype(np.uint8)).copy()
-    # Soften the cut so the rim edge isn't jagged.
-    cut_alpha = Image.fromarray((lens * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
-    a[..., 3] = np.clip(al - np.array(cut_alpha).astype(int), 0, 255)
-    return Image.fromarray(a.astype(np.uint8))
-
-
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     sheets = {}
-    for item_id, (sheet, (x0, y0, x1, y1)) in CELLS.items():
+    for item_id, (sheet, box) in CELLS.items():
+        path = os.path.join(SRC, sheet)
+        if not os.path.exists(path):
+            # Its art isn't on this machine: keep the existing item image.
+            print(f'skip {item_id}: {sheet} not in {SRC}/ (kept {OUT}/{item_id}.png)')
+            continue
         if sheet not in sheets:
-            sheets[sheet] = Image.open(os.path.join(SRC, sheet)).convert('RGBA')
-        cell = sheets[sheet].crop((x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET))
-        square(cut(cell)).save(os.path.join(OUT, f'{item_id}.png'), optimize=True)
+            sheets[sheet] = Image.open(path).convert('RGBA')
+        im = sheets[sheet]
+        if box is None:
+            item = im if (np.array(im)[..., 3] < 10).mean() > 0.05 else cut(im)  # own transparency, or cut
+            item = item.crop(item.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
+        else:
+            x0, y0, x1, y1 = box
+            item = cut(im.crop((x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET)))
+        square(item).save(os.path.join(OUT, f'{item_id}.png'), optimize=True)
         print('wrote', f'{OUT}/{item_id}.png')
 
-    # Worn versions: how an item looks on a portrait, where that differs from
-    # the shop icon. Glasses lose their tinted lenses so the eyes show through.
-    worn = {'glasses': clear_lenses(Image.open(os.path.join(OUT, 'glasses.png')))}
-    for item_id, im in worn.items():
-        im.save(os.path.join(OUT, f'{item_id}-worn.png'), optimize=True)
-        print('wrote', f'{OUT}/{item_id}-worn.png')
-
+    # Index every item image in the folder (art for items cut earlier stays).
+    ids = sorted(f[:-4] for f in os.listdir(OUT) if f.endswith('.png') and not f.endswith('-worn.png'))
+    worn = sorted(f[:-9] for f in os.listdir(OUT) if f.endswith('-worn.png'))
     lines = ['// Generated by scripts/cut-items.py - do not hand-edit.',
              '// Item art, one transparent 256x256 PNG per item id.',
              "import type { ImageSourcePropType } from 'react-native';",
              '',
              'export const ITEM_ART: Record<string, ImageSourcePropType> = {']
-    for item_id in sorted(CELLS):
+    for item_id in ids:
         lines.append(f"  {item_id}: require('./items/{item_id}.png'),")
     lines += ['};', '',
               '/** How an item looks worn on a portrait, where that differs from its icon. */',
               'export const ITEM_WORN: Record<string, ImageSourcePropType> = {']
-    for item_id in sorted(worn):
+    for item_id in worn:
         lines.append(f"  {item_id}: require('./items/{item_id}-worn.png'),")
     lines += ['};', '',
               '/** Where the item itself sits inside its square art: [x0, y0, x1, y1] as fractions. */',
               'export const ITEM_BOX: Record<string, [number, number, number, number]> = {']
-    for item_id in sorted(CELLS):
-        box = Image.open(os.path.join(OUT, f'{item_id}.png')).getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
-        lines.append(f"  {item_id}: [{', '.join(f'{v / SIZE:.3f}' for v in box)}],")
+    for item_id in ids:
+        bb = Image.open(os.path.join(OUT, f'{item_id}.png')).getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+        lines.append(f"  {item_id}: [{', '.join(f'{v / SIZE:.3f}' for v in bb)}],")
     lines += ['};', '']
     open('src/assets/items.ts', 'w').write('\n'.join(lines))
     print('wrote src/assets/items.ts')

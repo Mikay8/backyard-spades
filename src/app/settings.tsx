@@ -328,7 +328,7 @@ export default function Settings() {
               Rank {rank}
             </T>
             <View style={{ flex: 1 }}>
-              <BtnS label="+" size={18} disabled={rank >= 15} onPress={() => setRank(rank + 1)} />
+              <BtnS label="+" size={18} disabled={rank >= 20} onPress={() => setRank(rank + 1)} />
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

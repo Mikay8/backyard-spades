@@ -143,7 +143,7 @@ export const PartnerCard: React.FC<{
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <Lock />
               <T x size={12}>
-                Rank {p.unlockRank} • {p.price} Coins
+                {p.price === 0 ? `Joins free at Rank ${p.unlockRank}` : `Rank ${p.unlockRank} • ${p.price} Coins`}
               </T>
             </View>
             <BtnS label="View" size={14} onPress={onView} style={{ minHeight: 44 }} />

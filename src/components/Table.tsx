@@ -167,8 +167,8 @@ export const TableScene: React.FC<{
 }> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, children }) => (
   <Scaled w={390} h={252} maxH={maxH}>
     <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'p-nbrL' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'p-nbrR' }} info={right} left={298} />
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'gus' }} info={left} left={8} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'rita' }} info={right} left={298} />
     {plays.map((p) => (
       <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />

@@ -127,7 +127,7 @@ export default function HowToPlay() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' }}>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Frame stem="p-nbrL" size={48} />
+              <Frame stem="gus" size={48} />
               <T x size={11}>
                 Other side
               </T>
@@ -138,7 +138,7 @@ export default function HowToPlay() {
               </T>
             </View>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Frame stem="p-nbrR" size={48} />
+              <Frame stem="rita" size={48} />
               <T x size={11}>
                 Other side
               </T>
