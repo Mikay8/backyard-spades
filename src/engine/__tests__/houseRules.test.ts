@@ -240,7 +240,7 @@ describe('AI blind zeros', () => {
     let juneBlind = 0;
     let grandmaBlind = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const j = createGame({ partnerId: 'june', rules: rules({ blindGoZero: true }), seed });
+      const j = createGame({ partnerId: 'milo', rules: rules({ blindGoZero: true }), seed });
       if (isBlindZero(j, PARTNER)) juneBlind += 1;
       const gm = createGame({ partnerId: 'grandma', rules: rules({ blindGoZero: true }), seed });
       if (isBlindZero(gm, PARTNER)) grandmaBlind += 1;
@@ -251,7 +251,7 @@ describe('AI blind zeros', () => {
 
   it('with the rule off, nobody ever goes blind', () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const g = createGame({ partnerId: 'june', seed });
+      const g = createGame({ partnerId: 'milo', seed });
       expect(g.blindZeros.every((b) => !b)).toBe(true);
     }
   });
@@ -264,7 +264,7 @@ describe('AI blind zeros', () => {
         partnerId: 'grandma',
         rules: rules({ blindGoZero: true }),
         seed,
-        opponents: ['nbr4', 'nbrL'],
+        opponents: ['ray', 'gus'],
       });
       if (isBlindZero(g, LEFT)) rayBlind += 1;
       if (isBlindZero(g, RIGHT)) gusBlind += 1;
@@ -340,7 +340,7 @@ describe('blind-zero table talk', () => {
   });
 
   it('a made blind zero gets its own deal quote', () => {
-    const g: GameState = createGame({ partnerId: 'june', rules: rules({ blindGoZero: true }), seed: 2 });
+    const g: GameState = createGame({ partnerId: 'milo', rules: rules({ blindGoZero: true }), seed: 2 });
     const deal = {
       deal: 1,
       usPromise: 5,

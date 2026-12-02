@@ -23,7 +23,7 @@ export default function Result() {
   const res = result ?? lastResult;
   const readOnly = result === null;
 
-  const p = partnerById(res?.partnerId ?? 'grandma');
+  const p = partnerById(res?.partnerId ?? 'mikayla');
   const lastDeal = res?.deals[res.deals.length - 1];
   const [shareText, setShareText] = useState(() =>
     res
@@ -54,6 +54,7 @@ export default function Result() {
   const floorAfter = minDifficultyForRank(res.rankAfter);
   const levelUp = floorAfter !== floorBefore ? floorAfter : null;
   const unlock = res.newlyBuyable[0] ?? null;
+  const joined = res.newlyJoined?.[0] ?? null;
   const item = profile.equip[p.id];
   const missedBy = lastDeal ? Math.max(0, lastDeal.usPromise - lastDeal.usWon) : 0;
 
@@ -182,7 +183,11 @@ export default function Result() {
       {rankedUp ? (
         <View style={{ backgroundColor: COLORS.sun, borderWidth: 4, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }}>
           <T x size={15}>
-            {unlock ? `Rank ${res.rankAfter} reached — ${unlock.name} is ready to buy!` : `Rank ${res.rankAfter} reached!`}
+            {joined
+              ? `Rank ${res.rankAfter} reached — ${joined.name} joined the family!`
+              : unlock
+                ? `Rank ${res.rankAfter} reached — ${unlock.name} is ready to buy!`
+                : `Rank ${res.rankAfter} reached!`}
           </T>
           {levelUp ? (
             <T size={14} style={{ marginTop: 4 }}>
