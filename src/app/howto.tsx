@@ -13,6 +13,7 @@ import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead 
 import { targetFor, useApp } from '../state/store';
 import { loseFloor } from '../engine/scoring';
 import { DIFFICULTIES } from '../constants/difficulty';
+import { activeRuleLines, extrasCostPer10, isStandardRules } from '../constants/houseRules';
 import { type Card } from '../engine/cards';
 
 const c = (suit: Card['suit'], rank: number): Card => ({ suit, rank });
@@ -174,6 +175,19 @@ export default function HowToPlay() {
             −100
           </T>
           .
+          {settings.houseRules.blindGoZero ? (
+            <>
+              {'\n'}House rule on: you may promise zero <T x size={12}>before seeing your cards</T> — win none for{' '}
+              <T x size={12} color={pal.ok}>
+                +200
+              </T>
+              , win one for{' '}
+              <T x size={12} color={pal.bad}>
+                −200
+              </T>
+              .
+            </>
+          ) : null}
         </HNote>
       </HP>
 
@@ -199,7 +213,12 @@ export default function HowToPlay() {
             </T>
           </Bub>
         </Row>
-        <HNote>You can’t start a round with a spade until one has been played.</HNote>
+        <HNote>
+          {settings.houseRules.leadSpadesAnytime
+            ? 'House rule on: spades can start a round any time.'
+            : 'You can’t start a round with a spade until one has been played.'}
+          {settings.houseRules.firstRoundClub ? ' The 2 of clubs starts the first round of each deal.' : ''}
+        </HNote>
       </HP>
 
       <HP n={5} title="Scoring" color="#7a5aa8">
@@ -212,14 +231,26 @@ export default function HowToPlay() {
           <HRow l="Promise 8, win 6" r="−80" />
           <HRow l="Goes zero, wins none, team makes 6" r="+160" ok />
           <HRow l="Goes zero but wins 1" r="−40" />
-          <HRow l="8 extras banked, win 3 more" r="−100" />
+          {settings.houseRules.extras === 'off' ? (
+            <HRow l="8 extras banked, win 3 more" r="no cost" ok />
+          ) : (
+            <HRow l="8 extras banked, win 3 more" r={`−${extrasCostPer10(settings.houseRules.extras)}`} />
+          )}
         </View>
-        <T size={12}>With 8 extras banked and 3 more won, you lose 100 and 1 carries over. A team at {loseFloor(target)} loses.</T>
+        <T size={12}>
+          {settings.houseRules.extras === 'off'
+            ? 'Extras don’t cost anything with your house rules on.'
+            : `With 8 extras banked and 3 more won, you lose ${extrasCostPer10(settings.houseRules.extras)} and 1 carries over.`}{' '}
+          A team at {loseFloor(target)} loses.
+        </T>
       </HP>
 
       <HP n={6} title="Extras" color="#2f7d4a">
         <T size={14}>
-          Extras are rounds you win <T x>over</T> your promise. Every <T x>10 extras</T> costs you 100 points, so winning too many hurts.
+          Extras are rounds you win <T x>over</T> your promise.{' '}
+          {settings.houseRules.extras === 'off'
+            ? 'With your house rules on, extras don’t cost anything — win as many as you like.'
+            : `Every 10 extras costs you ${extrasCostPer10(settings.houseRules.extras)} points, so winning too many hurts.`}
         </T>
         <Row>
           {Array.from({ length: 10 }).map((_, i) => (
@@ -230,7 +261,7 @@ export default function HowToPlay() {
           ))}
         </Row>
         <T x size={12} center>
-          8 of 10 — two more and it’s −100
+          {settings.houseRules.extras === 'off' ? '8 of 10 — and it costs nothing' : `8 of 10 — two more and it’s −${extrasCostPer10(settings.houseRules.extras)}`}
         </T>
       </HP>
 
@@ -330,11 +361,27 @@ export default function HowToPlay() {
         </View>
       </HP>
 
+      <HP n={10} title="House rules" color="#5a7d2a">
+        <T size={14}>
+          Your table, your rules — switch these on in Settings and everyone plays by them, your partner and the other side too. They apply to your next game.
+        </T>
+        {isStandardRules(settings.houseRules) ? (
+          <HNote>Standard rules right now. Turn a house rule on in Settings to change the game.</HNote>
+        ) : (
+          <View>
+            {activeRuleLines(settings.houseRules).map((line) => (
+              <HRow key={line} l={line} r="On" ok />
+            ))}
+          </View>
+        )}
+        <T size={12}>The tutorial always plays standard rules, so the lessons stay the same.</T>
+      </HP>
+
       <HP bg={COLORS.sun}>
         <T x size={15}>
           Know Spades?
         </T>
-        <T size={13}>bid = promise • trick = round • trump = spades beat everything • bag = extra • nil = go zero</T>
+        <T size={13}>bid = promise • trick = round • trump = spades beat everything • bag = extra • nil = go zero • blind nil = go zero blind</T>
       </HP>
 
       <BtnP label="TRY THE TUTORIAL" size={11} onPress={() => router.push('/tutorial')} />

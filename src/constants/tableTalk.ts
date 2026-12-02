@@ -19,6 +19,13 @@ export type TalkTrigger =
   | 'zeroBustedYou'
   | 'zeroSaved'
   | 'zeroSavedYou'
+  | 'blindZeroDanger'
+  | 'blindZeroDangerYou'
+  | 'blindZeroBusted'
+  | 'blindZeroBustedYou'
+  | 'blindZeroSaved'
+  | 'blindZeroSavedYou'
+  | 'blindZeroMade'
   | 'dealMade'
   | 'dealMissedClose'
   | 'dealMissed'
@@ -40,6 +47,13 @@ export const TALK_TRIGGERS: TalkTrigger[] = [
   'zeroBustedYou',
   'zeroSaved',
   'zeroSavedYou',
+  'blindZeroDanger',
+  'blindZeroDangerYou',
+  'blindZeroBusted',
+  'blindZeroBustedYou',
+  'blindZeroSaved',
+  'blindZeroSavedYou',
+  'blindZeroMade',
   'dealMade',
   'dealMissedClose',
   'dealMissed',
@@ -65,6 +79,13 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   zeroBustedYou: ['Oh no — your zero is gone.', 'You won one. Zero is over, sadly.'],
   zeroSaved: ['Phew! Zero lives. Thank you!', 'Saved! Still on zero.'],
   zeroSavedYou: ['Got you — your zero lives!', 'Covered you. Zero is safe.'],
+  blindZeroDanger: ['Blind zero — and I’m winning?! No!', 'I promised blind! Don’t make me win!'],
+  blindZeroDangerYou: ['Careful — your blind zero is winning!', 'Watch out! That round is yours!'],
+  blindZeroBusted: ['Blind zero, busted. That stings double.', 'Won a round. My blind zero is gone.'],
+  blindZeroBustedYou: ['Your blind zero is gone. Ouch, double.', 'You won one — blind zero over.'],
+  blindZeroSaved: ['Saved! My blind zero lives!', 'Phew! Blind zero still alive!'],
+  blindZeroSavedYou: ['Got you — blind zero lives!', 'Covered! Your blind zero is safe!'],
+  blindZeroMade: ['Blind zero, clean! Plus two hundred!', 'Promised blind, won none. Perfect!'],
   dealMade: ['We made it. Good deal.', 'Promise kept. That’s the way.'],
   dealMissedClose: ['Missed by one. So close.', 'One round short. Argh.'],
   dealMissed: ['That deal got away from us.', 'Not our deal. Next one is ours.'],

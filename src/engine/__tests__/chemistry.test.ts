@@ -29,6 +29,8 @@ const deal = (over: Partial<DealResult>): DealResult => ({
   themExtras: 0,
   goZeroDeltaUs: 0,
   goZeroDeltaThem: 0,
+  seatWon: [4, 3, 3, 3],
+  blindZeros: [false, false, false, false],
   partnerPromise: 3,
   partnerWon: 3,
   ...over,

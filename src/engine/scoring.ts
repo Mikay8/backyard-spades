@@ -1,8 +1,12 @@
 // Scoring — brief §8 (exact). P = team promise excluding go-zero players.
 // W = rounds the team actually won. E = W - P when W > P.
+import { extrasCostPer10, type ExtrasMode } from '../constants/houseRules';
+
 export interface GoZero {
   attempted: boolean;
   won: number;
+  /** Promised zero without seeing the cards: +200 / −200 instead of ±100. */
+  blind?: boolean;
 }
 
 export interface DealScoreInput {
@@ -10,6 +14,8 @@ export interface DealScoreInput {
   teamWon: number;
   goZero: GoZero[];
   extrasBankBefore: number;
+  /** House rule: what every 10 banked extras costs (default standard). */
+  extrasMode?: ExtrasMode;
 }
 
 export interface DealScore {
@@ -27,12 +33,14 @@ export const scoreDeal = (input: DealScoreInput): DealScore => {
   const extrasThisDeal = teamWon > teamPromise ? teamWon - teamPromise : 0;
   const bankTotal = extrasBankBefore + extrasThisDeal;
   const penalties = Math.floor(bankTotal / 10);
-  const extrasPenalty = penalties * 100;
+  // The bank cycles the same under every house rule; only the cost changes.
+  const extrasPenalty = penalties * extrasCostPer10(input.extrasMode ?? 'standard');
   const extrasBankAfter = bankTotal % 10;
   let goZeroDelta = 0;
   for (const gz of goZero) {
     if (!gz.attempted) continue;
-    goZeroDelta += gz.won === 0 ? 100 : -100;
+    const stake = gz.blind ? 200 : 100;
+    goZeroDelta += gz.won === 0 ? stake : -stake;
   }
   const base = madePromise ? teamPromise * 10 + extrasThisDeal : -teamPromise * 10;
   return {

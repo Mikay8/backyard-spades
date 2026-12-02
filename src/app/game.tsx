@@ -9,6 +9,7 @@ import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
+import { useColumnWidth } from '../components/Scaled';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
 import { partnerById } from '../constants/partners';
@@ -16,7 +17,8 @@ import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
+import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
 import {
   accentForSeat,
@@ -42,6 +44,53 @@ const AI_DELAY_MS = 450;
 const TALK_MS = 2400;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
+/** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
+const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
+  const col = useColumnWidth();
+  const cw = large ? 72 : 58;
+  const ch = large ? 104 : 84;
+  const cols = count <= 7 ? count : Math.ceil(count / 2);
+  const avail = col - 32;
+  const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
+  const rowW = cw + (cols - 1) * step;
+  const x0 = Math.round((col - rowW) / 2);
+  const rowH = large ? 70 : 58;
+  const rows = count > cols ? 2 : 1;
+  return (
+    <View
+      style={{ height: 6 + (rows - 1) * rowH + ch + 14, width: col, alignSelf: 'center' }}
+      accessibilityLabel="Your cards are face down"
+    >
+      {Array.from({ length: count }).map((_, i) => {
+        const row = Math.floor(i / Math.max(cols, 1));
+        const ci = i % Math.max(cols, 1);
+        return (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: x0 + ci * step,
+              top: 6 + row * rowH,
+              width: cw,
+              height: ch,
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 5,
+              backgroundColor: '#fff4e2',
+              overflow: 'hidden',
+              boxShadow: `0 3px 0 ${COLORS.ink}`,
+            }}
+          >
+            {[0, 1, 2, 3].map((r) => (
+              <View key={r} style={{ height: 10, marginTop: r === 0 ? 8 : 10, backgroundColor: '#d9483b' }} />
+            ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+};
+
 export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
@@ -49,6 +98,18 @@ export default function Game() {
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  // Blind go zero (house rule): each deal starts with your hand face down
+  // until you look at your cards or promise zero blind.
+  const [looked, setLooked] = useState(false);
+  const lookedDealRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game) return;
+    const key = `${game.seed}:${game.dealNumber}`;
+    if (lookedDealRef.current !== key) {
+      lookedDealRef.current = key;
+      setLooked(false);
+    }
+  }, [game]);
   const playSfx = useSfx();
   const buzz = useHaptics();
   const finishedRef = useRef(false);
@@ -142,6 +203,7 @@ export default function Game() {
       const ev = analyzeCompletedRound({
         plays: game.lastRoundPlays,
         promises: game.promises,
+        blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length - 1,
       });
@@ -150,6 +212,7 @@ export default function Game() {
       const ev = analyzeLivePlays({
         plays: game.currentPlays,
         promises: game.promises,
+        blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length,
       });
@@ -229,6 +292,18 @@ export default function Game() {
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
   const usMade = d ? d.usWon >= d.usPromise : false;
+  // Deal-sheet zero lines: blind zeros are named per seat (±200); plain
+  // zeros keep the team line (±100 each).
+  const blindDelta = (seat: number) => (isBlindZero(game, seat) ? (game.wonRounds[seat] === 0 ? 200 : -200) : 0);
+  const blindZeroLines: string[] = [];
+  if (d) {
+    if (isBlindZero(game, YOU)) blindZeroLines.push(`You went zero blind: ${fmt(blindDelta(YOU))}.`);
+    if (isBlindZero(game, PARTNER)) blindZeroLines.push(`${first} went zero blind: ${fmt(blindDelta(PARTNER))}.`);
+    const themBlind = blindDelta(LEFT) + blindDelta(RIGHT);
+    if (themBlind !== 0) blindZeroLines.push(`The other side went zero blind: ${fmt(themBlind)}.`);
+  }
+  const plainZeroUs = d ? d.goZeroDeltaUs - blindDelta(YOU) - blindDelta(PARTNER) : 0;
+  const plainZeroThem = d ? d.goZeroDeltaThem - blindDelta(LEFT) - blindDelta(RIGHT) : 0;
   const partnerMoodBase: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
   // While someone yells, their face matches the yell.
   const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
@@ -309,7 +384,7 @@ export default function Game() {
         })()
       : null;
   let status = '';
-  if (game.phase === 'promise') status = 'Make your promise';
+  if (game.phase === 'promise') status = game.rules.blindGoZero && !looked ? 'Go zero blind, or look at your cards' : 'Make your promise';
   else if (banner) status = banner;
   else if (dealDone) status = `Deal ${game.dealNumber} done`;
   else if (game.turnSeat === YOU) status = game.currentPlays.length === 0 ? 'You start the round — play a card' : 'Your turn — play a card';
@@ -344,11 +419,19 @@ export default function Game() {
                 </T>
                 {d.usExtras > 0 || game.extrasBank.us > 0 ? (
                   <T size={13}>
-                    Extras: {d.usExtras} this deal, {game.extrasBank.us} total — {10 - game.extrasBank.us} more and it’s −100.
+                    {game.rules.extras === 'off'
+                      ? `Extras: ${d.usExtras} this deal — extras don’t cost anything this game.`
+                      : `Extras: ${d.usExtras} this deal, ${game.extrasBank.us} total — ${10 - game.extrasBank.us} more and it’s −${extrasCostPer10(game.rules.extras)}.`}
                   </T>
                 ) : null}
-                {d.goZeroDeltaUs !== 0 ? <T size={13}>Go zero: {d.goZeroDeltaUs > 0 ? '+100' : '−100'}.</T> : null}
-                {d.goZeroDeltaThem !== 0 ? <T size={13}>The other side went zero: {d.goZeroDeltaThem > 0 ? '+100' : '−100'}.</T> : null}
+                {blindZeroLines.map((line) => (
+                  <T key={line} size={13}>
+                    {line}
+                  </T>
+                ))}
+                {plainZeroUs !== 0 ? <T size={13}>Go zero: {fmt(plainZeroUs)}.</T> : null}
+                {plainZeroThem !== 0 ? <T size={13}>The other side went zero: {fmt(plainZeroThem)}.</T> : null}
+                {!isStandardRules(game.rules) ? <T size={13}>House rules: {houseRulesSummary(game.rules)}.</T> : null}
                 {dealQuotes ? (
                   <View style={{ gap: 6 }}>
                     <View style={{ borderLeftWidth: 4, borderColor: accentForSeat(game, PARTNER) ?? COLORS.ink, paddingLeft: 8 }}>
@@ -477,35 +560,78 @@ export default function Game() {
       />
 
       {game.phase === 'promise' ? (
-        <>
-          {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
-          <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
-            {canClover ? (
-              <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-                  <ItemIcon id="clover" size={22} />
-                  <T x size={13}>
-                    Use Lucky Clover ({profile.clover})
-                  </T>
-                </View>
-              </BtnS>
-            ) : null}
-            {shadesBtn}
-            {game.shades ? <Pill label="Sunglasses on — play any card this deal" open /> : null}
-            <PromisePicker
-              hand={myHand}
-              partnerPromise={game.promises[PARTNER]}
-              partnerName={first}
-              seePartnerPromise={game.seePartnerPromise}
-              opponentPromises={[
-                { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
-                { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
-              ]}
-              onConfirm={(n) => setGame(setPlayerPromise(game, n))}
-            />
-          </View>
-          <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
-        </>
+        game.rules.blindGoZero && !looked ? (
+          <>
+            {/* Blind go zero: choose before you see your cards. */}
+            <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+              <View
+                style={{
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.ink,
+                  borderRadius: 18,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  boxShadow: '0 -6px 0 rgba(29,42,68,0.18)',
+                  gap: 8,
+                }}
+              >
+                <T x size={18} accessibilityRole="header">
+                  Go zero blind?
+                </T>
+                <T size={13}>
+                  Promise zero without looking at your cards. Win none: <T x size={13}>+200</T>. Win even one:{' '}
+                  <T x size={13}>−200</T>.
+                </T>
+                <T size={12}>
+                  {game.seePartnerPromise ? `${first} promised ${game.promises[PARTNER]}` : `${first} will promise after you`}
+                  {'\n'}The other side promised {(game.promises[LEFT] ?? 0) + (game.promises[RIGHT] ?? 0)} together
+                </T>
+                <BtnP
+                  label="GO ZERO BLIND"
+                  size={13}
+                  onPress={() => {
+                    buzz('made');
+                    setGame(setPlayerPromise(game, 0, true));
+                  }}
+                  testID="go-zero-blind"
+                />
+                <BtnS label="Look at my cards" onPress={() => setLooked(true)} testID="look-at-cards" />
+              </View>
+            </View>
+            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
+          </>
+        ) : (
+          <>
+            {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
+            <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+              {canClover ? (
+                <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
+                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+                    <ItemIcon id="clover" size={22} />
+                    <T x size={13}>
+                      Use Lucky Clover ({profile.clover})
+                    </T>
+                  </View>
+                </BtnS>
+              ) : null}
+              {shadesBtn}
+              {game.shades ? <Pill label="Sunglasses on — play any card this deal" open /> : null}
+              <PromisePicker
+                hand={myHand}
+                partnerPromise={game.promises[PARTNER]}
+                partnerName={first}
+                seePartnerPromise={game.seePartnerPromise}
+                opponentPromises={[
+                  { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
+                  { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
+                ]}
+                onConfirm={(n) => setGame(setPlayerPromise(game, n))}
+              />
+            </View>
+            <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+          </>
+        )
       ) : (
         <>
           <TableScene
@@ -531,7 +657,9 @@ export default function Game() {
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap' }}>
             {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
-            <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+            {!game.rules.leadSpadesAnytime ? (
+              <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+            ) : null}
             {game.shades ? <Pill label="Sunglasses on — play any card" open /> : null}
             {shadesBtn}
             {canPeek ? (
