@@ -94,7 +94,9 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
 export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
-  const short = useWindowDimensions().height < 760;
+  const winH = useWindowDimensions().height;
+  const short = winH < 760;
+  const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -549,15 +551,20 @@ export default function Game() {
       }
     >
       <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
-      <PartnerRow
-        name={partner.name}
-        stem={partner.portrait}
-        mood={partnerMood}
-        item={profile.equip[partner.id]}
-        compact={short}
-        speaking={visibleTalk?.seat === PARTNER}
-        info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER), game.phase === 'promise' && !game.seePartnerPromise)}
-      />
+      {/* During the promise step the picker sheet covers the board at the
+          top (it states the partner's promise itself), so the partner row
+          steps aside and the hand stays on screen below the sheet. */}
+      {game.phase !== 'promise' ? (
+        <PartnerRow
+          name={partner.name}
+          stem={partner.portrait}
+          mood={partnerMood}
+          item={profile.equip[partner.id]}
+          compact={short}
+          speaking={visibleTalk?.seat === PARTNER}
+          info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+        />
+      ) : null}
 
       {game.phase === 'promise' ? (
         game.rules.blindGoZero && !looked ? (
@@ -622,6 +629,7 @@ export default function Game() {
                 partnerPromise={game.promises[PARTNER]}
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
+                compact={tiny}
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
