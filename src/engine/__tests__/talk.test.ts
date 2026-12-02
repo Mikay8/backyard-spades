@@ -211,7 +211,7 @@ describe('deal yells', () => {
 });
 
 describe('line banks', () => {
-  const castIds = [...PARTNERS.map((p) => p.id), 'nbrL', 'nbrR', 'nbr3', 'nbr4', 'nobody'];
+  const castIds = [...PARTNERS.map((p) => p.id), 'gus', 'rita', 'bea', 'ray', 'nobody'];
   it('every trigger has words for every cast member', () => {
     for (const id of castIds) {
       for (const trigger of TALK_TRIGGERS) {

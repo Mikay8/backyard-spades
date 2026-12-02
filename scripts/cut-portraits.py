@@ -41,16 +41,22 @@ CAST = {
     'grandpa.png': ('grandpa', 'strip', ((58, 90, 122), (71, 101, 131))),
     # Neighbours (opponents): Gus, Rita, Bea, Ray. Backdrop given as a colour
     # (their old painted background), drawn in the same stripes.
-    'neighborL.png': ('p-nbrL', 'strip', (45, 65, 92)),
-    'neighborR.png': ('p-nbrR', 'strip', (94, 65, 97)),
-    'neighbor3.png': ('p-nbr3', 'strip', (103, 42, 53)),
-    'neighbor4.png': ('p-nbr4', 'strip', (57, 72, 97)),
+    'gus.png': ('gus', 'strip', (45, 65, 92)),
+    'rita.png': ('rita', 'strip', (94, 65, 97)),
+    'bea.png': ('bea', 'strip', (103, 42, 53)),
+    'ray.png': ('ray', 'strip', (57, 72, 97)),
 }
 LAYOUTS = {
     'strip': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((2, 0), 'wince'), ((3, 0), 'angry')],
     'grid': [((0, 0), 'neutral'), ((1, 0), 'happy'), ((0, 1), 'wince'), ((1, 1), 'angry')],
 }
 GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2)}
+
+# Background showing through closed shapes (the fill from the edges can't
+# reach it): points inside each hole, in the source picture's per-bust cell.
+HOLES = {
+    'grandma': [(136, 453), (411, 453)],  # inside her hoop earrings
+}
 
 def require_sources(files):
     missing = [f for f in files if not os.path.exists(os.path.join(SRC, f))]
@@ -73,7 +79,7 @@ def backdrop(colour):
     return row.resize((40, 40), Image.NEAREST).resize((SIZE, SIZE), Image.NEAREST)
 
 
-def clear_bg(im):
+def clear_bg(im, holes=()):
     """Transparent background. Keeps the picture's own transparency; otherwise
     clears a white / light-grey checkerboard (or black) background reachable from the
     top and the upper sides. (Not from the bottom: white shirts run off the
@@ -94,7 +100,7 @@ def clear_bg(im):
         k = 5
     mask = Image.fromarray((cand * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(k)).copy()
     w, h = mask.size
-    seeds = [(x, 0) for x in range(w)] + [(x, y) for y in range(int(h * 0.6)) for x in (0, w - 1)]
+    seeds = [(x, 0) for x in range(w)] + [(x, y) for y in range(int(h * 0.6)) for x in (0, w - 1)] + list(holes)
     for pt in seeds:
         if mask.getpixel(pt) == 255:
             ImageDraw.floodfill(mask, pt, 128)
@@ -130,7 +136,7 @@ def cut_character(file, stem, layout, colour):
     figs = []
     for (cx, cy), mood in LAYOUTS[layout]:
         # Each bust on its own: trim the empty bottom, then clear the background.
-        cell = clear_bg(trim_bottom(src.crop((cx * cw, cy * ch, (cx + 1) * cw, (cy + 1) * ch))))
+        cell = clear_bg(trim_bottom(src.crop((cx * cw, cy * ch, (cx + 1) * cw, (cy + 1) * ch))), HOLES.get(stem, ()))
         box = cell.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
         figs.append((mood, cell.crop(box)))
     fw = max(f.width for _, f in figs)

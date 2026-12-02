@@ -329,9 +329,9 @@ describe('random opponents from the cast', () => {
     const deal = [TUTORIAL_HANDS[0], weak, TUTORIAL_HANDS[2], TUTORIAL_HANDS[3]];
     for (let seed = 1; seed <= 20; seed++) {
       // June: Loves Going Zero 5 — always goes zero on this hand.
-      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['milo', 'nbrR'], fixedHands: deal }).promises[LEFT]).toBe(0);
+      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['milo', 'rita'], fixedHands: deal }).promises[LEFT]).toBe(0);
       // Grandma: Loves Going Zero 1 — never does.
-      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['grandma', 'nbrR'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
+      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['grandma', 'rita'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
     }
   });
 });

@@ -25,6 +25,7 @@ import {
   type PartnerDef,
   xpForRank,
   currentPartnerId,
+  freePartnersAtRank,
 } from '../constants/partners';
 import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
@@ -89,7 +90,7 @@ export interface Profile {
 export const EMPTY_PROFILE: Profile = {
   xp: 0,
   coins: STARTER_COINS,
-  owned: ['grandma', 'mikayla'],
+  owned: ['mikayla'],
   favourite: null,
   gamesPlayed: 0,
   wins: 0,
@@ -104,7 +105,7 @@ export const EMPTY_PROFILE: Profile = {
   mirror: 0,
   clover: 0,
   shades: 0,
-  picked: 'grandma',
+  picked: 'mikayla',
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
@@ -170,6 +171,8 @@ export interface GameResult {
   partnerReview2: string | null;
   playerWentZeroClean: boolean;
   newlyBuyable: PartnerDef[];
+  /** Free partners who joined because this game reached their rank. */
+  newlyJoined: PartnerDef[];
   /** Difficulty the game was played at (sets the win Coins). */
   difficulty: Difficulty;
   /** House rules the game was played under (for the scorecard). */
@@ -344,7 +347,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // plus the bottomless balance.
           owned: DEV_UNLOCK_ALL
             ? ALL_PARTNER_IDS
-            : Array.from(new Set(['grandma', 'mikayla', ...(p.owned ?? [])])),
+            : Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])),
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }
@@ -431,10 +434,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const nextStats = applyGameToStats(streaked, chemInput, gain);
       const { line1, line2 } = partnerReviewLines(g, nextStats);
       const unlocked: PartnerDef[] = [];
-      // Partners whose rank gate was crossed by this game and are not yet owned.
+      const joined: PartnerDef[] = [];
+      // Partners whose rank gate was crossed by this game and are not yet
+      // owned. Free ones (Grandma) join straight away; the rest go on sale.
       for (const def of PARTNERS) {
         if (def.unlockRank > rankBefore && def.unlockRank <= rankAfter && !p.owned.includes(def.id)) {
-          unlocked.push(def);
+          (def.price === 0 ? joined : unlocked).push(def);
         }
       }
       const withPartner = p.gamesWithPartner[g.partnerId] ?? { played: 0, won: 0 };
@@ -442,6 +447,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...p,
         xp: p.xp + xpEarned,
         coins: p.coins + coinsEarned,
+        owned: joined.length ? [...p.owned, ...joined.map((d) => d.id)] : p.owned,
         gamesPlayed: p.gamesPlayed + 1,
         wins: p.wins + (won ? 1 : 0),
         gamesWithPartner: {
@@ -473,6 +479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         partnerReview2: rankAfter >= 10 ? line2 : null,
         playerWentZeroClean: g.playerWentZeroClean,
         newlyBuyable: unlocked,
+        newlyJoined: joined,
         difficulty: g.difficulty,
         rules: g.rules,
         chemistry: {

@@ -264,7 +264,7 @@ describe('AI blind zeros', () => {
         partnerId: 'grandma',
         rules: rules({ blindGoZero: true }),
         seed,
-        opponents: ['nbr4', 'nbrL'],
+        opponents: ['ray', 'gus'],
       });
       if (isBlindZero(g, LEFT)) rayBlind += 1;
       if (isBlindZero(g, RIGHT)) gusBlind += 1;

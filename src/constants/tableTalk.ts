@@ -293,7 +293,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMade: ['Made ours. Old pro delivers.'],
     oppDealMissed: ['Missed ours. I’ll adjust.'],
   },
-  nbrL: {
+  gus: {
     cutAce: ['Cut that ace, neighbor. I had to.'],
     aceSpades: ['Ace of spades! I brought it over the fence.'],
     zeroDanger: ['No no — I can’t win this one!'],
@@ -302,7 +302,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMade: ['We made ours, neighbor. Good deal.'],
     oppDealMissed: ['We missed ours. Fair and square.'],
   },
-  nbrR: {
+  rita: {
     cutAce: ['Ace cut! I saw it coming.'],
     aceSpades: ['Ace of spades! I kept the big one.'],
     zeroDanger: ['No no no — I can’t win this!'],
@@ -311,7 +311,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMade: ['We made ours. I’m pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },
-  nbr3: {
+  bea: {
     cutAce: ['Ace cut! I had that spade ready.'],
     aceSpades: ['Ace of spades! I brought the big one.'],
     zeroDanger: ['No no — I can’t win this one!'],
@@ -320,7 +320,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMade: ['We made ours. I’m pleased.'],
     oppDealMissed: ['We missed ours. Next deal, neighbor.'],
   },
-  nbr4: {
+  ray: {
     cutAce: ['Ace cut! I saw it coming.'],
     aceSpades: ['Ace of spades! I kept the big one.'],
     zeroDanger: ['No no no — I can’t win this!'],

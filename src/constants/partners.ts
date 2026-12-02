@@ -61,20 +61,6 @@ export interface PartnerDef {
 
 export const PARTNERS: PartnerDef[] = [
   {
-    id: 'grandma',
-    name: 'Grandma',
-    role: 'The Steady One',
-    quirk: 'Pearls on, cards close, never in a hurry.',
-    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
-    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
-    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
-    unlockRank: 0,
-    price: 0,
-    portrait: 'grandma',
-    skill: 'normal',
-    icon: 'i-cake',
-  },
-  {
     id: 'mikayla',
     name: 'Mikayla',
     role: 'Plays Spades Early',
@@ -87,6 +73,21 @@ export const PARTNERS: PartnerDef[] = [
     portrait: 'mikayla',
     skill: 'normal',
     icon: 'i-stache',
+  },
+  {
+    id: 'grandma',
+    name: 'Grandma',
+    role: 'The Steady One',
+    quirk: 'Pearls on, cards close, never in a hurry.',
+    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
+    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
+    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
+    // Joins for free once you reach rank 2 (no purchase).
+    unlockRank: 2,
+    price: 0,
+    portrait: 'grandma',
+    skill: 'normal',
+    icon: 'i-cake',
   },
   {
     id: 'derek',
@@ -180,13 +181,17 @@ export const PARTNERS: PartnerDef[] = [
     goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
     watchOut: 'Watch out: he costs the most, and loves going zero.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
-    unlockRank: 15,
+    unlockRank: 20,
     price: 200,
     portrait: 'grandpa',
     skill: 'expert',
     icon: 'i-clover',
   },
 ];
+
+/** Free partners join by themselves once your rank reaches theirs (Grandma at 2). */
+export const freePartnersAtRank = (rank: number): string[] =>
+  PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
 
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
  *  profiles are moved over on load, so nobody loses a partner or history. */
@@ -222,10 +227,10 @@ export const rankForXp = (xp: number): number => 1 + Math.floor(Math.max(0, xp) 
 export const xpIntoRank = (xp: number): number => Math.max(0, xp) % 100;
 export const xpToNextRank = (xp: number): number => 100 - xpIntoRank(xp);
 
-/** XP at the start of a rank (rank 1 → 0, rank 15 → 1400). Used by the
- *  dev-only rank chooser; ranks clamp to 1–15. */
+/** XP at the start of a rank (rank 1 → 0, rank 20 → 1900). Used by the
+ *  dev-only rank chooser; ranks clamp to 1–20. */
 export const xpForRank = (rank: number): number =>
-  Math.max(0, Math.min(15, Math.max(1, Math.floor(rank))) - 1) * 100;
+  Math.max(0, Math.min(20, Math.max(1, Math.floor(rank))) - 1) * 100;
 
 export interface RankAdvantage {
   rank: number;
@@ -233,12 +238,14 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
+  { rank: 2, label: 'Grandma joins the family (free)' },
   { rank: 3, label: 'Derek is ready to buy (25 Coins)' },
   { rank: 5, label: 'Kendall is ready to buy (60 Coins) + See the promise' },
   { rank: 8, label: 'Milo is ready to buy (60 Coins)' },
   { rank: 10, label: 'Sandra is ready to buy (120 Coins) + Favourite partner + partner review' },
   { rank: 12, label: 'Carol is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Mae (120 Coins) and Grandpa (200 Coins) are ready to buy + Table themes' },
+  { rank: 15, label: 'Mae is ready to buy (120 Coins) + Table themes' },
+  { rank: 20, label: 'Grandpa is ready to buy (200 Coins)' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
