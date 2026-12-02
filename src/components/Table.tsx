@@ -1,7 +1,8 @@
 // Game-table pieces — design canvas "The Card Table" / prototype table.
 // Shared by the real game and the interactive tutorial.
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, View } from 'react-native';
+import { useApp } from '../state/store';
 import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
 import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
@@ -184,16 +185,36 @@ export const TableScene: React.FC<{
 export const Hand: React.FC<{
   cards: Card[];
   large?: boolean;
+  /** One overlapped row (short screens, e.g. tutorial promise step). */
+  singleRow?: boolean;
   isLegal: (c: Card) => boolean | null;
   pulse?: (c: Card) => boolean;
   onTap: (c: Card) => void;
   disabled?: boolean;
-}> = ({ cards, large, isLegal, pulse, onTap, disabled }) => {
+}> = ({ cards, large, singleRow, isLegal, pulse, onTap, disabled }) => {
   const col = useColumnWidth();
+  const { settings } = useApp();
+  // The pointed-at card gently bounces so new players spot it.
+  const [bounce] = useState(() => new Animated.Value(0));
+  const anyPulse = pulse ? cards.some((c) => pulse(c)) : false;
+  useEffect(() => {
+    if (!anyPulse || settings.reducedMotion) {
+      bounce.setValue(0);
+      return undefined;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bounce, { toValue: -9, duration: 480, useNativeDriver: true }),
+        Animated.timing(bounce, { toValue: 0, duration: 480, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [anyPulse, bounce, settings.reducedMotion]);
   const cw = large ? 72 : 58;
   const ch = large ? 104 : 84;
   const n = cards.length;
-  const cols = n <= 7 ? n : Math.ceil(n / 2);
+  const cols = singleRow ? n : n <= 7 ? n : Math.ceil(n / 2);
   const avail = col - 32;
   const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
   const rowW = cw + (cols - 1) * step;
@@ -206,18 +227,28 @@ export const Hand: React.FC<{
         const legal = isLegal(c);
         const row = Math.floor(i / Math.max(cols, 1));
         const ci = i % Math.max(cols, 1);
+        const pointed = pulse?.(c) ?? false;
         return (
-          <View key={`${c.suit}${c.rank}`} style={{ position: 'absolute', left: x0 + ci * step, top: 6 + row * rowH }}>
+          <Animated.View
+            key={`${c.suit}${c.rank}`}
+            style={{
+              position: 'absolute',
+              left: x0 + ci * step,
+              top: 6 + row * rowH,
+              zIndex: pointed ? 2 : 1,
+              transform: [{ translateY: pointed ? bounce : 0 }],
+            }}
+          >
             <PixelCard
               card={c}
               size={large ? 'lg' : 'md'}
               dim={legal === false}
-              raised={pulse?.(c) ?? false}
-              win={pulse?.(c) ?? false}
+              raised={pointed}
+              win={pointed}
               onPress={() => onTap(c)}
               disabled={disabled}
             />
-          </View>
+          </Animated.View>
         );
       })}
     </View>

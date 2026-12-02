@@ -15,6 +15,7 @@
 import { cardBeats, legalCards, newDeck, roundWinner, type Card, type Play, type Suit } from './cards';
 import { PARTNERS, type Stats } from '../constants/partners';
 import { type Difficulty } from '../constants/difficulty';
+import { type ExtrasMode } from '../constants/houseRules';
 
 export type Skill = Difficulty;
 export type Rand = () => number;
@@ -64,6 +65,10 @@ export interface AiContext {
   ledSuit: Suit | null;
   plays: Play[];
   spadesBroken: boolean;
+  /** House rule: spades may start a round any time. */
+  leadAnytime?: boolean;
+  /** House rule: what extras cost (drives how hard Precise seats duck). */
+  extrasMode?: ExtrasMode;
   mySeat: number;
   partnerSeat: number;
   /** Current winner of the round so far (null when leading). */
@@ -210,6 +215,29 @@ export const choosePromise = (hand: Card[], who: AiPlayer | string, rand: Rand =
   return clamp(promise);
 };
 
+/**
+ * House rule: would this seat promise zero WITHOUT looking at its cards?
+ * Decided from Daredevil + skill only — never from the hand (that is the
+ * point of going blind). Only Daredevil 4–5 seats roll; better players
+ * know the odds and blind a little less, Easy seats a little more.
+ */
+export const chooseBlindZero = (who: AiPlayer | string, rand: Rand = MEDIAN): boolean => {
+  const { traits, skill } = resolve(who);
+  if (traits.lovesZero < 4) return false;
+  const base = traits.lovesZero === 5 ? 0.25 : 0.12;
+  const skillScale = skill === 'expert' ? 0.7 : skill === 'hard' ? 0.85 : skill === 'easy' ? 1.2 : 1;
+  return chance(base * skillScale, rand);
+};
+
+/** How hard a seat ducks extra rounds once its team has made its promise.
+ *  Precise (avoidsExtras) dots set the base; the house rule scales it:
+ *  double cost makes everyone careful, extras off means nobody ducks. */
+const extrasUrgency = (traits: Stats, mode: ExtrasMode | undefined): number => {
+  if (mode === 'off') return 0;
+  const base = u(traits.avoidsExtras);
+  return mode === 'double' ? Math.min(1, base + 0.35) : base;
+};
+
 // ───────────────────────────── Play
 
 const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Card => {
@@ -223,7 +251,7 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   // Expert: an opponent is going zero — lead low to make them take a round.
   if (skill === 'expert' && (ctx.zeroTargets?.length ?? 0) > 0) return lowest(side);
   // Team already made its promise and this seat avoids extras: lead low.
-  if (ctx.teamMadePromise && chance(u(traits.avoidsExtras), rand)) return lowest(legal);
+  if (ctx.teamMadePromise && chance(extrasUrgency(traits, ctx.extrasMode), rand)) return lowest(legal);
 
   // In Sync: your partner is going zero — lead a sure winner yourself so
   // they can duck under it instead of being forced to take the round.
@@ -300,8 +328,8 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
     return loses.length > 0 ? highest(loses) : lowest(legal);
   }
 
-  // Avoids Extras: team promise made → duck.
-  if (ctx.teamMadePromise && chance(u(traits.avoidsExtras), rand)) return discard;
+  // Avoids Extras: team promise made → duck (harder when extras cost double).
+  if (ctx.teamMadePromise && chance(extrasUrgency(traits, ctx.extrasMode), rand)) return discard;
 
   // Won't Steal Your Win: partner has it covered → usually play low.
   if (partnerWinning) {
@@ -332,7 +360,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
 export const chooseCard = (who: AiPlayer | string, ctx: AiContext, rand: Rand = MEDIAN): AiChoice => {
   const p = resolve(who);
-  const legal = legalCards(ctx.hand, ctx.ledSuit, ctx.spadesBroken);
+  const legal = legalCards(ctx.hand, ctx.ledSuit, ctx.spadesBroken, ctx.leadAnytime ?? false);
   const leading = ctx.ledSuit === null || ctx.plays.length === 0;
   let card: Card;
   if (p.skill === 'easy' && !ctx.goingZero && chance(0.25, rand)) {

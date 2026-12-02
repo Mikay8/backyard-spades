@@ -9,12 +9,19 @@ import { Lock } from '../components/PartnerCard';
 import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
+import { EXPERIENCE_LEVELS } from '../constants/experience';
+import { type ExtrasMode } from '../constants/houseRules';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
 const GAME_LENGTHS = [
   { id: 'quick', label: 'Quick — 250' },
   { id: 'classic', label: 'Classic — 500' },
+] as const;
+const EXTRAS_COSTS = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'double', label: 'Double' },
+  { id: 'off', label: 'Don’t cost' },
 ] as const;
 const TABLE_THEMES = [
   { id: 'check', label: 'Picnic Check' },
@@ -166,6 +173,47 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
   );
 };
 
+/** Experience: the level from the welcome screen. Picking one resets your
+ *  difficulty choice to that level's starting difficulty. */
+const ExperiencePicker: React.FC = () => {
+  const { profile, setExperience } = useApp();
+  return (
+    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
+      <T x size={15}>
+        Experience
+      </T>
+      <T size={12}>How much Spades you’ve played. It sets your starting difficulty below.</T>
+      {EXPERIENCE_LEVELS.map((e) => {
+        const on = e.id === profile.experience;
+        return (
+          <Pressable
+            key={e.id}
+            onPress={() => setExperience(e.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${e.label}. ${e.blurb}`}
+            style={{
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 8,
+              backgroundColor: on ? COLORS.sun : COLORS.paper,
+              boxShadow: on ? undefined : `0 3px 0 ${COLORS.ink}`,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+            }}
+          >
+            <T x size={15}>
+              {e.label}
+              {on ? ' ✓' : ''}
+            </T>
+            <T size={12}>{e.blurb}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
 /** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
 const DifficultyPicker: React.FC = () => {
   const { settings, updateSettings, rank } = useApp();
@@ -306,7 +354,44 @@ export default function Settings() {
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.gameLength === 'quick' ? 'Quick: first to 250 wins — about half as many deals.' : 'Classic: first to 500 wins.'} Applies to your next game.
       </T>
+      <ExperiencePicker />
       <DifficultyPicker />
+
+      <H t="House rules" />
+      <T size={12} style={{ paddingBottom: 6 }}>
+        Your table, your rules. Everyone plays by them — your partner and the other side too. Applies to your next game.
+      </T>
+      <Toggle
+        label="Lead spades anytime"
+        sub="Spades can start a round any time"
+        value={settings.houseRules.leadSpadesAnytime}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, leadSpadesAnytime: v } })}
+      />
+      <Choice
+        t="Extras cost"
+        options={EXTRAS_COSTS}
+        value={settings.houseRules.extras}
+        onPick={(id) => updateSettings({ houseRules: { ...settings.houseRules, extras: id as ExtrasMode } })}
+      />
+      <T size={12} style={{ paddingBottom: 6 }}>
+        {settings.houseRules.extras === 'double'
+          ? 'Every 10 extras costs 200 instead of 100.'
+          : settings.houseRules.extras === 'off'
+            ? 'Extras don’t cost anything — win as many rounds as you like.'
+            : 'Every 10 extras costs 100, like always.'}
+      </T>
+      <Toggle
+        label="Blind go zero"
+        sub="Promise zero before seeing your cards — +200 or −200. Big swing in a Quick game!"
+        value={settings.houseRules.blindGoZero}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, blindGoZero: v } })}
+      />
+      <Toggle
+        label="First round: 2 of clubs starts"
+        sub="The 2 of clubs starts the first round"
+        value={settings.houseRules.firstRoundClub}
+        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, firstRoundClub: v } })}
+      />
 
       <H t="Sound" />
       <Toggle label="Sound" sub="Mutes all music and sound effects" value={settings.sound} onChange={(v) => updateSettings({ sound: v })} />

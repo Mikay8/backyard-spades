@@ -36,6 +36,8 @@ export interface CompletedRoundContext {
   /** The four plays of the finished round, in play order. */
   plays: Play[];
   promises: (number | null)[];
+  /** Seats that promised zero blind this deal (house rule). */
+  blindZeros?: boolean[];
   /** Rounds won per seat AFTER this round. */
   wonRounds: number[];
   roundIndex: number;
@@ -47,18 +49,24 @@ export interface CompletedRoundContext {
  *  of spades, or a zero saved or busted. */
 export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | null => {
   const { plays, promises, wonRounds, roundIndex } = ctx;
+  const blind = ctx.blindZeros ?? [];
   const out: TalkEvent[] = [];
   const add = (seat: number, trigger: TalkTrigger, priority: number) => out.push({ seat, trigger, priority, roundIndex });
   // The moments themselves live in roundEvents (shared with the chemistry
-  // stats); here each one becomes a yell with its priority.
+  // stats); here each one becomes a yell with its priority. A blind zero
+  // (house rule) yells its own louder flavor of the zero moments.
   for (const e of detectRoundEvents(plays, promises, wonRounds)) {
     switch (e.kind) {
       case 'zeroBusted':
-        add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'zeroBustedYou' : 'zeroBusted', 100);
+        if (blind[e.seat]) add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'blindZeroBustedYou' : 'blindZeroBusted', 102);
+        else add(e.seat === YOU ? PARTNER : e.seat, e.seat === YOU ? 'zeroBustedYou' : 'zeroBusted', 100);
         break;
-      case 'zeroSaved':
-        add(e.zeroSeat === YOU ? PARTNER : (e.zeroSeat ?? e.seat), e.zeroSeat === YOU ? 'zeroSavedYou' : 'zeroSaved', 90);
+      case 'zeroSaved': {
+        const z = e.zeroSeat ?? e.seat;
+        if (blind[z]) add(z === YOU ? PARTNER : z, z === YOU ? 'blindZeroSavedYou' : 'blindZeroSaved', 92);
+        else add(z === YOU ? PARTNER : z, z === YOU ? 'zeroSavedYou' : 'zeroSaved', 90);
         break;
+      }
       case 'steal':
         add(PARTNER, 'steal', 80);
         break;
@@ -83,6 +91,8 @@ export interface LivePlaysContext {
   /** Cards on the table right now (1–3; the round is still going). */
   plays: Play[];
   promises: (number | null)[];
+  /** Seats that promised zero blind this deal (house rule). */
+  blindZeros?: boolean[];
   wonRounds: number[];
   roundIndex: number;
 }
@@ -94,10 +104,17 @@ export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
   const out: TalkEvent[] = [];
   const winning = roundWinner(plays);
   if (promises[winning] === 0 && wonRounds[winning] === 0) {
+    const isBlind = ctx.blindZeros?.[winning] === true;
     out.push({
       seat: winning === YOU ? PARTNER : winning,
-      trigger: winning === YOU ? 'zeroDangerYou' : 'zeroDanger',
-      priority: 85,
+      trigger: isBlind
+        ? winning === YOU
+          ? 'blindZeroDangerYou'
+          : 'blindZeroDanger'
+        : winning === YOU
+          ? 'zeroDangerYou'
+          : 'zeroDanger',
+      priority: isBlind ? 87 : 85,
       roundIndex,
     });
   }
@@ -112,11 +129,16 @@ export interface DealTalk {
 
 /** The two quote lines for the deal-score sheet. */
 export const dealTalk = (deal: DealResult, wonRounds: number[]): DealTalk => {
+  const partnerBlind = deal.blindZeros?.[PARTNER] === true;
   const partnerTrigger: TalkTrigger =
     deal.partnerPromise === 0
       ? deal.partnerWon === 0
-        ? 'zeroMade'
-        : 'zeroBusted'
+        ? partnerBlind
+          ? 'blindZeroMade'
+          : 'zeroMade'
+        : partnerBlind
+          ? 'blindZeroBusted'
+          : 'zeroBusted'
       : deal.usWon >= deal.usPromise
         ? 'dealMade'
         : deal.usPromise - deal.usWon === 1
@@ -139,6 +161,9 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'aceSpadesYou':
     case 'zeroSaved':
     case 'zeroSavedYou':
+    case 'blindZeroSaved':
+    case 'blindZeroSavedYou':
+    case 'blindZeroMade':
     case 'dealMade':
     case 'zeroMade':
     case 'oppDealMade':
@@ -149,6 +174,10 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'zeroDangerYou':
     case 'zeroBusted':
     case 'zeroBustedYou':
+    case 'blindZeroDanger':
+    case 'blindZeroDangerYou':
+    case 'blindZeroBusted':
+    case 'blindZeroBustedYou':
     case 'dealMissedClose':
     case 'dealMissed':
     case 'oppDealMissed':

@@ -189,6 +189,8 @@ describe('deal yells', () => {
     themExtras: 0,
     goZeroDeltaUs: 0,
     goZeroDeltaThem: 0,
+    seatWon: [4, 2, 3, 2],
+    blindZeros: [false, false, false, false],
     partnerPromise: 3,
     partnerWon: 3,
     ...over,

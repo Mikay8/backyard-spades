@@ -39,6 +39,8 @@ import {
   type PartnerStatsRecord,
 } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
+import { DEFAULT_HOUSE_RULES, mergeHouseRules, type HouseRules } from '../constants/houseRules';
+import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -65,6 +67,10 @@ export interface Profile {
   partnerStats: Record<string, PartnerStatsRecord>;
   lastGame: LastGame | null;
   tutorialDone: boolean;
+  /** The welcome screen has been through (first run only). */
+  welcomed: boolean;
+  /** Experience level picked on the welcome screen (sets starting difficulty). */
+  experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
   items: Record<string, boolean>;
   /** Equipped item per partner (partnerId → itemId). One item per partner. */
@@ -90,6 +96,8 @@ export const EMPTY_PROFILE: Profile = {
   partnerStats: {},
   lastGame: null,
   tutorialDone: false,
+  welcomed: false,
+  experience: null,
   items: {},
   equip: {},
   mirror: 0,
@@ -126,6 +134,8 @@ export interface Settings {
   gameLength: 'quick' | 'classic';
   /** Difficulty you chose. You never play below your rank's minimum (effectiveDifficulty). */
   difficulty: Difficulty;
+  /** House rules: table preferences, snapshotted into each game at start. */
+  houseRules: HouseRules;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -142,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardBack: 'check',
   gameLength: 'quick',
   difficulty: 'easy',
+  houseRules: DEFAULT_HOUSE_RULES,
 };
 
 export interface GameResult {
@@ -160,6 +171,8 @@ export interface GameResult {
   newlyBuyable: PartnerDef[];
   /** Difficulty the game was played at (sets the win Coins). */
   difficulty: Difficulty;
+  /** House rules the game was played under (for the scorecard). */
+  rules: HouseRules;
   /** Chemistry earned with this partner, for the result screen. */
   chemistry: {
     from: number;
@@ -214,6 +227,10 @@ interface AppContextValue {
   setFavourite: (partnerId: string | null) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   markTutorialDone: () => void;
+  /** Finish the welcome screen: record experience, set starting difficulty. */
+  completeWelcome: (experience: ExperienceLevel) => void;
+  /** Change experience later (Settings) — also resets the difficulty choice. */
+  setExperience: (experience: ExperienceLevel) => void;
   resetAll: () => void;
   /** Buy a Shed item. Returns false when short of Coins. */
   buyItem: (itemId: string) => boolean;
@@ -303,6 +320,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           items,
           equip,
           partnerStats,
+          // Players from before the welcome screen existed skip it.
+          welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
@@ -313,7 +332,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }
-      if (s) setSettings({ ...DEFAULT_SETTINGS, ...s });
+      if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
       setLoaded(true);
     })();
   }, []);
@@ -348,6 +367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
+          rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
           chemistryLevel: chemistryLevel(chem),
@@ -438,6 +458,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         playerWentZeroClean: g.playerWentZeroClean,
         newlyBuyable: unlocked,
         difficulty: g.difficulty,
+        rules: g.rules,
         chemistry: {
           from: prevStats.chemistry,
           to: nextStats.chemistry,
@@ -488,6 +509,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const p = profileRef.current;
     saveProfile({ ...p, tutorialDone: true });
   }, [saveProfile]);
+
+  const completeWelcome = useCallback(
+    (experience: ExperienceLevel) => {
+      const p = profileRef.current;
+      saveProfile({ ...p, welcomed: true, experience });
+      updateSettings({ difficulty: difficultyForExperience(experience) });
+    },
+    [saveProfile, updateSettings],
+  );
+
+  const setExperience = useCallback(
+    (experience: ExperienceLevel) => {
+      const p = profileRef.current;
+      saveProfile({ ...p, experience });
+      updateSettings({ difficulty: difficultyForExperience(experience) });
+    },
+    [saveProfile, updateSettings],
+  );
 
   const buyItem = useCallback(
     (itemId: string): boolean => {
@@ -593,6 +632,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setFavourite,
       updateSettings,
       markTutorialDone,
+      completeWelcome,
+      setExperience,
       resetAll,
       buyItem,
       equipItem,
@@ -603,7 +644,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRank,
       setPicked,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
