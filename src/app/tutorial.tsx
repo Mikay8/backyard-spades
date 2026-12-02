@@ -94,6 +94,8 @@ export default function Tutorial() {
   const [taught, setTaught] = useState<ReadonlySet<CoachTerm>>(new Set(['partner']));
   const [pausing, setPausing] = useState(false);
   const [bottomH, setBottomH] = useState(280);
+  const [bubbleH, setBubbleH] = useState(170);
+  const winH = useWindowDimensions().height;
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pauseGameRef = useRef<GameState | null>(null);
 
@@ -259,16 +261,10 @@ export default function Tutorial() {
     { label: 'You', left: 168, top: 206, open: true },
   ];
 
-  const coachBubble = stage !== 'scoring' ? (
-    <View
-      pointerEvents="box-none"
-      style={{
-        position: 'absolute',
-        left: 12,
-        right: 12,
-        bottom: bottomH + (stage === 'promise' ? 8 : 100),
-      }}
-    >
+  // On short screens the promise step scrolls, so the bubble sits in the
+  // flow (above the hand) instead of floating over the cards.
+  const bubbleInFlow = stage === 'promise' && winH < 760;
+  const bubbleBox = (
       <View
         style={{
           backgroundColor: COLORS.note,
@@ -305,25 +301,42 @@ export default function Tutorial() {
         ) : null}
         {pausing ? <AnimatedContinue reducedMotion={settings.reducedMotion} onPress={endPause} /> : null}
       </View>
+  );
+  const coachBubble = stage !== 'scoring' && !bubbleInFlow ? (
+    <View
+      pointerEvents="box-none"
+      onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)}
+      style={{
+        position: 'absolute',
+        left: 12,
+        right: 12,
+        // Float above the hand, but never slide off the top on short screens.
+        bottom: Math.min(bottomH + (stage === 'promise' ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
+      }}
+    >
+      {bubbleBox}
     </View>
   ) : null;
+  const tiny = winH < 620;
 
   return (
-    <Screen scroll={stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
+    <Screen scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
       <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
-      <PartnerRow
-        name="Grandma"
-        stem="grandma"
-        mood={mood}
-        compact={short || stage === 'promise'}
-        info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
-      />
+      {stage !== 'promise' ? (
+        <PartnerRow
+          name="Grandma"
+          stem="grandma"
+          mood={mood}
+          compact={short}
+          info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
+        />
+      ) : null}
       <TableScene
         left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, stage === 'play' && game.turnSeat === LEFT && !pausing)}
         right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
         plays={displayPlays}
         winnerSeat={winnerSeat}
-        maxH={stage === 'promise' ? 120 : short ? 190 : undefined}
+        maxH={stage === 'promise' ? 90 : tiny ? 110 : short ? 150 : undefined}
       >
         {stage === 'intro' ? (
           <>
@@ -335,20 +348,21 @@ export default function Tutorial() {
         ) : null}
       </TableScene>
 
+      {bubbleInFlow ? <View style={{ marginHorizontal: 12, marginTop: 8 }}>{bubbleBox}</View> : null}
       <View style={{ flex: 1 }} />
       {stage !== 'promise' ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
           <Pill label={stage === 'play' || stage === 'scoring' ? coachTracker(game) : 'Spades beat everything'} />
-          <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+          {!tiny ? <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} /> : null}
         </View>
       ) : null}
       <View
         onLayout={(e) => setBottomH(e.nativeEvent.layout.height)}
-        style={{ justifyContent: 'flex-end', paddingBottom: 12, gap: 6 }}
+        style={{ justifyContent: 'flex-end', paddingBottom: 36, gap: 6 }}
       >
         {stage === 'promise' ? (
           <View>
-            <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => {}} disabled />
+            <Hand cards={myHand} large={settings.cardSize === 'large'} singleRow={short} isLegal={() => null} onTap={() => {}} disabled />
             <View style={{ marginHorizontal: 12, marginTop: 2 }}>
               <PromisePicker
                 hand={myHand}
