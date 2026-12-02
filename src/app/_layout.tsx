@@ -71,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="family" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="result" />
+          <Stack.Screen name="survey" />
           <Stack.Screen name="+not-found" />
         </Stack>
         </AudioProvider>

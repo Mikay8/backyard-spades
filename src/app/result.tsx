@@ -2,7 +2,7 @@
 // wince), final score, deal-by-deal rows, partner review, rank-up banner,
 // Coins + XP, unlock card, Play Again / Home / Share sheet.
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
@@ -10,18 +10,35 @@ import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT } from '../constants/theme';
 import { partnerById, xpIntoRank } from '../constants/partners';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
+import { SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Result() {
-  const { result, lastResult, profile } = useApp();
+  const { result, lastResult, profile, surveyState, recordSurveyPromptShown } = useApp();
   const [share, setShare] = useState(false);
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [surveyDismissed, setSurveyDismissed] = useState(false);
   const res = result ?? lastResult;
   const readOnly = result === null;
+  // Survey prompt: due-ness is settled once when a fresh result lands
+  // (recording the ask starts the snooze, which would otherwise hide the
+  // card the moment it is counted). Completing or skipping the survey
+  // sets doneVersion, which hides the card when the player comes back.
+  const [surveyDue] = useState(
+    () => result !== null && shouldShowSurveyPrompt(surveyState, profile.gamesPlayed, new Date()),
+  );
+  const surveyRecorded = useRef(false);
+  useEffect(() => {
+    if (surveyDue && !surveyRecorded.current) {
+      surveyRecorded.current = true;
+      recordSurveyPromptShown();
+    }
+  }, [surveyDue, recordSurveyPromptShown]);
+  const showSurveyPrompt = surveyDue && !surveyDismissed && surveyState.doneVersion < SURVEY_VERSION;
 
   const p = partnerById(res?.partnerId ?? 'grandma');
   const lastDeal = res?.deals[res.deals.length - 1];
@@ -262,6 +279,21 @@ export default function Result() {
         </Panel>
       ) : null}
       {readOnly ? <Note>This is your last game’s scorecard.</Note> : null}
+
+      {showSurveyPrompt ? (
+        <Panel style={{ padding: 14, borderColor: COLORS.tomato, boxShadow: `0 4px 0 ${COLORS.tomato}` }}>
+          <T x size={16}>
+            Got 30 seconds?
+          </T>
+          <T size={14} style={{ marginTop: 4 }}>
+            Tell us how the family plays. A few quick taps, totally anonymous — it helps us decide what to build next.
+          </T>
+          <View style={{ marginTop: 10 }}>
+            <BtnP label="SURE, ASK ME" size={12} onPress={() => router.push('/survey')} testID="survey-prompt-sure" />
+          </View>
+          <BtnS label="Not now" onPress={() => setSurveyDismissed(true)} testID="survey-prompt-not-now" />
+        </Panel>
+      ) : null}
 
       {!readOnly ? (
         <BtnP label="PLAY AGAIN" onPress={() => router.push({ pathname: '/pick', params: { partner: res.partnerId } })} testID="play-again" />
