@@ -10,7 +10,7 @@ import { BtnP, T, usePalette } from './ui';
 import { useHaptics } from '../feedback/haptics';
 import { useApp } from '../state/store';
 
-const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean; pulse?: boolean }> = ({ n, on, onPress, hint, pulse }) => {
+const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean; pulse?: boolean; size?: number }> = ({ n, on, onPress, hint, pulse, size = 42 }) => {
   const pal = usePalette();
   const [scale] = useState(() => new Animated.Value(1));
   const pulsing = !!pulse && !on;
@@ -36,8 +36,8 @@ const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolea
       accessibilityLabel={`Promise ${n} rounds`}
       accessibilityState={{ selected: on }}
       style={{
-        width: 42,
-        height: 42,
+        width: size,
+        height: size,
         borderWidth: 3,
         borderColor: hint && !on ? pal.tomato : COLORS.ink,
         backgroundColor: on ? pal.tomato : COLORS.paper,
@@ -72,7 +72,10 @@ export const PromisePicker: React.FC<{
   pulseSuggested?: boolean;
   /** Tutorial coaching line shown in place of the computed help. */
   helpOverride?: string;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided, pulseSuggested }) => {
+  /** Tiny screens: smaller numbers and tighter spacing so the confirm
+      button stays on screen. */
+  compact?: boolean;
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided, pulseSuggested, compact }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -106,22 +109,22 @@ export const PromisePicker: React.FC<{
         borderWidth: 4,
         borderColor: COLORS.ink,
         borderRadius: 18,
-        paddingVertical: 12,
+        paddingVertical: compact ? 8 : 12,
         paddingHorizontal: 14,
         boxShadow: '0 -6px 0 rgba(29,42,68,0.18)',
-        gap: 6,
+        gap: compact ? 3 : 6,
       }}
     >
-      <T x size={18} accessibilityRole="header">
+      <T x size={compact ? 16 : 18} accessibilityRole="header">
         How many rounds will you win?
       </T>
-      <T size={12}>
+      <T size={compact ? 11 : 12}>
         {partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}
         {'\n'}The other side promised {otherSide} together
       </T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>
         {Array.from({ length: 13 }).map((_, i) => (
-          <Num key={i + 1} n={i + 1} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
+          <Num key={i + 1} n={i + 1} size={compact ? 32 : 42} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
         ))}
       </View>
       <Pressable
@@ -130,7 +133,7 @@ export const PromisePicker: React.FC<{
         accessibilityLabel="Go zero — win zero rounds"
         accessibilityState={{ selected: picked === 0 }}
         style={{
-          height: 40,
+          height: compact ? 34 : 40,
           borderWidth: 3,
           borderStyle: 'dashed',
           borderColor: COLORS.ink,
@@ -141,14 +144,14 @@ export const PromisePicker: React.FC<{
           marginTop: 2,
         }}
       >
-        <T x size={14} color={picked === 0 ? '#fff' : COLORS.ink}>
+        <T x size={compact ? 12 : 14} color={picked === 0 ? '#fff' : COLORS.ink}>
           Go zero — win zero rounds
         </T>
       </Pressable>
-      <T x size={13} style={{ minHeight: 34 }}>
+      <T x size={compact ? 12 : 13} style={{ minHeight: compact ? 20 : 34 }}>
         {help}
       </T>
-      {team !== null ? <T size={13}>Together you promised {team}</T> : null}
+      {team !== null ? <T size={compact ? 12 : 13}>Together you promised {team}</T> : null}
       <BtnP
         label={picked === null ? 'Pick a number' : picked === 0 ? 'Go zero' : `Promise ${picked}`}
         size={13}
