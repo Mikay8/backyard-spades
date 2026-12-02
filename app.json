@@ -20,6 +20,9 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "game.backyardspades.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
       "icon": "./assets/icon.png",
       "supportsTablet": false
     },
