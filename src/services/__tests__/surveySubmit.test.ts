@@ -26,8 +26,8 @@ const input = (over: Partial<SurveyContextInput> = {}): SurveyContextInput => ({
   rank: 6,
   gamesPlayed: 14,
   wins: 8,
-  gamesWithPartner: { grandma: { played: 4, won: 2 }, june: { played: 10, won: 6 } },
-  chemistryByPartner: { grandma: 12, june: 55 },
+  gamesWithPartner: { grandma: { played: 4, won: 2 }, milo: { played: 10, won: 6 } },
+  chemistryByPartner: { grandma: 12, milo: 55 },
   difficulty: 'easy',
   gameLength: 'quick',
   houseRules: DEFAULT_HOUSE_RULES,
@@ -37,8 +37,8 @@ const input = (over: Partial<SurveyContextInput> = {}): SurveyContextInput => ({
 
 const ANSWERS: SurveyAnswers = {
   q1_partner_smart: 'Sharp — they play like a real partner',
-  q5_build_next: ['A coach who explains good moves', 'Jokers as the top spades'],
-  q8_change_text: 'More yelling, please',
+  q7_build_next: ['A coach who explains good moves', 'Jokers as the top spades'],
+  q10_change_text: 'More yelling, please',
 };
 
 describe('context assembly', () => {
@@ -68,7 +68,7 @@ describe('context assembly', () => {
     // Rank 6's floor is Normal, so an Easy choice still reports Normal.
     expect(ctx.difficulty).toBe('Normal');
     expect(ctx.game_length).toBe('Quick');
-    expect(ctx.most_played_partner).toBe('Auntie June');
+    expect(ctx.most_played_partner).toBe('Milo');
     expect(ctx.chemistry_level).toBe('In Sync');
     expect(ctx.house_rules).toBe('standard');
     expect(ctx.install_id).toBe('install-123');
@@ -83,8 +83,8 @@ describe('context assembly', () => {
 
   it('most-played partner: most games wins, ties keep roster order, none before any game', () => {
     expect(mostPlayedPartnerId({})).toBeNull();
-    expect(mostPlayedPartnerId({ june: { played: 3, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('grandma');
-    expect(mostPlayedPartnerId({ june: { played: 4, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('june');
+    expect(mostPlayedPartnerId({ milo: { played: 3, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('grandma');
+    expect(mostPlayedPartnerId({ milo: { played: 4, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('milo');
     const fresh = buildSurveyContext(input({ gamesWithPartner: {}, gamesPlayed: 0, wins: 0 }), 'x');
     expect(fresh.most_played_partner).toBe('none');
     expect(fresh.win_rate_bucket).toBe('no games');
@@ -96,8 +96,39 @@ describe('payload', () => {
     const payload = buildSurveyPayload(ANSWERS, buildSurveyContext(input(), 'id-1'));
     expect(payload.token).toBe(SURVEY_TOKEN);
     expect(payload.answers.q1_partner_smart).toBe('Sharp — they play like a real partner');
-    expect(payload.answers.q5_build_next).toEqual(['A coach who explains good moves', 'Jokers as the top spades']);
-    expect(payload.answers.q3_cards_fair).toBeUndefined();
+    expect(payload.answers.q7_build_next).toEqual(['A coach who explains good moves', 'Jokers as the top spades']);
+    expect(payload.answers.q4_cards_fair).toBeUndefined();
+  });
+
+  it('a fully answered survey carries all ten answer keys the spreadsheet expects', () => {
+    const full: SurveyAnswers = {
+      q1_partner_smart: 'Fine most of the time',
+      q2_steal_feel: 'A little annoying, but fine',
+      q3_personality_bars: 'Mostly',
+      q4_cards_fair: 'Yes, fair',
+      q5_challenge: 'Just right',
+      q6_difficulty_accurate: 'Mostly, with the odd surprise',
+      q7_build_next: ['A Daily Deal — same cards for everyone, every day'],
+      q8_knew_spades: 'No — I learned here',
+      q9_pay_preference: 'One payment to unlock everything',
+      q10_change_text: 'More table talk, please',
+    };
+    const payload = buildSurveyPayload(full, buildSurveyContext(input(), 'id-1'));
+    expect(Object.keys(payload.answers).sort()).toEqual(
+      [
+        'q1_partner_smart',
+        'q2_steal_feel',
+        'q3_personality_bars',
+        'q4_cards_fair',
+        'q5_challenge',
+        'q6_difficulty_accurate',
+        'q7_build_next',
+        'q8_knew_spades',
+        'q9_pay_preference',
+        'q10_change_text',
+      ].sort(),
+    );
+    expect(payload.answers).toEqual(full);
   });
 });
 
@@ -137,12 +168,12 @@ describe('POST to the Apps Script', () => {
 });
 
 describe('queue', () => {
-  const mk = (n: number): SurveyPayload => buildSurveyPayload({ q8_change_text: `note ${n}` }, buildSurveyContext(input(), 'id-1'));
+  const mk = (n: number): SurveyPayload => buildSurveyPayload({ q10_change_text: `note ${n}` }, buildSurveyContext(input(), 'id-1'));
 
   it('drains oldest-first and clears on success', async () => {
     const sent: string[] = [];
     const { remaining, sent: count } = await drainSurveyQueue([mk(1), mk(2)], async (p) => {
-      sent.push(p.answers.q8_change_text ?? '');
+      sent.push(p.answers.q10_change_text ?? '');
       return true;
     });
     expect(sent).toEqual(['note 1', 'note 2']);
@@ -151,9 +182,9 @@ describe('queue', () => {
   });
 
   it('stops at the first failure and keeps the rest queued', async () => {
-    const { remaining, sent } = await drainSurveyQueue([mk(1), mk(2), mk(3)], async (p) => p.answers.q8_change_text === 'note 1');
+    const { remaining, sent } = await drainSurveyQueue([mk(1), mk(2), mk(3)], async (p) => p.answers.q10_change_text === 'note 1');
     expect(sent).toBe(1);
-    expect(remaining.map((p) => p.answers.q8_change_text)).toEqual(['note 2', 'note 3']);
+    expect(remaining.map((p) => p.answers.q10_change_text)).toEqual(['note 2', 'note 3']);
   });
 });
 
@@ -170,7 +201,7 @@ describe('submit + storage', () => {
     expect(store.installId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(store.queue[0].context.install_id).toBe(store.installId);
 
-    const again = await submitSurvey({ q4_challenge: 'Too hard' }, input(), async () => false);
+    const again = await submitSurvey({ q5_challenge: 'Too hard' }, input(), async () => false);
     expect(again.installId).toBe(store.installId);
     expect(again.queue).toHaveLength(2);
   });

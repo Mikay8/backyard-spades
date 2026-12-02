@@ -7,6 +7,7 @@ import {
   SURVEY_PROMPT_AFTER_GAMES,
   SURVEY_QUESTIONS,
   SURVEY_SNOOZE_MS,
+  SURVEY_TEXT_MAX,
   SURVEY_VERSION,
   currentSurveyState,
   recordSurveyAsk,
@@ -22,30 +23,55 @@ const NOW = new Date('2026-12-02T12:00:00Z');
 const state = (over: Partial<SurveyState>): SurveyState => ({ ...EMPTY_SURVEY_STATE, ...over });
 
 describe('question set', () => {
-  it('has 7 tap questions then the optional text question, keys in order', () => {
+  it('has 9 tap questions then the optional text question, keys in order', () => {
     expect(SURVEY_QUESTIONS.map((q) => q.key)).toEqual([
       'q1_partner_smart',
       'q2_steal_feel',
-      'q3_cards_fair',
-      'q4_challenge',
-      'q5_build_next',
-      'q6_knew_spades',
-      'q7_pay_preference',
-      'q8_change_text',
+      'q3_personality_bars',
+      'q4_cards_fair',
+      'q5_challenge',
+      'q6_difficulty_accurate',
+      'q7_build_next',
+      'q8_knew_spades',
+      'q9_pay_preference',
+      'q10_change_text',
     ]);
     const last = SURVEY_QUESTIONS[SURVEY_QUESTIONS.length - 1];
     expect(last.textInput).toBe(true);
     expect(last.options).toBeUndefined();
   });
 
-  it('every tap question has at least two options and Q5 allows two picks', () => {
+  it('every tap question has at least two options and Q7 allows two picks', () => {
     for (const q of SURVEY_QUESTIONS) {
       if (q.textInput) continue;
       expect((q.options ?? []).length).toBeGreaterThanOrEqual(2);
     }
-    const q5 = SURVEY_QUESTIONS.find((q) => q.key === 'q5_build_next');
-    expect(q5?.multi).toBe(2);
-    expect(q5?.options).toHaveLength(6);
+    const q7 = SURVEY_QUESTIONS.find((q) => q.key === 'q7_build_next');
+    expect(q7?.multi).toBe(2);
+    expect(q7?.options).toHaveLength(6);
+  });
+
+  it('asks whether partners play like their bars and whether difficulty levels feel accurate', () => {
+    const bars = SURVEY_QUESTIONS.find((q) => q.key === 'q3_personality_bars');
+    expect(bars?.text).toBe('Do partners play the way their personality bars suggest?');
+    expect(bars?.options).toEqual([
+      'Yes — each one feels different',
+      'Mostly',
+      'Not really — they play alike',
+      "I don't pay attention to the bars",
+    ]);
+    const accuracy = SURVEY_QUESTIONS.find((q) => q.key === 'q6_difficulty_accurate');
+    expect(accuracy?.text).toBe('Do the difficulty levels feel accurate?');
+    expect(accuracy?.options).toEqual([
+      'Yes — harder levels really play harder',
+      'Mostly, with the odd surprise',
+      'Not really — they feel about the same',
+      "I haven't tried other levels",
+    ]);
+  });
+
+  it('gives the written answer room: 280 characters', () => {
+    expect(SURVEY_TEXT_MAX).toBe(280);
   });
 
   it('stays in plain language — no bid/trick/bag/nil anywhere', () => {
@@ -55,9 +81,10 @@ describe('question set', () => {
 });
 
 describe('prompt timing', () => {
-  it('waits for the 3rd finished game', () => {
-    expect(shouldShowSurveyPrompt(state({}), SURVEY_PROMPT_AFTER_GAMES - 1, NOW)).toBe(false);
-    expect(shouldShowSurveyPrompt(state({}), SURVEY_PROMPT_AFTER_GAMES, NOW)).toBe(true);
+  it('waits for the 2nd finished game', () => {
+    expect(SURVEY_PROMPT_AFTER_GAMES).toBe(2);
+    expect(shouldShowSurveyPrompt(state({}), 1, NOW)).toBe(false);
+    expect(shouldShowSurveyPrompt(state({}), 2, NOW)).toBe(true);
     expect(shouldShowSurveyPrompt(state({}), 40, NOW)).toBe(true);
   });
 
@@ -66,13 +93,13 @@ describe('prompt timing', () => {
     expect(asked.asks).toBe(1);
     expect(Date.parse(asked.snoozeUntil ?? '') - NOW.getTime()).toBe(SURVEY_SNOOZE_MS);
     // During the snooze: hidden. After it: the second (last) ask.
-    expect(shouldShowSurveyPrompt(asked, 3, new Date(NOW.getTime() + SURVEY_SNOOZE_MS - 1))).toBe(false);
+    expect(shouldShowSurveyPrompt(asked, 2, new Date(NOW.getTime() + SURVEY_SNOOZE_MS - 1))).toBe(false);
     const afterSnooze = new Date(NOW.getTime() + SURVEY_SNOOZE_MS);
-    expect(shouldShowSurveyPrompt(asked, 3, afterSnooze)).toBe(true);
+    expect(shouldShowSurveyPrompt(asked, 2, afterSnooze)).toBe(true);
     const askedTwice = recordSurveyAsk(asked, afterSnooze);
     expect(askedTwice.asks).toBe(SURVEY_MAX_ASKS);
     const muchLater = new Date(NOW.getTime() + 90 * 24 * 60 * 60 * 1000);
-    expect(shouldShowSurveyPrompt(askedTwice, 3, muchLater)).toBe(false);
+    expect(shouldShowSurveyPrompt(askedTwice, 2, muchLater)).toBe(false);
   });
 
   it('completing or skipping ends prompts for this version', () => {
@@ -92,11 +119,11 @@ describe('prompt timing', () => {
     expect(cur.version).toBe(SURVEY_VERSION);
     expect(cur.asks).toBe(0);
     expect(cur.snoozeUntil).toBeNull();
-    expect(shouldShowSurveyPrompt(old, 3, NOW)).toBe(true);
+    expect(shouldShowSurveyPrompt(old, 2, NOW)).toBe(true);
   });
 });
 
-describe('multi-pick cap (Q5)', () => {
+describe('multi-pick cap (Q7)', () => {
   it('adds up to two, refuses a third, and toggles off', () => {
     let picked: string[] = [];
     picked = toggleSurveyPick(picked, 'a', 2);

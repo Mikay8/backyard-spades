@@ -21,12 +21,14 @@ export const APP_VERSION = '1.0.0';
 export type SurveyAnswerKey =
   | 'q1_partner_smart'
   | 'q2_steal_feel'
-  | 'q3_cards_fair'
-  | 'q4_challenge'
-  | 'q5_build_next'
-  | 'q6_knew_spades'
-  | 'q7_pay_preference'
-  | 'q8_change_text';
+  | 'q3_personality_bars'
+  | 'q4_cards_fair'
+  | 'q5_challenge'
+  | 'q6_difficulty_accurate'
+  | 'q7_build_next'
+  | 'q8_knew_spades'
+  | 'q9_pay_preference'
+  | 'q10_change_text';
 
 export interface SurveyQuestion {
   key: SurveyAnswerKey;
@@ -34,13 +36,13 @@ export interface SurveyQuestion {
   sub?: string;
   /** Tap options, in display order. Absent on the free-text question. */
   options?: string[];
-  /** Most picks allowed (Q5). Absent means one pick. */
+  /** Most picks allowed (Q7). Absent means one pick. */
   multi?: number;
-  /** Free-text answer (Q8, optional, last). */
+  /** Free-text answer (Q10, optional, last). */
   textInput?: boolean;
 }
 
-export const SURVEY_TEXT_MAX = 140;
+export const SURVEY_TEXT_MAX = 280;
 
 export const SURVEY_QUESTIONS: SurveyQuestion[] = [
   {
@@ -64,17 +66,37 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
     ],
   },
   {
-    key: 'q3_cards_fair',
+    key: 'q3_personality_bars',
+    text: 'Do partners play the way their personality bars suggest?',
+    options: [
+      'Yes — each one feels different',
+      'Mostly',
+      'Not really — they play alike',
+      "I don't pay attention to the bars",
+    ],
+  },
+  {
+    key: 'q4_cards_fair',
     text: 'Do the cards feel fair?',
     options: ['Yes, fair', 'Mostly, but sometimes it feels stacked', 'No — the other side gets better cards'],
   },
   {
-    key: 'q4_challenge',
+    key: 'q5_challenge',
     text: "How's the challenge at your level?",
     options: ['Too easy', 'Just right', 'Too hard'],
   },
   {
-    key: 'q5_build_next',
+    key: 'q6_difficulty_accurate',
+    text: 'Do the difficulty levels feel accurate?',
+    options: [
+      'Yes — harder levels really play harder',
+      'Mostly, with the odd surprise',
+      'Not really — they feel about the same',
+      "I haven't tried other levels",
+    ],
+  },
+  {
+    key: 'q7_build_next',
     text: 'What should we add next?',
     sub: 'Pick up to two.',
     multi: 2,
@@ -88,19 +110,19 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
     ],
   },
   {
-    key: 'q6_knew_spades',
+    key: 'q8_knew_spades',
     text: 'Did you know how to play Spades before this game?',
     options: ['Yes, I play a lot', 'I knew the basics', 'No — I learned here'],
   },
   {
-    key: 'q7_pay_preference',
+    key: 'q9_pay_preference',
     text: 'If Backyard Spades ever cost money, which would you prefer?',
     options: ['One payment to unlock everything', 'Free with optional extras to buy', 'Free with ads', "I'd stop playing"],
   },
   {
-    key: 'q8_change_text',
+    key: 'q10_change_text',
     text: "One thing you'd change?",
-    sub: 'Optional — say it plain.',
+    sub: 'Tell us in your own words — this is the part we read first.',
     textInput: true,
   },
 ];
@@ -109,12 +131,14 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
 export interface SurveyAnswers {
   q1_partner_smart?: string;
   q2_steal_feel?: string;
-  q3_cards_fair?: string;
-  q4_challenge?: string;
-  q5_build_next?: string[];
-  q6_knew_spades?: string;
-  q7_pay_preference?: string;
-  q8_change_text?: string;
+  q3_personality_bars?: string;
+  q4_cards_fair?: string;
+  q5_challenge?: string;
+  q6_difficulty_accurate?: string;
+  q7_build_next?: string[];
+  q8_knew_spades?: string;
+  q9_pay_preference?: string;
+  q10_change_text?: string;
 }
 
 /** Toggle one option on a multi-pick question, capped at `max` picks. */
@@ -126,8 +150,8 @@ export const toggleSurveyPick = (picked: string[], option: string, max: number):
 
 // ───────────────────────────── Prompt timing
 
-/** The prompt card first appears after this many finished games. */
-export const SURVEY_PROMPT_AFTER_GAMES = 3;
+/** The prompt pop-up first appears after this many finished games. */
+export const SURVEY_PROMPT_AFTER_GAMES = 2;
 /** First ask + one more after the snooze, then never again. */
 export const SURVEY_MAX_ASKS = 2;
 /** "Not now" snoozes the prompt for a week. */
@@ -136,7 +160,7 @@ export const SURVEY_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 export interface SurveyState {
   /** Survey version the ask/snooze counters below belong to. */
   version: number;
-  /** How many times the prompt card has been shown for `version`. */
+  /** How many times the prompt pop-up has been shown for `version`. */
   asks: number;
   /** ISO time the prompt stays hidden until ("Not now" snooze). */
   snoozeUntil: string | null;
@@ -156,7 +180,7 @@ export const EMPTY_SURVEY_STATE: SurveyState = {
 export const currentSurveyState = (s: SurveyState): SurveyState =>
   s.version === SURVEY_VERSION ? s : { version: SURVEY_VERSION, asks: 0, snoozeUntil: null, doneVersion: s.doneVersion };
 
-/** Should the result screen show the "Got 30 seconds?" prompt card? */
+/** Should the result screen show the "Got 30 seconds?" prompt pop-up? */
 export const shouldShowSurveyPrompt = (s: SurveyState, gamesPlayed: number, now: Date): boolean => {
   const cur = currentSurveyState(s);
   if (cur.doneVersion >= SURVEY_VERSION) return false;
@@ -166,7 +190,7 @@ export const shouldShowSurveyPrompt = (s: SurveyState, gamesPlayed: number, now:
   return true;
 };
 
-/** The prompt card was shown: count the ask and start the snooze clock, so
+/** The prompt pop-up was shown: count the ask and start the snooze clock, so
  *  leaving the result screen without answering behaves like "Not now". */
 export const recordSurveyAsk = (s: SurveyState, now: Date): SurveyState => {
   const cur = currentSurveyState(s);

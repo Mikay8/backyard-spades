@@ -1,5 +1,5 @@
 // Player survey — one question per screen, big tap targets, always
-// skippable. Reached from the result-screen prompt card or Settings →
+// skippable. Reached from the result-screen pop-up or Settings →
 // "Tell us what you think". Finishing queues the response for delivery
 // (src/services/surveySubmit.ts); closing early ends prompts for this
 // survey version, same as finishing.
@@ -97,7 +97,7 @@ export default function Survey() {
     : isText
       ? true
       : question.multi
-        ? (answers.q5_build_next?.length ?? 0) > 0
+        ? (answers.q7_build_next?.length ?? 0) > 0
         : !!answers[question.key];
 
   /** Leave without finishing: prompts end for this version, same as done. */
@@ -119,7 +119,7 @@ export default function Survey() {
     }
     const final: SurveyAnswers = { ...answers };
     const trimmed = text.trim();
-    if (trimmed) final.q8_change_text = trimmed;
+    if (trimmed) final.q10_change_text = trimmed;
     finish(final);
   };
 
@@ -219,13 +219,13 @@ export default function Survey() {
       footer={
         <>
           <BtnP label={step === TOTAL - 1 ? 'SEND MY ANSWERS' : 'NEXT'} size={12} disabled={!answered} onPress={next} testID="survey-next" />
-          <LinkBtn label="Skip this one" onPress={skipQuestion} />
+          <LinkBtn label={isText ? 'Skip the writing' : 'Skip this one'} onPress={skipQuestion} />
         </>
       }
     >
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }}>
         <Dots step={step} />
-        <T x size={19} accessibilityRole="header">
+        <T x size={isText ? 22 : 19} accessibilityRole="header">
           {question?.text}
         </T>
         {question?.sub ? (
@@ -239,10 +239,11 @@ export default function Survey() {
           <>
             <TextInput
               multiline
+              autoFocus
               value={text}
               onChangeText={setText}
               maxLength={SURVEY_TEXT_MAX}
-              placeholder="e.g. June steals my rounds and I love it"
+              placeholder="Anything at all — what you'd add, change, or fix…"
               accessibilityLabel="One thing you'd change, optional"
               testID="survey-text"
               style={{
@@ -251,23 +252,26 @@ export default function Survey() {
                 borderRadius: 12,
                 backgroundColor: COLORS.paper,
                 boxShadow: `0 3px 0 ${COLORS.ink}`,
-                padding: 13,
+                padding: 16,
                 fontFamily: FONT.body,
-                fontSize: 15,
-                lineHeight: 20,
+                fontSize: 16,
+                lineHeight: 22,
                 color: COLORS.ink,
-                minHeight: 96,
+                minHeight: 260,
                 textAlignVertical: 'top',
               }}
             />
             <T size={12} style={{ textAlign: 'right', marginTop: 6 }}>
               {text.length}/{SURVEY_TEXT_MAX}
             </T>
+            <T size={13} style={{ marginTop: 10 }}>
+              A sentence or two is plenty. This is optional — your tap answers send either way.
+            </T>
           </>
         ) : (
           question?.options?.map((option) => {
             const selected = question.multi
-              ? (answers.q5_build_next ?? []).includes(option)
+              ? (answers.q7_build_next ?? []).includes(option)
               : answers[question.key] === option;
             return (
               <OptionCard
@@ -277,7 +281,7 @@ export default function Survey() {
                 multi={!!question.multi}
                 onPress={() =>
                   question.multi
-                    ? setAnswers((a) => ({ ...a, q5_build_next: toggleSurveyPick(a.q5_build_next ?? [], option, question.multi ?? 2) }))
+                    ? setAnswers((a) => ({ ...a, q7_build_next: toggleSurveyPick(a.q7_build_next ?? [], option, question.multi ?? 2) }))
                     : setAnswers((a) => ({ ...a, [question.key]: option }))
                 }
               />
