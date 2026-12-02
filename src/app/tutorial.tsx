@@ -94,7 +94,6 @@ export default function Tutorial() {
   const [taught, setTaught] = useState<ReadonlySet<CoachTerm>>(new Set(['partner']));
   const [pausing, setPausing] = useState(false);
   const [pauseCount, setPauseCount] = useState(0);
-  const [shownPause, setShownPause] = useState(0);
   const [reactionShown, setReactionShown] = useState(false);
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
@@ -187,13 +186,27 @@ export default function Tutorial() {
     setTaught(nextTaught);
   };
 
-  // During a round recap, let the winning card show first, then bring
-  // Grandma's bubble in with the Continue button.
+  // Grandma's bubble always arrives a beat after the cards do, so the
+  // player can look at the table first: the seats on the intro, their
+  // hand at the promise step, the cards that just landed on their turn,
+  // and the winning card at a recap.
+  const bubbleDelay = ((): { key: string; delay: number } | null => {
+    if (stage === 'intro') return { key: 'intro', delay: 1200 };
+    if (stage === 'promise') return { key: 'promise', delay: 1600 };
+    if (stage !== 'play') return null;
+    if (pausing) return { key: `recap-${pauseCount}`, delay: 1600 };
+    if (reactionShown) return { key: 'reaction', delay: 0 };
+    if (game.turnSeat === YOU) return { key: `hint-${game.rounds.length}-${game.currentPlays.length}`, delay: 1000 };
+    return null;
+  })();
+  const [shownBubbleKey, setShownBubbleKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!pausing) return undefined;
-    const t = setTimeout(() => setShownPause(pauseCount), 750);
+    if (!bubbleDelay) return undefined;
+    const { key, delay } = bubbleDelay;
+    const t = setTimeout(() => setShownBubbleKey(key), delay);
     return () => clearTimeout(t);
-  }, [pausing, pauseCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bubbleDelay?.key]);
 
   // AI turns, one at a time, held while the round recap is on screen.
   useEffect(() => {
@@ -318,11 +331,8 @@ export default function Tutorial() {
   );
   // The bubble steps aside while the other players' cards land, so the
   // table stays visible; it returns for your turn and for recaps.
-  const bubbleVisible =
-    stage === 'intro' ||
-    stage === 'promise' ||
-    (stage === 'play' && (pausing ? shownPause === pauseCount && pauseCount > 0 : game.turnSeat === YOU || reactionShown));
-  const [bubbleAnim] = useState(() => new Animated.Value(1));
+  const bubbleVisible = bubbleDelay !== null && shownBubbleKey === bubbleDelay.key;
+  const [bubbleAnim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(bubbleAnim, {
       toValue: bubbleVisible ? 1 : 0,
@@ -379,7 +389,14 @@ export default function Tutorial() {
         ) : null}
       </TableScene>
 
-      {bubbleInFlow ? <View style={{ marginHorizontal: 12, marginTop: 8 }}>{bubbleBox}</View> : null}
+      {bubbleInFlow ? (
+        <Animated.View
+          pointerEvents={bubbleVisible ? 'auto' : 'none'}
+          style={{ marginHorizontal: 12, marginTop: 8, opacity: bubbleAnim }}
+        >
+          {bubbleBox}
+        </Animated.View>
+      ) : null}
       <View style={{ flex: 1 }} />
       {stage !== 'promise' ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
