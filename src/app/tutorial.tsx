@@ -93,6 +93,9 @@ export default function Tutorial() {
   const [coachTerm, setCoachTerm] = useState<CoachTerm | null>('partner');
   const [taught, setTaught] = useState<ReadonlySet<CoachTerm>>(new Set(['partner']));
   const [pausing, setPausing] = useState(false);
+  const [pauseCount, setPauseCount] = useState(0);
+  const [shownPause, setShownPause] = useState(0);
+  const [reactionShown, setReactionShown] = useState(false);
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
   const winH = useWindowDimensions().height;
@@ -146,6 +149,7 @@ export default function Tutorial() {
         if (!recap.term) setCoachTerm(null);
       }
       setTaught(nextTaught);
+      setPauseCount((n) => n + 1);
       setPausing(true);
       pauseGameRef.current = next;
       if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
@@ -182,6 +186,14 @@ export default function Tutorial() {
     }
     setTaught(nextTaught);
   };
+
+  // During a round recap, let the winning card show first, then bring
+  // Grandma's bubble in with the Continue button.
+  useEffect(() => {
+    if (!pausing) return undefined;
+    const t = setTimeout(() => setShownPause(pauseCount), 750);
+    return () => clearTimeout(t);
+  }, [pausing, pauseCount]);
 
   // AI turns, one at a time, held while the round recap is on screen.
   useEffect(() => {
@@ -238,6 +250,8 @@ export default function Tutorial() {
   const onPromise = (n: number) => {
     const next = setPlayerPromise(game, n);
     setStage('play');
+    setReactionShown(true);
+    setTimeout(() => setReactionShown(false), 1400);
     applyGame(
       next,
       `${coachPromiseReaction(n, promiseInfo.suggested)} Together we promised ${teamPromise(next, 'us')}. Left starts — watch the first round.`,
@@ -302,20 +316,37 @@ export default function Tutorial() {
         {pausing ? <AnimatedContinue reducedMotion={settings.reducedMotion} onPress={endPause} /> : null}
       </View>
   );
+  // The bubble steps aside while the other players' cards land, so the
+  // table stays visible; it returns for your turn and for recaps.
+  const bubbleVisible =
+    stage === 'intro' ||
+    stage === 'promise' ||
+    (stage === 'play' && (pausing ? shownPause === pauseCount && pauseCount > 0 : game.turnSeat === YOU || reactionShown));
+  const [bubbleAnim] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    Animated.timing(bubbleAnim, {
+      toValue: bubbleVisible ? 1 : 0,
+      duration: settings.reducedMotion ? 0 : 220,
+      useNativeDriver: true,
+    }).start();
+  }, [bubbleVisible, bubbleAnim, settings.reducedMotion]);
   const coachBubble = stage !== 'scoring' && !bubbleInFlow ? (
-    <View
-      pointerEvents="box-none"
+    <Animated.View
+      pointerEvents={bubbleVisible ? 'box-none' : 'none'}
       onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)}
       style={{
         position: 'absolute',
         left: 12,
         right: 12,
+        opacity: bubbleAnim,
+        transform: [{ translateY: bubbleAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
         // Float above the hand, but never slide off the top on short screens.
-        bottom: Math.min(bottomH + (stage === 'promise' ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
+        // During a recap, sit low so the table's cards stay visible.
+        bottom: Math.min(bottomH + (stage === 'promise' || pausing ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
       }}
     >
       {bubbleBox}
-    </View>
+    </Animated.View>
   ) : null;
   const tiny = winH < 620;
 
