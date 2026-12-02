@@ -2,26 +2,46 @@
 // wince), final score, deal-by-deal rows, partner review, rank-up banner,
 // Coins + XP, unlock card, Play Again / Home / Share sheet.
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
 import { CHEMISTRY_LEVELS } from '../constants/chemistry';
-import { COLORS, FONT } from '../constants/theme';
+import { COLORS, FONT, PHONE_W } from '../constants/theme';
 import { partnerById, xpIntoRank } from '../constants/partners';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
+import { SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Result() {
-  const { result, lastResult, profile } = useApp();
+  const { result, lastResult, profile, surveyState, recordSurveyPromptShown } = useApp();
   const [share, setShare] = useState(false);
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [surveyDismissed, setSurveyDismissed] = useState(false);
   const res = result ?? lastResult;
   const readOnly = result === null;
+  // Survey prompt: due-ness is settled once when a fresh result lands
+  // (recording the ask starts the snooze, which would otherwise hide the
+  // pop-up the moment it is counted). Completing or skipping the survey
+  // sets doneVersion, which hides the pop-up when the player comes back.
+  // Every dismiss path (Not now, backdrop tap, system back) behaves the
+  // same: the ask was already counted when the pop-up showed.
+  const [surveyDue] = useState(
+    () => result !== null && shouldShowSurveyPrompt(surveyState, profile.gamesPlayed, new Date()),
+  );
+  const surveyRecorded = useRef(false);
+  useEffect(() => {
+    if (surveyDue && !surveyRecorded.current) {
+      surveyRecorded.current = true;
+      recordSurveyPromptShown();
+    }
+  }, [surveyDue, recordSurveyPromptShown]);
+  const showSurveyPrompt = surveyDue && !surveyDismissed && surveyState.doneVersion < SURVEY_VERSION;
 
   const p = partnerById(res?.partnerId ?? 'mikayla');
   const lastDeal = res?.deals[res.deals.length - 1];
@@ -106,6 +126,56 @@ export default function Result() {
           </Sheet>
           <BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(id) => setToast(`${partnerById(id).name} joined the family.`)} />
           <Toast text={toast} />
+          <Modal transparent visible={showSurveyPrompt} animationType="fade" onRequestClose={() => setSurveyDismissed(true)}>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: COLORS.scrim,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 18,
+              }}
+            >
+              <Pressable
+                sound={false}
+                style={StyleSheet.absoluteFill}
+                onPress={() => setSurveyDismissed(true)}
+                accessibilityLabel="Close"
+                testID="survey-prompt-backdrop"
+              />
+              <View
+                style={{
+                  width: '100%',
+                  maxWidth: PHONE_W - 36,
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.tomato,
+                  borderRadius: 14,
+                  boxShadow: `0 6px 0 ${COLORS.tomato}`,
+                  padding: 18,
+                  gap: 10,
+                }}
+                accessibilityViewIsModal
+              >
+                <T x size={19} accessibilityRole="header">
+                  Got 30 seconds?
+                </T>
+                <T size={14}>
+                  Tell us how the family plays. A few quick taps, totally anonymous — it helps us decide what to build next.
+                </T>
+                <BtnP
+                  label="SURE, ASK ME"
+                  size={12}
+                  onPress={() => {
+                    setSurveyDismissed(true);
+                    router.push('/survey');
+                  }}
+                  testID="survey-prompt-sure"
+                />
+                <BtnS label="Not now" onPress={() => setSurveyDismissed(true)} testID="survey-prompt-not-now" />
+              </View>
+            </View>
+          </Modal>
         </>
       }
     >

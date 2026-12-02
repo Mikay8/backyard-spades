@@ -448,9 +448,15 @@ export default function Settings() {
       <LinkRow t="Interactive Tutorial" onPress={() => router.push('/tutorial')} />
       <LinkRow t="How to Play" onPress={() => router.push('/howto')} />
 
+      <H t="Your say" />
+      <T size={13} style={{ paddingVertical: 6 }}>
+        A few quick questions about playing with the family. Anonymous — your answers help decide what to build next.
+      </T>
+      <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
+
       <H t="Your data" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume.
+        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers are the one thing that leaves the device: they are sent anonymously, with no name and no account.
       </T>
       <Pressable
         onPress={() => setConfirmReset(true)}

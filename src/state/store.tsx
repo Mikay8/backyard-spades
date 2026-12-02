@@ -43,6 +43,20 @@ import {
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
 import { DEFAULT_HOUSE_RULES, mergeHouseRules, type HouseRules } from '../constants/houseRules';
 import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
+import {
+  recordSurveyAsk,
+  recordSurveyDone,
+  type SurveyAnswers,
+  type SurveyState,
+} from '../constants/survey';
+import {
+  EMPTY_SURVEY_STORE,
+  flushSurveyQueue,
+  loadSurveyStore,
+  saveSurveyStore,
+  submitSurvey,
+  type SurveyStore,
+} from '../services/surveySubmit';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -252,6 +266,14 @@ interface AppContextValue {
    *  No-op in production. Sets XP to the start of that rank. */
   setRank: (rank: number) => void;
   setPicked: (partnerId: string) => void;
+  /** Player survey prompt state: asks shown, snooze, version done. */
+  surveyState: SurveyState;
+  /** The result-screen prompt card was shown: count the ask, start the snooze. */
+  recordSurveyPromptShown: () => void;
+  /** Survey closed without finishing: prompts end for this version. */
+  skipSurvey: () => void;
+  /** Survey finished: queue the response for delivery and end prompts. */
+  finishSurvey: (answers: SurveyAnswers) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -295,16 +317,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [game, setGameState] = useState<GameState | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [lastResult, setLastResult] = useState<GameResult | null>(null);
+  const [surveyStore, setSurveyStore] = useState<SurveyStore>(EMPTY_SURVEY_STORE);
   const profileRef = useRef(profile);
   const settingsRef = useRef(settings);
+  const surveyRef = useRef(surveyStore);
   useEffect(() => {
     profileRef.current = profile;
     settingsRef.current = settings;
+    surveyRef.current = surveyStore;
   });
 
   useEffect(() => {
     (async () => {
-      const [p, s] = await Promise.all([getJSON<Profile>(PROFILE_KEY), getJSON<Settings>(SETTINGS_KEY)]);
+      const [p, s, sv] = await Promise.all([
+        getJSON<Profile>(PROFILE_KEY),
+        getJSON<Settings>(SETTINGS_KEY),
+        loadSurveyStore(),
+      ]);
       if (p) {
         // New cast (Dec 2026): move anything saved under an old partner id
         // (Uncle Dre, Marcus, ...) over to the character who took that slot.
@@ -352,7 +381,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
       if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
+      setSurveyStore(sv);
       setLoaded(true);
+      // Deliver any survey responses queued on a previous launch.
+      void flushSurveyQueue()
+        .then(setSurveyStore)
+        .catch(() => undefined);
     })();
   }, []);
 
@@ -629,14 +663,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [saveProfile],
   );
 
+  const saveSurvey = useCallback((next: SurveyStore) => {
+    surveyRef.current = next;
+    setSurveyStore(next);
+    void saveSurveyStore(next);
+  }, []);
+
+  const recordSurveyPromptShown = useCallback(() => {
+    const cur = surveyRef.current;
+    saveSurvey({ ...cur, state: recordSurveyAsk(cur.state, new Date()) });
+  }, [saveSurvey]);
+
+  const skipSurvey = useCallback(() => {
+    const cur = surveyRef.current;
+    saveSurvey({ ...cur, state: recordSurveyDone(cur.state) });
+  }, [saveSurvey]);
+
+  const finishSurvey = useCallback((answers: SurveyAnswers) => {
+    const p = profileRef.current;
+    const s = settingsRef.current;
+    void submitSurvey(answers, {
+      rank: rankForXp(p.xp),
+      gamesPlayed: p.gamesPlayed,
+      wins: p.wins,
+      gamesWithPartner: p.gamesWithPartner,
+      chemistryByPartner: Object.fromEntries(Object.entries(p.partnerStats).map(([id, r]) => [id, r.chemistry])),
+      difficulty: s.difficulty,
+      gameLength: s.gameLength,
+      houseRules: s.houseRules,
+    })
+      .then((next) => {
+        surveyRef.current = next;
+        setSurveyStore(next);
+      })
+      .catch(() => undefined);
+  }, []);
+
   const resetAll = useCallback(() => {
     saveProfile(INITIAL_PROFILE);
     setSettings(DEFAULT_SETTINGS);
     void setJSON(SETTINGS_KEY, DEFAULT_SETTINGS);
+    saveSurvey(EMPTY_SURVEY_STORE);
     setGameState(null);
     setResult(null);
     setLastResult(null);
-  }, [saveProfile]);
+  }, [saveProfile, saveSurvey]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -666,8 +737,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addCoins,
       setRank,
       setPicked,
+      surveyState: surveyStore.state,
+      recordSurveyPromptShown,
+      skipSurvey,
+      finishSurvey,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
