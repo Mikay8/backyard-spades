@@ -40,7 +40,7 @@ import {
 } from '../engine/game';
 
 const AI_DELAY_MS = 650;
-const ROUND_PAUSE_MS = 3200;
+const ROUND_PAUSE_MS = 4600;
 
 /** Grandma's Continue button — gently pulses so new players spot it. */
 const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }> = ({ onPress, reducedMotion }) => {
@@ -191,12 +191,12 @@ export default function Tutorial() {
   // hand at the promise step, the cards that just landed on their turn,
   // and the winning card at a recap.
   const bubbleDelay = ((): { key: string; delay: number } | null => {
-    if (stage === 'intro') return { key: 'intro', delay: 1200 };
-    if (stage === 'promise') return { key: 'promise', delay: 1600 };
+    if (stage === 'intro') return { key: 'intro', delay: 1700 };
+    if (stage === 'promise') return { key: 'promise', delay: 2100 };
     if (stage !== 'play') return null;
-    if (pausing) return { key: `recap-${pauseCount}`, delay: 1600 };
+    if (pausing) return { key: `recap-${pauseCount}`, delay: 2100 };
     if (reactionShown) return { key: 'reaction', delay: 0 };
-    if (game.turnSeat === YOU) return { key: `hint-${game.rounds.length}-${game.currentPlays.length}`, delay: 1000 };
+    if (game.turnSeat === YOU) return { key: `hint-${game.rounds.length}-${game.currentPlays.length}`, delay: 1500 };
     return null;
   })();
   const [shownBubbleKey, setShownBubbleKey] = useState<string | null>(null);
