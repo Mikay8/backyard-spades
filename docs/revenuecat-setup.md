@@ -1,10 +1,38 @@
 # Coin Shop setup — RevenueCat + store accounts
 
-The game code is wired (see `src/services/purchases.ts`). What remains is
-account setup in three dashboards, then pasting two public SDK keys into
-the build environment. Until the keys exist, dev builds run the shop as a
-preview (Coins granted, no payment) and production builds show the shop
-as opening in the phone app — nothing breaks either way.
+The game code is wired (see `src/services/purchases.ts`).
+
+## Current state (2026-12-02)
+
+- RevenueCat account (mikayla.hill8@gmail.com) already existed with a
+  CRRNT project. **Backyard Spades project created** (ID `30f0b761`):
+  https://app.revenuecat.com/projects/30f0b761
+- **Android app created** (`game.backyardspades.app`); Google
+  service-account JSON still to upload, so Play products show "Could not
+  check" until then.
+- **Products created** (consumables, by identifier): `coins_handful`,
+  `coins_pouch`, `coins_bag`, `coins_chest` — Play Store + Test Store.
+- **Offering `default` created** (current) with four packages, one per
+  product, attached to the Play + Test Store products.
+- **Public keys** (publishable, safe to ship):
+  - Android: `goog_GtvSvypDJfvYgQmKMAWftEcTFEE`
+  - Test Store: `test_ZBaJBgqeufGWEjDZtNWrqQtKHBb` — use in dev builds
+    to test the purchase flow before store setup is finished.
+  - iOS: does not exist yet (generated when the App Store app is created).
+- **iOS app blocked**: RevenueCat's App Store app form requires an App
+  Store Connect In-App Purchase Key (.p8 file + Key ID + Issuer ID;
+  App Store Connect → Users and Access → Integrations → In-App
+  Purchase). With those: create the iOS app (bundle
+  `game.backyardspades.app`), add the four iOS products, attach them to
+  the offering packages, read the `appl_` key.
+- Test Store placeholder prices for bag/chest are $4.99/$9.99; real
+  prices come from the stores once products exist there ($5.99/$11.99
+  planned) — placeholders only affect Test Store testing.
+
+What remains is store-account setup below, then the iOS key. Until keys
+exist for a platform, dev builds run the shop as a preview (Coins
+granted, no payment) and production builds show the shop as opening in
+the phone app — nothing breaks either way.
 
 Product ids (must match everywhere): `coins_handful`, `coins_pouch`,
 `coins_bag`, `coins_chest`. Packs: 100 Coins $0.99 · 330 Coins $2.99 ·
