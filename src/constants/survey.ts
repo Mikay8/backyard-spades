@@ -10,7 +10,8 @@ export const SURVEY_VERSION = 1;
 /** Apps Script web-app URL responses post to. Empty until Mikayla deploys
  *  the script (setup: backyard-spades-survey-setup) — finished surveys
  *  queue on-device meanwhile and send once this is set. */
-export const SURVEY_ENDPOINT = '';
+export const SURVEY_ENDPOINT =
+  'https://script.google.com/macros/s/AKfycbzARpKtzYbpXvyANRbUIfC_xGtqR0ZfBuDdTGzB2OJxaLNbrK2o10TYa-rJ9lNPiEYS/exec';
 
 /** Shared token the Apps Script checks before appending a row. */
 export const SURVEY_TOKEN = 'f3f6437d8635b6a91326f938fc55a3d4';
