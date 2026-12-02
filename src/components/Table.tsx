@@ -184,16 +184,18 @@ export const TableScene: React.FC<{
 export const Hand: React.FC<{
   cards: Card[];
   large?: boolean;
+  /** One overlapped row (short screens, e.g. tutorial promise step). */
+  singleRow?: boolean;
   isLegal: (c: Card) => boolean | null;
   pulse?: (c: Card) => boolean;
   onTap: (c: Card) => void;
   disabled?: boolean;
-}> = ({ cards, large, isLegal, pulse, onTap, disabled }) => {
+}> = ({ cards, large, singleRow, isLegal, pulse, onTap, disabled }) => {
   const col = useColumnWidth();
   const cw = large ? 72 : 58;
   const ch = large ? 104 : 84;
   const n = cards.length;
-  const cols = n <= 7 ? n : Math.ceil(n / 2);
+  const cols = singleRow ? n : n <= 7 ? n : Math.ceil(n / 2);
   const avail = col - 32;
   const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
   const rowW = cw + (cols - 1) * step;
