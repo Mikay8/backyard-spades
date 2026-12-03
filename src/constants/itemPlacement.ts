@@ -24,18 +24,25 @@ interface Face {
 }
 
 // New cast (Dec 2026): eyes found from the whites of the eyes on the 256px
-// neutral portraits (Grandma, Derek, Milo and Carol measured by hand); nose, mouth
-// and head width estimated from the eyes.
+// neutral portraits (Derek and Milo measured by hand); nose, mouth
+// and head width estimated from the eyes. Half-animals cast (Dec 3): the
+// eight animals measured from their neutrals on a 5% grid.
 const FACES: Record<string, Face> = {
-  grandma: { cx: 0.51, eyeY: 0.47, eyeGap: 0.2, noseY: 0.53, mouthY: 0.59, headW: 0.42 },
+  biscuit: { cx: 0.5, eyeY: 0.37, eyeGap: 0.24, noseY: 0.47, mouthY: 0.6, headW: 0.52, hatScale: 0.8 },
   mikayla: { cx: 0.502, eyeY: 0.398, eyeGap: 0.19, noseY: 0.463, mouthY: 0.528, headW: 0.38 },
   derek: { cx: 0.5, eyeY: 0.34, eyeGap: 0.18, noseY: 0.42, mouthY: 0.47, headW: 0.4, hatScale: 0.8 },
   kendall: { cx: 0.502, eyeY: 0.406, eyeGap: 0.176, noseY: 0.471, mouthY: 0.536, headW: 0.38 },
   milo: { cx: 0.55, eyeY: 0.465, eyeGap: 0.24, noseY: 0.565, mouthY: 0.61, headW: 0.5, hatScale: 0.75 },
   sandra: { cx: 0.519, eyeY: 0.501, eyeGap: 0.199, noseY: 0.566, mouthY: 0.631, headW: 0.4 },
-  carol: { cx: 0.5, eyeY: 0.37, eyeGap: 0.16, noseY: 0.43, mouthY: 0.49, headW: 0.36 },
-  mae: { cx: 0.51, eyeY: 0.478, eyeGap: 0.223, noseY: 0.543, mouthY: 0.6, headW: 0.4 },
-  grandpa: { cx: 0.496, eyeY: 0.361, eyeGap: 0.166, noseY: 0.426, mouthY: 0.49, headW: 0.42, hatScale: 0.8 },
+  hazel: { cx: 0.5, eyeY: 0.42, eyeGap: 0.2, noseY: 0.55, mouthY: 0.58, headW: 0.36 },
+  gertie: { cx: 0.5, eyeY: 0.45, eyeGap: 0.22, noseY: 0.57, mouthY: 0.63, headW: 0.38, hatScale: 0.8 },
+  hoot: { cx: 0.5, eyeY: 0.43, eyeGap: 0.22, noseY: 0.55, mouthY: 0.58, headW: 0.46, hatScale: 0.85 },
+  // Neighbours never wear items today; measured so a future item render
+  // on their portraits lands on the face instead of the average.
+  walter: { cx: 0.5, eyeY: 0.4, eyeGap: 0.18, noseY: 0.47, mouthY: 0.54, headW: 0.36 },
+  dottie: { cx: 0.5, eyeY: 0.38, eyeGap: 0.28, noseY: 0.46, mouthY: 0.5, headW: 0.44 },
+  faye: { cx: 0.5, eyeY: 0.45, eyeGap: 0.2, noseY: 0.57, mouthY: 0.62, headW: 0.42 },
+  bandit: { cx: 0.5, eyeY: 0.47, eyeGap: 0.2, noseY: 0.6, mouthY: 0.66, headW: 0.44 },
 };
 
 /** Average face, for any portrait not measured above. */

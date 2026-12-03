@@ -3,7 +3,7 @@
 // Two layers:
 //  1. Personality — the six stat dots (1–5) decide each choice as a chance.
 //     A partner plays from their own dots (plus any item boost); opponents
-//     play from their cast dots (neighbours near balanced, Ray the gambler).
+//     play from their cast dots (neighbours near balanced, Bandit the gambler).
 //     Same dots, same tendencies, every game.
 //  2. Skill — how well the seat plays the cards (Easy / Normal / Hard /
 //     Expert). Opponents use the difficulty level; family partners play at

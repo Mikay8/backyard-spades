@@ -1,8 +1,9 @@
-// Table talk — trigger detection + line banks. The family yells on big
+// Table talk — trigger detection + line banks. The table yells on big
 // events only, one yell per round unless a bigger moment replaces it.
 // Nobody talks while promises are being made.
+import { CAST } from '../../constants/cast';
 import { PARTNERS } from '../../constants/partners';
-import { CHEMISTRY_CAST_IDS, TALK_TRIGGERS, chemistryLines, talkLines } from '../../constants/tableTalk';
+import { CHEMISTRY_CAST_IDS, TALK_CAST_IDS, TALK_TRIGGERS, chemistryLines, talkLines } from '../../constants/tableTalk';
 import { parseCard, type Play } from '../cards';
 import { LEFT, PARTNER, RIGHT, YOU, createGame, type DealResult } from '../game';
 import {
@@ -211,7 +212,11 @@ describe('deal yells', () => {
 });
 
 describe('line banks', () => {
-  const castIds = [...PARTNERS.map((p) => p.id), 'gus', 'rita', 'bea', 'ray', 'nobody'];
+  const castIds = [...CAST.map((c) => c.id), 'nobody'];
+  it('every cast member has a voice bank (13 at the table)', () => {
+    expect(CAST).toHaveLength(13);
+    expect(TALK_CAST_IDS.sort()).toEqual(CAST.map((c) => c.id).sort());
+  });
   it('every trigger has words for every cast member', () => {
     for (const id of castIds) {
       for (const trigger of TALK_TRIGGERS) {

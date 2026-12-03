@@ -1,4 +1,4 @@
-// 404 — any URL that isn't a screen. "4 ? 4" spelled in cards, Grandma
+// 404 — any URL that isn't a screen. "4 ? 4" spelled in cards, Biscuit
 // wincing at the table, and a way back home.
 import { Stack, router, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -67,7 +67,7 @@ export default function NotFound() {
         404
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 }}>
-        <Frame stem="grandma" mood="wince" size={72} label="Grandma, puzzled" />
+        <Frame stem="biscuit" mood="wince" size={72} label="Biscuit, puzzled" />
         <View
           style={{
             flex: 1,

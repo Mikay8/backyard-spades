@@ -83,8 +83,8 @@ describe('context assembly', () => {
 
   it('most-played partner: most games wins, ties keep roster order, none before any game', () => {
     expect(mostPlayedPartnerId({})).toBeNull();
-    expect(mostPlayedPartnerId({ milo: { played: 3, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('grandma');
-    expect(mostPlayedPartnerId({ milo: { played: 4, won: 1 }, grandma: { played: 3, won: 2 } })).toBe('milo');
+    expect(mostPlayedPartnerId({ milo: { played: 3, won: 1 }, biscuit: { played: 3, won: 2 } })).toBe('biscuit');
+    expect(mostPlayedPartnerId({ milo: { played: 4, won: 1 }, biscuit: { played: 3, won: 2 } })).toBe('milo');
     const fresh = buildSurveyContext(input({ gamesWithPartner: {}, gamesPlayed: 0, wins: 0 }), 'x');
     expect(fresh.most_played_partner).toBe('none');
     expect(fresh.win_rate_bucket).toBe('no games');
@@ -100,7 +100,7 @@ describe('payload', () => {
     expect(payload.answers.q4_cards_fair).toBeUndefined();
   });
 
-  it('a fully answered survey carries all ten answer keys the spreadsheet expects', () => {
+  it('a fully answered survey carries all eleven answer keys the spreadsheet expects', () => {
     const full: SurveyAnswers = {
       q1_partner_smart: 'Fine most of the time',
       q2_steal_feel: 'A little annoying, but fine',
@@ -111,9 +111,11 @@ describe('payload', () => {
       q7_build_next: ['A Daily Deal — same cards for everyone, every day'],
       q8_knew_spades: 'No — I learned here',
       q9_pay_preference: 'One payment to unlock everything',
+      q11_cast_preference: 'More backyard animals',
       q10_change_text: 'More table talk, please',
     };
     const payload = buildSurveyPayload(full, buildSurveyContext(input(), 'id-1'));
+    expect(payload.answers.q11_cast_preference).toBe('More backyard animals');
     expect(Object.keys(payload.answers).sort()).toEqual(
       [
         'q1_partner_smart',
@@ -125,6 +127,7 @@ describe('payload', () => {
         'q7_build_next',
         'q8_knew_spades',
         'q9_pay_preference',
+        'q11_cast_preference',
         'q10_change_text',
       ].sort(),
     );
