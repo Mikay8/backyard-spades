@@ -101,11 +101,13 @@ phone app" shop.
 
 ## 5. Test before launch
 
-1. EAS dev build on your iPhone, signed into the sandbox tester account:
-   buy each pack, cancel one mid-sheet, kill the app mid-purchase once —
-   Coins should land exactly once per purchase (the game remembers
-   granted transaction ids and recovers interrupted grants on the next
-   shop visit).
+1. TestFlight build on your iPhone, signed into the sandbox tester
+   account: buy each pack, cancel one mid-sheet, kill the app
+   mid-purchase once — Coins should land exactly once per purchase
+   (the game remembers granted transaction ids and recovers
+   interrupted grants on the next shop visit). EAS production build 5
+   (v1.0.0) was submitted 2026-12-02 and App Store Connect shows it as
+   VALID; add yourself as an internal tester to install it.
 2. Same on Android with a license-tester account.
 3. Submit the IAPs for review together with the app build (App Store
    Connect: add the IAPs to the version; Play: products activate with
@@ -113,6 +115,11 @@ phone app" shop.
 
 ## Notes
 
+- Build status: PR #36 merged before the EAS setup finished; PR #38
+  carries the EAS setup, encryption declaration, iOS setup doc update,
+  and SDK pin into `develop`. EAS submission
+  8208e3c2-532e-4712-9bd5-dbd1e3d98e51 finished and App Store Connect
+  build 5 is VALID. No App Review submission has been made.
 - SDK pin: `react-native-purchases` is pinned to **11.1.1** (2026-12-02).
   12.1.0's podspec requires PurchasesHybridCommon 21.3.0, which is not
   on CocoaPods trunk (latest published: 20.16.0), so iOS builds fail in
