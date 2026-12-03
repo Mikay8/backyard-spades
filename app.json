@@ -7,7 +7,12 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "game.backyardspades.app"
+      "package": "game.backyardspades.app",
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "experiments": {
       "typedRoutes": true
@@ -15,6 +20,9 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "game.backyardspades.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
       "icon": "./assets/icon.png",
       "supportsTablet": false
     },
@@ -30,7 +38,7 @@
           "imageWidth": 200
         }
       ],
-      "expo-audio"
+["expo-audio",{"microphonePermission":false}]
     ],
     "scheme": "backyard-spades",
     "slug": "backyard-spades",
@@ -44,6 +52,17 @@
       "output": "static",
       "shortName": "Backyard Spades",
       "themeColor": "#3E7A4E"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "23dee5d6-7348-4a3f-b0ea-e9002d29bd8e"
+      }
+    },
+    "owner": "mikaylah8"
   }
 }

@@ -1,0 +1,1 @@
+{"build":{"development":{"developmentClient":true,"distribution":"internal","environment":"development"},"preview":{"distribution":"internal","environment":"preview"},"production":{"autoIncrement":true,"environment":"production"}},"cli":{"appVersionSource":"remote","version":">= 12.0.0"},"submit":{"production":{"ios":{"ascAppId":"6842196877"}}}}
