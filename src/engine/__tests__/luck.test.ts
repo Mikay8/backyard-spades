@@ -1,7 +1,7 @@
 import { CLOVER_GAIN, applyClover, createGame, handStrength, setPlayerPromise, YOU } from '../game';
 
 const N = 1000;
-const games = Array.from({ length: N }, (_, i) => createGame({ partnerId: 'grandma', seed: 1000 + i }));
+const games = Array.from({ length: N }, (_, i) => createGame({ partnerId: 'biscuit', seed: 1000 + i }));
 const used = games.map(applyClover);
 
 describe('Lucky Clover (reshuffle and redeal)', () => {

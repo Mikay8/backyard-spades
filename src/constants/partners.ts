@@ -75,17 +75,17 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-stache',
   },
   {
-    id: 'grandma',
-    name: 'Grandma',
+    id: 'biscuit',
+    name: 'Biscuit',
     role: 'The Steady One',
-    quirk: 'Pearls on, cards close, never in a hurry.',
-    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
-    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
+    quirk: "Sits by your chair and never takes what's yours.",
+    goodWith: "Good with you if you want a partner who always has your back — he covers your zero like it's his own dinner.",
+    watchOut: "Watch out: he won't take a round off you, even when he should.",
     stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
     // Joins for free once you reach rank 2 (no purchase).
     unlockRank: 2,
     price: 0,
-    portrait: 'grandma',
+    portrait: 'biscuit',
     skill: 'normal',
     icon: 'i-cake',
   },
@@ -146,55 +146,57 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-lemonade',
   },
   {
-    id: 'carol',
-    name: 'Carol',
+    id: 'hazel',
+    name: 'Hazel',
     role: 'Hates Extras',
-    quirk: 'Wins by a little, never by too much.',
+    quirk: 'Counts every extra like a nut put by for winter.',
     goodWith: 'Good with you when the game is tight and extras would cost you.',
-    watchOut: 'Watch out: big wins are rare with her.',
+    watchOut: 'Watch out: big wins are rare with her — she wins by a little.',
     stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 4, leadsStrong: 2 },
     unlockRank: 12,
     price: 120,
-    portrait: 'carol',
+    portrait: 'hazel',
     skill: 'hard',
     icon: 'i-clover',
   },
   {
-    id: 'mae',
-    name: 'Mae',
+    id: 'gertie',
+    name: 'Gertie',
     role: 'The Big Swing',
-    quirk: 'Huge wins or big misses, never in the middle.',
+    quirk: "Huge wins or big misses. The fence doesn't care.",
     goodWith: 'Good with you if you like high-risk games.',
-    watchOut: 'Watch out: the most volatile partner — a bad hand with Mae is a big loss.',
+    watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 15,
     price: 120,
-    portrait: 'mae',
+    portrait: 'gertie',
     skill: 'hard',
     icon: 'i-chicken',
   },
   {
-    id: 'grandpa',
-    name: 'Grandpa',
+    id: 'hoot',
+    name: 'Hoot',
     role: 'The Old Pro',
-    quirk: '“Was that hearts?” He mumbles — then plays the perfect card.',
+    quirk: 'Has watched this backyard for thirty summers. Plays the perfect card.',
     goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
     watchOut: 'Watch out: he costs the most, and loves going zero.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
     unlockRank: 20,
     price: 200,
-    portrait: 'grandpa',
+    portrait: 'hoot',
     skill: 'expert',
     icon: 'i-clover',
   },
 ];
 
-/** Free partners join by themselves once your rank reaches theirs (Grandma at 2). */
+/** Free partners join by themselves once your rank reaches theirs (Biscuit at 2). */
 export const freePartnersAtRank = (rank: number): string[] =>
   PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
 
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
- *  profiles are moved over on load, so nobody loses a partner or history. */
+ *  profiles are moved over on load, so nobody loses a partner or history.
+ *  The Dec 3 half-animals swap adds a second hop for some saves
+ *  (dad -> carol -> hazel), so currentPartnerId resolves to a fixed point. */
 export const LEGACY_PARTNER_IDS: Record<string, string> = {
   dre: 'mikayla',
   marcus: 'derek',
@@ -204,8 +206,16 @@ export const LEGACY_PARTNER_IDS: Record<string, string> = {
   dad: 'carol',
   grantie: 'carol',
   bill: 'grandpa',
+  grandma: 'biscuit',
+  carol: 'hazel',
+  mae: 'gertie',
+  grandpa: 'hoot',
 };
-export const currentPartnerId = (id: string): string => LEGACY_PARTNER_IDS[id] ?? id;
+export const currentPartnerId = (id: string): string => {
+  let current = id;
+  while (LEGACY_PARTNER_IDS[current]) current = LEGACY_PARTNER_IDS[current];
+  return current;
+};
 
 export const partnerById = (id: string): PartnerDef =>
   PARTNERS.find((p) => p.id === id) ?? PARTNERS[0];
@@ -238,14 +248,14 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
-  { rank: 2, label: 'Grandma joins the family (free)' },
+  { rank: 2, label: 'Biscuit joins the family (free)' },
   { rank: 3, label: 'Derek is ready to buy (25 Coins)' },
   { rank: 5, label: 'Kendall is ready to buy (60 Coins) + See the promise' },
   { rank: 8, label: 'Milo is ready to buy (60 Coins)' },
   { rank: 10, label: 'Sandra is ready to buy (120 Coins) + Favourite partner + partner review' },
-  { rank: 12, label: 'Carol is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Mae is ready to buy (120 Coins) + Table themes' },
-  { rank: 20, label: 'Grandpa is ready to buy (200 Coins)' },
+  { rank: 12, label: 'Hazel is ready to buy (120 Coins)' },
+  { rank: 15, label: 'Gertie is ready to buy (120 Coins) + Table themes' },
+  { rank: 20, label: 'Hoot is ready to buy (200 Coins)' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
@@ -253,15 +263,15 @@ export const nextUnlockAfter = (rank: number): PartnerDef | null =>
 
 /** Card header colour per partner — design canvas. */
 export const PARTNER_ACCENT: Record<string, string> = {
-  grandma: '#9a7fc8',
+  biscuit: '#28857a',
   mikayla: '#4a8a3a',
   derek: '#2f6f8a',
   kendall: '#e8903a',
   milo: '#d9631e',
   sandra: '#2c9c8f',
-  carol: '#3b6fd0',
-  mae: '#e0568a',
-  grandpa: '#c9922e',
+  hazel: '#e3892f',
+  gertie: '#eb6054',
+  hoot: '#634a92',
 };
 
 /** Plain-language line for each style value 1..5 (partner detail screen). */

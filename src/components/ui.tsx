@@ -384,7 +384,7 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['grandma-neutral'];
+  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
   return (
     // overflow hidden: a hat brim or held item stays inside the portrait.

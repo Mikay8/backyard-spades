@@ -21,14 +21,14 @@ import { CAST } from '../../constants/cast';
 
 describe('createGame', () => {
   it('deals 13 cards to each of 4 players, 52 unique cards', () => {
-    const g = createGame({ partnerId: 'grandma' });
+    const g = createGame({ partnerId: 'biscuit' });
     expect(g.hands).toHaveLength(4);
     for (const h of g.hands) expect(h).toHaveLength(13);
     const all = g.hands.flat().map((c) => `${c.suit}${c.rank}`);
     expect(new Set(all).size).toBe(52);
   });
   it('AI promises are made at deal start; the player has not promised yet', () => {
-    const g = createGame({ partnerId: 'grandma' });
+    const g = createGame({ partnerId: 'biscuit' });
     expect(g.promises[YOU]).toBeNull();
     expect(g.promises[PARTNER]).not.toBeNull();
     expect(g.promises[LEFT]).not.toBeNull();
@@ -38,7 +38,7 @@ describe('createGame', () => {
 
 describe('legal play', () => {
   it('cannot lead a spade before spades are open when holding other suits', () => {
-    const g = createGame({ partnerId: 'grandma', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
     let state = setPlayerPromise(g, 3);
     // Force the lead to the player: leader is seat 1 (dealer 0 + 1). Play the
     // AI lead first via playAiTurn, then check the player's legal cards.
@@ -49,7 +49,7 @@ describe('legal play', () => {
   });
 
   it('must follow suit when you have it', () => {
-    const g = createGame({ partnerId: 'grandma', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
     let state = setPlayerPromise(g, 3);
     state = playAiTurn(state); // Left leads
     const ledSuit = state.currentPlays[0].card.suit;
@@ -60,7 +60,7 @@ describe('legal play', () => {
   });
 
   it('an illegal card is rejected (state unchanged)', () => {
-    const g = createGame({ partnerId: 'grandma', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
     const state = setPlayerPromise(g, 3);
     const afterLead = playAiTurn(state);
     const ledSuit = afterLead.currentPlays[0].card.suit;
@@ -73,7 +73,7 @@ describe('legal play', () => {
 
 describe('full simulated game', () => {
   it('plays to completion: deals score, game ends at 500 or -200', () => {
-    let g = createGame({ partnerId: 'grandma' });
+    let g = createGame({ partnerId: 'biscuit' });
     let guard = 0;
     // One loop iteration is one action (one card or one promise); a full game
     // needs ~13 plays × 4 seats × several deals, so the guard is generous.
@@ -109,9 +109,9 @@ describe('full simulated game', () => {
   });
 
   it('a go-zero partner win does not count toward the team promise', () => {
-    // June goes zero with a weak hand; verify teamWon excludes her rounds.
+    // Milo goes zero with a weak hand; verify teamWon excludes her rounds.
     const g = createGame({ partnerId: 'milo' });
-    // Force June to go zero and win a round: craft state directly.
+    // Force Milo to go zero and win a round: craft state directly.
     const state = { ...g, promises: [3, 2, 0, 2], wonRounds: [2, 1, 1, 1] };
     expect(teamWon(state, 'us')).toBe(2); // only the player's 2 count
     expect(teamPromise(state, 'us')).toBe(3);
@@ -127,7 +127,7 @@ describe('tutorial fixed deal', () => {
   });
 
   it('scripted rounds 4–7 resolve as the tutorial says', () => {
-    // Round 4: You QH, Grandma AH, Left 9H, Right 7H → Grandma wins.
+    // Round 4: You QH, Biscuit AH, Left 9H, Right 7H → Biscuit wins.
     expect(
       roundWinner([
         { seat: YOU, card: parseCard('QH') },
@@ -136,7 +136,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('7H') },
       ]),
     ).toBe(PARTNER);
-    // Round 5: Grandma KD, Left 3D, You QD, Right 3S → Right wins (spade).
+    // Round 5: Biscuit KD, Left 3D, You QD, Right 3S → Right wins (spade).
     expect(
       roundWinner([
         { seat: PARTNER, card: parseCard('KD') },
@@ -145,7 +145,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('3S') },
       ]),
     ).toBe(RIGHT);
-    // Round 6: You 9C, Grandma QC, Left KC, Right 6C → Left wins.
+    // Round 6: You 9C, Biscuit QC, Left KC, Right 6C → Left wins.
     expect(
       roundWinner([
         { seat: YOU, card: parseCard('9C') },
@@ -154,7 +154,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('6C') },
       ]),
     ).toBe(LEFT);
-    // Round 7: Left 7S, You AS, Grandma 5S, Right 8S → You win.
+    // Round 7: Left 7S, You AS, Biscuit 5S, Right 8S → You win.
     expect(
       roundWinner([
         { seat: LEFT, card: parseCard('7S') },
@@ -169,7 +169,7 @@ describe('tutorial fixed deal', () => {
     // Reproduce the tutorial's remaining hands after round 7 and play them
     // out with balanced AI, exactly as the tutorial screen does.
     const hands = TUTORIAL_HANDS.map((h) => [...h]);
-    // NOTE: Left never played KD — Grandma led it in round 5 (see the
+    // NOTE: Left never played KD — Biscuit led it in round 5 (see the
     // tutorial header comment); Left followed with the 3 of diamonds.
     const played: Record<number, string[]> = {
       [YOU]: ['QH', 'QD', '9C', 'AS'],
@@ -320,18 +320,18 @@ describe('random opponents from the cast', () => {
     expect(seen.size).toBe(CAST.length - 1); // everyone but Dre turns up
   });
   it('the same opponents stay for the whole game, and the same seed draws the same pair', () => {
-    const g = createGame({ partnerId: 'grandma', seed: 9 });
+    const g = createGame({ partnerId: 'biscuit', seed: 9 });
     expect(nextDeal({ ...g, phase: 'dealScore' as const }).opponents).toEqual(g.opponents);
-    expect(createGame({ partnerId: 'grandma', seed: 9 }).opponents).toEqual(g.opponents);
+    expect(createGame({ partnerId: 'biscuit', seed: 9 }).opponents).toEqual(g.opponents);
   });
-  it('opponents promise with their own dots: June across the table goes zero on a weak hand, Grandma never', () => {
+  it('opponents promise with their own dots: Milo across the table goes zero on a weak hand, Biscuit never', () => {
     const weak = ['2C', '3D', '4H', '5C', '6D', '7H', '8C', '9D', '10H', 'JC', 'QD', '2H', '3C'].map(parseCard);
     const deal = [TUTORIAL_HANDS[0], weak, TUTORIAL_HANDS[2], TUTORIAL_HANDS[3]];
     for (let seed = 1; seed <= 20; seed++) {
-      // June: Loves Going Zero 5 — always goes zero on this hand.
-      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['milo', 'rita'], fixedHands: deal }).promises[LEFT]).toBe(0);
-      // Grandma: Loves Going Zero 1 — never does.
-      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['grandma', 'rita'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
+      // Milo: Daredevil 5 — always goes zero on this hand.
+      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['milo', 'dottie'], fixedHands: deal }).promises[LEFT]).toBe(0);
+      // Biscuit: Daredevil 1 — never does.
+      expect(createGame({ partnerId: 'mikayla', seed, opponents: ['biscuit', 'dottie'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
     }
   });
 });

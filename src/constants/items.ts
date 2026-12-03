@@ -20,17 +20,17 @@ export interface ItemDef {
 // Stats: bidsBig = Bold, savesSpades = Patient, wontSteal = Team Player,
 // avoidsExtras = Precise, lovesZero = Daredevil, leadsStrong = Confident.
 export const ITEMS: ItemDef[] = [
-  { id: 'nose', name: 'Clown Nose', price: 20, boost: { bidsBig: 2, lovesZero: 1 }, note: 'Honk. Promises bolder and goes zero more often.' },
-  { id: 'cake', name: 'Slice of Cake', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: 'Grandma’s recipe. Sweet enough to play bold.' },
+  { id: 'nose', name: 'Clown Nose', price: 20, boost: { bidsBig: 2, lovesZero: 1 }, note: 'Honk! Gertie promises bolder and goes zero more often.' },
+  { id: 'cake', name: 'Slice of Cake', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: 'Biscuit would do anything for cake. Sweet enough to play bold.' },
   { id: 'stache', name: 'Fake Mustache', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'Looks very trustworthy. More of a team player, more precise.' },
   { id: 'lemonade', name: 'Cold Lemonade', price: 40, boost: { savesSpades: 2, lovesZero: 1 }, note: '' },
   { id: 'notebook', name: 'Score Notebook', price: 60, boost: { avoidsExtras: 2, bidsBig: 2 }, note: '' },
   { id: 'chicken', name: 'Rubber Chicken', price: 60, boost: { leadsStrong: 2, savesSpades: 2 }, note: 'Squeaks when he leads. More confident, more patient.' },
-  { id: 'tongs', name: 'BBQ Tongs', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: '' },
+  { id: 'tongs', name: 'BBQ Tongs', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: 'Hazel grips tight and waits — more patient, more of a team player.' },
   { id: 'sunhat', name: 'Sun Hat', price: 80, boost: { lovesZero: 3, leadsStrong: 2 }, note: '' },
   { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: {}, once: true, note: 'Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
   { id: 'clover', name: 'Lucky Clover', price: 200, boost: {}, once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
-  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'One look at everyone’s cards, one time. It’s used up when you peek.' },
+  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'Hoot’s mirror: one look at everyone’s cards, one time. It’s used up when you peek.' },
 ];
 
 export const itemById = (id: string | null | undefined): ItemDef | null =>
@@ -38,15 +38,15 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 
 /** Each partner's signature item — half price at Family Favourite chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
-  grandma: 'cake',
+  biscuit: 'cake',
   mikayla: 'chicken',
   derek: 'stache',
   kendall: 'lemonade',
   milo: 'sunhat',
   sandra: 'notebook',
-  carol: 'tongs',
-  mae: 'nose',
-  grandpa: 'mirror',
+  hazel: 'tongs',
+  gertie: 'nose',
+  hoot: 'mirror',
 };
 
 /** Items replaced over time: old id -> new id. Saves are moved over on load. */

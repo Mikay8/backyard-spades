@@ -10,7 +10,7 @@ const start = (): GameState => {
     ['2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KH', 'AH'],
   ].map((h) => h.map(parseCard));
   // Dealer on the right, so you lead the first round.
-  return setPlayerPromise(createGame({ partnerId: 'grandma', seed: 7, fixedHands: hands, dealerSeat: 3 }), 3);
+  return setPlayerPromise(createGame({ partnerId: 'biscuit', seed: 7, fixedHands: hands, dealerSeat: 3 }), 3);
 };
 
 describe('Sneaky Sunglasses', () => {
@@ -45,7 +45,7 @@ describe('Sneaky Sunglasses', () => {
   });
 
   it('lasts the deal, survives a Lucky Clover, and starts off each deal', () => {
-    const fresh = createGame({ partnerId: 'grandma', seed: 11 });
+    const fresh = createGame({ partnerId: 'biscuit', seed: 11 });
     expect(fresh.shades).toBe(false);
     const on = applySunglasses(fresh);
     expect(on.shades).toBe(true);

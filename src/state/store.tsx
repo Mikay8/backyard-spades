@@ -298,8 +298,8 @@ export const partnerReviewLines = (
     line2 = `${partner.name.split(' ')[0]} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
     return { line1, line2 };
   }
-  if (g.partnerId === 'grandma' && g.partnerStats.ledLow > 0) {
-    line2 = `Grandma led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
+  if (g.partnerId === 'biscuit' && g.partnerStats.ledLow > 0) {
+    line2 = `Biscuit led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
     line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
   } else if (g.partnerId === 'mikayla') {
@@ -470,7 +470,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const unlocked: PartnerDef[] = [];
       const joined: PartnerDef[] = [];
       // Partners whose rank gate was crossed by this game and are not yet
-      // owned. Free ones (Grandma) join straight away; the rest go on sale.
+      // owned. Free ones (Biscuit) join straight away; the rest go on sale.
       for (const def of PARTNERS) {
         if (def.unlockRank > rankBefore && def.unlockRank <= rankAfter && !p.owned.includes(def.id)) {
           (def.price === 0 ? joined : unlocked).push(def);
