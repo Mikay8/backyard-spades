@@ -113,6 +113,12 @@ phone app" shop.
 
 ## Notes
 
+- SDK pin: `react-native-purchases` is pinned to **11.1.1** (2026-12-02).
+  12.1.0's podspec requires PurchasesHybridCommon 21.3.0, which is not
+  on CocoaPods trunk (latest published: 20.16.0), so iOS builds fail in
+  the pod step (EAS build 3). 11.1.1 pins 20.16.0. Revisit the pin once
+  21.x lands on trunk; the purchase code compiles and tests green on
+  11.1.1.
 - Refunds: Apple/Google handle them. If a refunded pack's Coins were
   already spent, the balance can go negative in theory — v1 accepts
   this; RevenueCat webhooks + a small server can claw back later if it
