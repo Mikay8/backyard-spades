@@ -3,7 +3,7 @@
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
 import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
@@ -458,6 +458,8 @@ export default function Settings() {
       <T size={13} style={{ paddingVertical: 6 }}>
         Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers are the one thing that leaves the device: they are sent anonymously, with no name and no account.
       </T>
+      <LinkRow t="Privacy Policy" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/privacy.html')} />
+      <LinkRow t="Support & contact" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/support.html')} />
       <Pressable
         onPress={() => setConfirmReset(true)}
         accessibilityRole="button"
@@ -470,7 +472,7 @@ export default function Settings() {
 
       <H t="About" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Backyard Spades is a points-based family card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money. Coin Shop prices are a preview — no payment is taken yet.
+        Backyard Spades is a points-based family card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money.
       </T>
       <T size={13} style={{ paddingVertical: 6 }}>
         Version 1.0.0
