@@ -106,7 +106,7 @@ export default function HowToPlay() {
               You + Partner
             </T>
           </View>
-          <T px size={10}>
+          <T px size={12}>
             VS
           </T>
           <View style={{ borderWidth: 3, borderColor: COLORS.ink, borderRadius: 20, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: '#f4cfc6' }}>

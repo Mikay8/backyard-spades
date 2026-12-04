@@ -35,7 +35,7 @@ const CARD_BACKS = [
 ] as const;
 
 const H: React.FC<{ t: string }> = ({ t }) => (
-  <T px size={10} style={{ marginTop: 18, marginBottom: 6 }} accessibilityRole="header">
+  <T px size={12} style={{ marginTop: 18, marginBottom: 6 }} accessibilityRole="header">
     {t}
   </T>
 );
@@ -320,14 +320,14 @@ export default function Settings() {
           <T size={13} style={{ paddingBottom: 6 }}>
             Choose your rank to test what each rank unlocks. Only in the dev build.
           </T>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 72 }}>
               <BtnS label="−" size={18} disabled={rank <= 1} onPress={() => setRank(rank - 1)} />
             </View>
             <T x size={16} center style={{ minWidth: 72 }}>
               Rank {rank}
             </T>
-            <View style={{ flex: 1 }}>
+            <View style={{ width: 72 }}>
               <BtnS label="+" size={18} disabled={rank >= 20} onPress={() => setRank(rank + 1)} />
             </View>
           </View>

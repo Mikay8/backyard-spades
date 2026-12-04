@@ -81,7 +81,7 @@ export default function PickItems() {
   return (
     <Screen
       header={<Header title="PICK ITEMS" subtitle={`for ${partner.name}`} onBack={() => goBack('/pick')} right={<CoinsPill />} />}
-      contentStyle={{ paddingTop: 2, gap: 10 }}
+      contentStyle={{ paddingTop: 2, gap: 10, flexGrow: 1 }}
       footer={
         <>
           <T size={12} center>
@@ -117,7 +117,7 @@ export default function PickItems() {
           : `No item — ${first} plays from their own dots.`}
       </T>
 
-      <T px size={11} accessibilityRole="header" style={{ marginTop: 6 }}>
+      <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         YOUR ITEMS
       </T>
       <View style={{ gap: 8 }} accessibilityRole="radiogroup">
@@ -138,6 +138,8 @@ export default function PickItems() {
         })}
       </View>
       {owned.length === 0 ? <T size={12}>You don’t have any items yet.</T> : null}
+      {/* Spare height pools above the Shed button, next to the footer. */}
+      <View style={{ flex: 1 }} />
       <BtnS label="Get more items in the Shed" onPress={() => router.push('/shed')} testID="open-shed" style={{ marginTop: 4 }} />
     </Screen>
   );

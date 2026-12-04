@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { goBack } from '../navigation';
 import { BtnS, CoinsPill, DevBadge, Frame, Header, ItemIcon, Panel, Screen, T, Toast } from '../components/ui';
+import { useLayout } from '../components/Scaled';
 import { ITEMS, boostLabel, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { useApp, type Profile } from '../state/store';
 
@@ -25,6 +26,7 @@ const effectOf = (it: ItemDef): string =>
 
 export default function Shed() {
   const { profile, buyItem } = useApp();
+  const { wide } = useLayout();
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return undefined;
@@ -55,47 +57,69 @@ export default function Shed() {
           ? `Buy — ${price}, was ${it.price}`
           : `Buy — ${price}`
         : 'Get Coins';
+    const buyBtn = (
+      <BtnS
+        label={label}
+        size={13}
+        disabled={owned}
+        style={{ width: wide ? '100%' : 124, minHeight: 44, paddingHorizontal: 6 }}
+        onPress={() => {
+          if (!canAfford) router.push('/coins');
+          else if (buyItem(it.id)) setToast(`${it.name} is yours.`);
+        }}
+      >
+        {discounted && canAfford && !owned ? (
+          <T x size={13} center numberOfLines={1}>
+            Buy —{' '}
+            <T x size={13} style={{ textDecorationLine: 'line-through', opacity: 0.55 }}>
+              {it.price}
+            </T>{' '}
+            {price}
+          </T>
+        ) : (
+          <T x size={13} center numberOfLines={1}>
+            {label}
+          </T>
+        )}
+      </BtnS>
+    );
+    const textCol = (
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T x size={15}>{it.name}</T>
+        <T size={12}>{effectOf(it)}</T>
+        {it.note ? (
+          <T size={11} style={{ marginTop: 2 }}>
+            {it.note}
+          </T>
+        ) : null}
+        {status ? (
+          <T x size={11} style={{ marginTop: 2 }}>
+            {status}
+          </T>
+        ) : null}
+      </View>
+    );
+    if (wide) {
+      // Two-column grid cards: icon + text on top, full-width button below.
+      return (
+        <Panel key={it.id} style={{ width: '49%', padding: 12, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <Frame size={48}>
+              <ItemIcon id={it.id} size={40} />
+            </Frame>
+            {textCol}
+          </View>
+          {buyBtn}
+        </Panel>
+      );
+    }
     return (
-      <Panel key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }}>
+      <Panel key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, width: '100%' }}>
         <Frame size={48}>
           <ItemIcon id={it.id} size={40} />
         </Frame>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T x size={15}>
-            {it.name}
-          </T>
-          <T size={12}>{effectOf(it)}</T>
-          {it.note ? (
-            <T size={11} style={{ marginTop: 2 }}>
-              {it.note}
-            </T>
-          ) : null}
-          {status ? (
-            <T x size={11} style={{ marginTop: 2 }}>
-              {status}
-            </T>
-          ) : null}
-        </View>
-        <BtnS
-          label={label}
-          size={13}
-          disabled={owned}
-          style={{ width: discounted && canAfford ? 112 : 96, minHeight: 44, paddingHorizontal: 6 }}
-          onPress={() => {
-            if (!canAfford) router.push('/coins');
-            else if (buyItem(it.id)) setToast(`${it.name} is yours.`);
-          }}
-        >
-          {discounted && canAfford && !owned ? (
-            <T x size={13} center>
-              Buy —{' '}
-              <T x size={13} style={{ textDecorationLine: 'line-through', opacity: 0.55 }}>
-                {it.price}
-              </T>{' '}
-              {price}
-            </T>
-          ) : undefined}
-        </BtnS>
+        {textCol}
+        {buyBtn}
       </Panel>
     );
   };
@@ -110,16 +134,16 @@ export default function Shed() {
       overlay={<Toast text={toast} />}
     >
       <DevBadge />
-      <T px size={11} accessibilityRole="header" style={{ marginTop: 6 }}>
+      <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         FOR YOUR PARTNERS
       </T>
       <T size={12}>Each one changes how a partner plays. Put it on a partner from their card on Pick Your Partner — one item per partner.</T>
-      {wearable.map(row)}
-      <T px size={11} accessibilityRole="header" style={{ marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{wearable.map(row)}</View>
+      <T px size={12} accessibilityRole="header" style={{ marginTop: 12 }}>
         ONE-USE
       </T>
       <T size={12}>Buy as many as you like and use them during a game.</T>
-      {oneUse.map(row)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>{oneUse.map(row)}</View>
     </Screen>
   );
 }

@@ -58,7 +58,7 @@ export default function RootLayout() {
         <AudioProvider>
         {/* No swipe-back gesture: screens change only through the app's own
             buttons (back arrows, Home, etc.). */}
-        <Stack screenOptions={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false, contentStyle: { backgroundColor: COLORS.cream } }}>
+        <Stack screenOptions={{ headerShown: false, gestureEnabled: false, fullScreenGestureEnabled: false, animation: 'fade', animationDuration: 160, contentStyle: { backgroundColor: COLORS.cream } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="pick" />
           <Stack.Screen name="partner" />
