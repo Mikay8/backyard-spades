@@ -82,9 +82,20 @@ export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
-  const { wide } = useLayout();
+  const { wide, playW } = useLayout();
   const short = winH < 760;
   const tiny = winH < 620;
+  // Height budget for the table: everything else on the play screen gets
+  // its real height first (top bar, partner row, pills, coach line, hand,
+  // your panel, padding), the table takes what is left.
+  const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  const tableReserved = 74 + (short ? 84 : 100) + 36 + 64 + handH + (short ? 64 : 86) + 24;
+  // Spare height on tall screens splits evenly above the table and above
+  // the hand. Computed heights (not flex) so the split is exact inside
+  // the scrolling screen shell.
+  const tableH = Math.round(Math.min(playW / 390, wide ? 2.4 : 1.1, wideTableMaxH(winH, tableReserved) / 252) * 252);
+  const playFixed = 74 + (short ? 84 : 100) + tableH + 40 + 68 + handH + (short ? 64 : 86) + 12;
+  const playSpacer = Math.max(0, Math.floor((winH - playFixed) / 2));
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -104,6 +115,25 @@ export default function Game() {
   const buzz = useHaptics();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearBannerTimer = useCallback(() => {
+    if (bannerTimerRef.current) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+  }, []);
+  const clearBanner = useCallback(() => {
+    clearBannerTimer();
+    setBanner(null);
+  }, [clearBannerTimer]);
+  const scheduleBannerClear = useCallback(() => {
+    clearBannerTimer();
+    bannerTimerRef.current = setTimeout(() => {
+      bannerTimerRef.current = null;
+      setBanner(null);
+    }, 0);
+  }, [clearBannerTimer]);
+  useEffect(() => clearBannerTimer, [clearBannerTimer]);
 
   // Warm this game's portraits (all moods) so mood switches never flash
   // the empty frame while a portrait loads.
@@ -120,11 +150,22 @@ export default function Game() {
     ]);
   }, [game]);
 
-  // Show the won round briefly after each round completes.
+  // Show the won round briefly after each round completes. The timer lives
+  // in a ref (like table talk) so a game-state change cannot cancel it and
+  // strand the banner into the next deal.
   useEffect(() => {
-    if (!game) return undefined;
+    if (!game) {
+      lastRoundRef.current = null;
+      scheduleBannerClear();
+      return;
+    }
     const key = game.lastRoundPlays.length > 0 ? `${game.dealNumber}-${game.wonRounds.join('')}` : null;
-    if (key && key !== lastRoundRef.current) {
+    if (!key) {
+      lastRoundRef.current = null;
+      scheduleBannerClear();
+      return;
+    }
+    if (key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
       if (w === YOU || w === PARTNER) buzz('round');
@@ -135,11 +176,13 @@ export default function Game() {
             ? `${partnerFirstName(game.partnerId)} takes it.`
             : `${castById(game.opponents[w === LEFT ? 0 : 1]).short} took the round.`,
       );
-      const t = setTimeout(() => setBanner(null), settings.reducedMotion ? 600 : 750);
-      return () => clearTimeout(t);
+      clearBannerTimer();
+      bannerTimerRef.current = setTimeout(() => {
+        bannerTimerRef.current = null;
+        setBanner(null);
+      }, settings.reducedMotion ? 600 : 750);
     }
-    return undefined;
-  }, [game, settings.reducedMotion, buzz]);
+  }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
 
   // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
@@ -403,6 +446,11 @@ export default function Game() {
     router.replace('/result');
   };
 
+  const onNextDeal = () => {
+    clearBanner();
+    setGame(nextDeal(game));
+  };
+
   return (
     <Screen
       play
@@ -484,7 +532,7 @@ export default function Game() {
                 {game.phase === 'gameOver' ? (
                   <BtnP label="SEE RESULT" size={13} onPress={seeResult} testID="see-result" />
                 ) : (
-                  <BtnP label="NEXT DEAL" size={13} onPress={() => setGame(nextDeal(game))} testID="next-deal" />
+                  <BtnP label="NEXT DEAL" size={13} onPress={onNextDeal} testID="next-deal" />
                 )}
               </>
             ) : null}
@@ -573,8 +621,10 @@ export default function Game() {
       {game.phase === 'promise' ? (
         game.rules.blindGoZero && !looked ? (
           <>
-            {/* Blind go zero: choose before you see your cards. */}
-            <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+            {/* Blind go zero: choose before you see your cards. The panel
+                centres in the spare height; the hand stays at the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              <View style={{ marginHorizontal: 12, gap: 8 }}>
               <View
                 style={{
                   backgroundColor: COLORS.paper,
@@ -609,13 +659,17 @@ export default function Game() {
                 />
                 <BtnS label="Look at my cards" onPress={() => setLooked(true)} testID="look-at-cards" />
               </View>
+              </View>
             </View>
             <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
+            <View style={{ height: 14 }} />
           </>
         ) : (
           <>
-            {/* Promise phase: the panel sits in the flow above your hand (never on top of it). */}
-            <View style={{ marginHorizontal: 12, marginBottom: 8, gap: 8 }}>
+            {/* Promise phase: the panel centres in the spare height above
+                your hand (never on top of it); the hand pins to the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              <View style={{ marginHorizontal: 12, gap: 8 }}>
               {canClover ? (
                 <BtnS onPress={playClover} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }}>
                   <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -640,18 +694,23 @@ export default function Game() {
                 ]}
                 onConfirm={(n) => setGame(setPlayerPromise(game, n))}
               />
+              </View>
             </View>
             <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+            <View style={{ height: 14 }} />
           </>
         )
       ) : (
         <>
+          {/* Spare height splits above the table and above the hand, so a
+              tall screen breathes instead of pooling beige in one band. */}
+          <View style={{ height: playSpacer }} />
           <TableScene
             left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, thinking(LEFT))}
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={wide ? wideTableMaxH(winH, short ? 450 : 500) : short ? 190 : undefined}
+            maxH={wide ? wideTableMaxH(winH, tableReserved) : short ? 190 : undefined}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={
@@ -686,7 +745,8 @@ export default function Game() {
             ) : null}
           </View>
           <Coach text={status} />
-          <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 12, gap: 6 }}>
+          <View style={{ height: playSpacer }} />
+          <View style={{ justifyContent: 'flex-end', paddingBottom: 12, gap: 6 }}>
             <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
             <YouPanel
               info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}

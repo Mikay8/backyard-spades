@@ -62,8 +62,11 @@ export const Scaled: React.FC<{ w: number; h: number; maxH?: number; children: R
   // Phones never scale up: iOS/Android stretch the already-drawn picture,
   // which blurs the cards and table. Browsers redraw sharply, so web may
   // grow — a little on phones, up to the wide column on tablets / desktop.
-  const webCap = wide ? 2.4 : 1.1;
-  const s = Math.min(col / w, Platform.OS === 'web' ? webCap : 1, maxH ? maxH / h : Infinity);
+  // Native tablets scale too: every iPad is Retina, so the layer scale
+  // lands near 1:1 device pixels, and a 390px table in an 860px column
+  // would be unplayably small.
+  const cap = wide ? 2.4 : Platform.OS === 'web' ? 1.1 : 1;
+  const s = Math.min(col / w, cap, maxH ? maxH / h : Infinity);
   return (
     <View style={{ width: w * s, height: h * s, alignSelf: 'center' }}>
       <View

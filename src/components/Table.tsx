@@ -8,6 +8,7 @@ import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth, useLayout } from './Scaled';
+import { SLOT_POS, handLayout } from './geometry';
 import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
 
 export const TopBar: React.FC<{
@@ -19,17 +20,26 @@ export const TopBar: React.FC<{
   onClose?: () => void;
   onSettings?: () => void;
 }> = ({ us, them, deal, target, onPause, onClose, onSettings }) => (
-  <View style={{ height: 60, paddingHorizontal: 12, paddingTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+  <View style={{ height: 74, paddingHorizontal: 12, paddingTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
-      <T px size={11} center>
-        YOU {us} • THEM {them}
-      </T>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-        <Bar pct={(100 * us) / target} height={10} style={{ flex: 1 }} label={`You, toward ${target}`} />
-        <Bar pct={(100 * them) / target} kind="them" height={10} style={{ flex: 1 }} label={`Them, toward ${target}`} />
+      {/* Two stacks, one per side: the score reads at pixel size 16 with
+          its own progress bar, instead of one squeezed line. */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <T px size={16}>
+            YOU {us}
+          </T>
+          <Bar pct={(100 * us) / target} height={8} label={`You, toward ${target}`} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <T px size={16}>
+            THEM {them}
+          </T>
+          <Bar pct={(100 * them) / target} kind="them" height={8} label={`Them, toward ${target}`} />
+        </View>
       </View>
-      <T size={10} center style={{ marginTop: 2 }}>
+      <T size={11} center style={{ marginTop: 3 }}>
         Deal {deal} • to {target}
       </T>
     </View>
@@ -114,7 +124,7 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
       style={{
         marginTop: 10,
         marginHorizontal: 4,
-        width: 80,
+        width: 84,
         backgroundColor: 'rgba(255,250,240,0.94)',
         borderWidth: 3,
         borderColor: COLORS.ink,
@@ -133,12 +143,10 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
   </View>
 );
 
-const SLOT_POS: Record<number, { left: number; top: number }> = {
-  0: { left: 169, top: 140 },
-  1: { left: 100, top: 88 },
-  2: { left: 169, top: 38 },
-  3: { left: 238, top: 88 },
-};
+// Card slots sit low on the checker so speech bubbles (top-anchored, see
+// SpeechBubble) never cover a played card's rank corner. The numbers live
+// in geometry.ts so a unit test can pin bubbles against rank zones.
+export { SLOT_POS } from './geometry';
 
 /** A table-talk yell to show over the scene. */
 export interface SceneTalk {
@@ -181,31 +189,8 @@ export const TableScene: React.FC<{
   </Scaled>
 );
 
-/** Where each card of a hand sits. On phones: one row up to 7 cards,
- *  otherwise two overlapping rows. On wide screens (tablet / desktop) cards
- *  are large and the whole hand fits on one row when the column allows. */
-export const handLayout = (n: number, col: number, opts: { large?: boolean; singleRow?: boolean; wide?: boolean }) => {
-  const big = opts.large || opts.wide;
-  const cw = big ? 72 : 58;
-  const ch = big ? 104 : 84;
-  const avail = col - 32;
-  const maxStep = opts.wide ? 60 : 52;
-  // Wide: one row if every card still shows at least its corner (40px).
-  const oneRow = opts.singleRow || n <= 7 || (opts.wide && avail >= cw + (n - 1) * 40);
-  const cols = oneRow ? n : Math.ceil(n / 2);
-  const step = cols > 1 ? Math.min(maxStep, Math.floor((avail - cw) / (cols - 1))) : 0;
-  const rowW = cw + (cols - 1) * step;
-  const x0 = Math.round((col - rowW) / 2);
-  const rowH = big ? 70 : 58;
-  const rows = n > cols ? 2 : 1;
-  return {
-    big,
-    cw,
-    ch,
-    height: 6 + (rows - 1) * rowH + ch + 14,
-    pos: (i: number) => ({ left: x0 + (i % Math.max(cols, 1)) * step, top: 6 + Math.floor(i / Math.max(cols, 1)) * rowH }),
-  };
-};
+/** Where each card of a hand sits (geometry in geometry.ts). */
+export { handLayout } from './geometry';
 
 /** Your hand (laid out by handLayout). */
 export const Hand: React.FC<{
@@ -250,13 +235,19 @@ export const Hand: React.FC<{
             style={{
               position: 'absolute',
               ...lay.pos(i),
-              zIndex: pointed ? 2 : 1,
+              // Natural overlap order (later cards on top) for every card:
+              // the pointed card lifts and rings instead of jumping the
+              // stack, so no card's rank corner gets covered by a neighbour.
+              zIndex: 1,
               transform: [{ translateY: pointed ? bounce : 0 }],
             }}
           >
             <PixelCard
               card={c}
-              size={lay.big ? 'lg' : 'md'}
+              dims={{ w: lay.cw, h: lay.ch }}
+              visibleWidth={lay.visible(i).w}
+              visibleHeight={lay.visible(i).h}
+              stripWidth={lay.visible(i).stripW}
               dim={legal === false}
               raised={pointed}
               win={pointed}
@@ -285,18 +276,18 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
       alignItems: 'center',
     }}
   >
-    <View>
+    <View style={{ flex: 1 }}>
       <T x size={12}>
         YOU
       </T>
-      <T px fixed size={12}>
+      <T x size={15} numberOfLines={1}>
         Promised {info.promise} • Won {info.won}
       </T>
       <T size={compact ? 14 : 20} style={{ letterSpacing: 3, minHeight: compact ? 0 : 26 }}>
         {info.dots}
       </T>
     </View>
-    <T fixed size={12} center style={{ width: 64 }}>
+    <T fixed size={12} center numberOfLines={1} style={{ width: 100 }}>
       {roundsLeft} rounds left
     </T>
   </View>

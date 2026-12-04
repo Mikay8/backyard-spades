@@ -24,7 +24,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "icon": "./assets/icon.png",
-      "supportsTablet": false
+      "supportsTablet": true
     },
     "name": "Backyard Spades",
     "orientation": "portrait",
@@ -52,7 +52,7 @@
     "version": "1.0.0",
     "web": {
       "backgroundColor": "#FFF8E7",
-      "description": "Backyard Spades — pick a family partner, promise your rounds, win the backyard. Points only, no real-money gambling.",
+      "description": "Backyard Spades — Spades with the backyard crew. Pick your partner, promise your rounds, win the backyard. Points only, no real-money gambling.",
       "favicon": "./assets/images/favicon.png",
       "name": "Backyard Spades",
       "output": "static",

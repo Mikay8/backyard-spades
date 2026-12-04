@@ -9,6 +9,7 @@ import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
 import { BtnS, Frame, Hearts, Panel, T, statDots, usePalette, ItemIcon } from './ui';
+import { useLayout } from './Scaled';
 import { chemistryLevelName } from '../constants/chemistry';
 
 /** Small padlock drawn with Views (no icon font needed). */
@@ -71,7 +72,9 @@ export const PartnerCard: React.FC<{
   /** Full-width single card (Pick carousel): bigger portrait and type. */
   wide?: boolean;
 }> = ({ partner: p, picked, onTap, onAction, onView, wide }) => {
+  const { wide: screenWide } = useLayout();
   const z = wide ? 1.3 : 1; // type scale for the wide card
+  const portraitSize = screenWide ? 200 : wide ? 128 : 80;
   const { profile, rank } = useApp();
   const owned = profile.owned.includes(p.id);
   const itemId = profile.equip[p.id] ?? null;
@@ -82,8 +85,8 @@ export const PartnerCard: React.FC<{
       <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
       <View style={owned ? undefined : { opacity: 0.8 }}>
         <Pressable onPress={onTap} accessibilityRole="button" accessibilityLabel={p.name} style={{ paddingHorizontal: wide ? 14 : 8, paddingTop: 8 }}>
-          <View style={{ alignItems: 'center', paddingTop: 4, paddingBottom: 6 }}>
-            <Frame stem={p.portrait} size={wide ? 128 : 80} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+          <View style={{ alignItems: 'center', paddingTop: screenWide ? 14 : 4, paddingBottom: screenWide ? 12 : 6 }}>
+            <Frame stem={p.portrait} size={portraitSize} item={itemId} grey={!owned} label={`${p.name} portrait`} />
           </View>
           <T x size={15 * z} center={wide}>
             {p.name}
@@ -105,7 +108,7 @@ export const PartnerCard: React.FC<{
             </View>
           ) : null}
         </Pressable>
-        <View style={{ paddingHorizontal: wide ? 14 : 8 }}>
+        <View style={{ paddingHorizontal: wide ? 14 : 8, width: '100%', maxWidth: screenWide ? 460 : undefined, alignSelf: 'center' }}>
           {item ? (
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
               <ItemIcon id={item.id} size={20} />
@@ -115,12 +118,12 @@ export const PartnerCard: React.FC<{
             </View>
           ) : null}
           {STAT_ORDER.map((k) => (
-            <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: wide ? 2 : 0 }}>
+            <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: screenWide ? 6 : wide ? 2 : 0 }}>
               <T size={11 * z} style={{ flex: 1 }}>
                 {STAT_LABELS[k]}
                 {stats[k] > p.stats[k] ? ' ▲' : ''}
               </T>
-              <T size={9 * z} style={{ letterSpacing: 1 }} accessibilityLabel={`${stats[k]} of 5`}>
+              <T size={13 * z} style={{ letterSpacing: 2 }} accessibilityLabel={`${stats[k]} of 5`}>
                 {statDots(p.stats[k], stats[k])}
               </T>
             </View>

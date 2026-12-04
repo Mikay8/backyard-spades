@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
+import { useColumnWidth, useLayout } from '../components/Scaled';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
@@ -16,6 +17,8 @@ import { useApp } from '../state/store';
 
 export default function Home() {
   const { profile, rank, lastResult, loaded } = useApp();
+  const { wide } = useLayout();
+  const colW = useColumnWidth();
   const [showRank, setShowRank] = useState(false);
   // First run: the welcome screen comes before everything.
   useEffect(() => {
@@ -24,11 +27,17 @@ export default function Home() {
   const firstRun = profile.gamesPlayed === 0;
   const last = profile.lastGame;
   const picked = partnerById(profile.picked);
+  // Hero band: the scene spans the full column width; the visible slice
+  // keeps the string lights, table, and grill in frame at any width.
+  const sceneH = Math.round((colW * 252) / 390);
+  const heroH = Math.round(sceneH * 0.52);
+  const heroTop = -Math.round(sceneH * 0.23);
+  const frameSize = wide ? 104 : 80;
 
   return (
-    <Screen contentStyle={{ paddingTop: 22, gap: 10 }} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
+    <Screen contentStyle={{ paddingTop: 22, gap: 10, flexGrow: 1 }} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Wordmark size={36} />
+        <Wordmark size={wide ? 44 : 36} />
         <IconBtn icon="gear" label="Settings" onPress={() => router.push('/settings')} />
       </View>
       <DevBadge />
@@ -61,10 +70,10 @@ export default function Home() {
       </View>
 
       {/* Backyard scene, partner framed at the table */}
-      <View style={{ marginHorizontal: -16, height: 142, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
-        <Pix uri={IMAGES.scene} size={432} h={279} style={{ position: 'absolute', top: -64 }} label="Backyard picnic table with string lights" />
-        <View style={{ marginTop: 23, alignItems: 'center' }}>
-          <Frame stem={picked.portrait} size={80} item={profile.equip[picked.id]} label={`Your partner, ${picked.name}`} />
+      <View style={{ marginHorizontal: -16, height: heroH, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
+        <Pix uri={IMAGES.scene} size={colW} h={sceneH} style={{ position: 'absolute', top: heroTop }} label="Backyard picnic table with string lights" />
+        <View style={{ marginTop: Math.round((heroH - frameSize) / 2), alignItems: 'center' }}>
+          <Frame stem={picked.portrait} size={frameSize} item={profile.equip[picked.id]} label={`Your partner, ${picked.name}`} />
         </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
@@ -72,12 +81,16 @@ export default function Home() {
         <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} />
       </View>
 
+      {/* Spare height distributes between the play buttons and the crew
+          rows instead of pooling below the last section. */}
+      <View style={{ flex: 1 }} />
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
       <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 4 }}>
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />
       </View>
+      <View style={{ flex: 1 }} />
 
       <TileRow
         title="Your crew"

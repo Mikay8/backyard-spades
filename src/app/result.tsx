@@ -93,7 +93,7 @@ export default function Result() {
 
   return (
     <Screen
-      contentStyle={{ paddingTop: 18, paddingBottom: 28, gap: 14 }}
+      contentStyle={{ paddingTop: 18, paddingBottom: 28, gap: 14, flexGrow: 1 }}
       overlay={
         <>
           <Sheet visible={share} onClose={() => setShare(false)}>
@@ -179,7 +179,7 @@ export default function Result() {
         </>
       }
     >
-      <T px size={10} center>
+      <T px size={12} center>
         BACKYARD SPADES • SCORECARD
       </T>
 
@@ -217,7 +217,7 @@ export default function Result() {
                 <T size={13} style={{ flex: 1 }}>
                   Promised {d.usPromise} • Won {d.usWon}
                 </T>
-                <T px size={11}>
+                <T px size={12}>
                   {fmt(d.usPoints)}
                 </T>
               </View>
@@ -338,6 +338,8 @@ export default function Result() {
       ) : null}
       {readOnly ? <Note>This is your last game’s scorecard.</Note> : null}
 
+      {/* Buttons settle at the bottom on tall screens. */}
+      <View style={{ flex: 1 }} />
       {!readOnly ? (
         <BtnP label="PLAY AGAIN" onPress={() => router.push({ pathname: '/pick', params: { partner: res.partnerId } })} testID="play-again" />
       ) : null}
