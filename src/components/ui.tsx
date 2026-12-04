@@ -31,7 +31,7 @@ import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constan
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
 import { ColumnWidthProvider, useLayout } from './Scaled';
-import { BIG_SUIT_INSET, CARD_INDEX, bigSuitSize, snapPx } from './geometry';
+import { CARD_INDEX, cardFace, snapPx } from './geometry';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
 
@@ -844,18 +844,27 @@ const CARD_SIZES = {
   lg: { w: 72, h: 104 },
 };
 
-/** Pixel playing card: rank + small suit pip index top-left, big suit
- *  bottom-right. The rank always renders at 16px on the pixel grid (8px
- *  for mini cards): two-digit ranks ("10") get a wide index box with no
- *  letter-spacing squeeze, so 10/Q/8/9 stay distinct at every card size.
- *  The index suit stays at rank scale (see CARD_INDEX in geometry.ts):
- *  sized off the card width it crowded the rank and read as a second
- *  oversized suit in the overlapped hand strip. */
+/** Pixel playing card, matched to Mikayla's reference hand: rank
+ *  top-left, a medium suit directly under it, and a big suit at
+ *  bottom-right. The rank always renders at 16px on the pixel grid:
+ *  two-digit ranks ("10") get a wide index box with no letter-spacing
+ *  squeeze, so 10/Q/8/9 stay distinct at every card size. In an
+ *  overlapped hand the caller passes the card's visible strip
+ *  (visibleWidth/visibleHeight/stripWidth from handLayout): the big
+ *  suit anchors inside that strip, sized to it, so it stays fully
+ *  visible on every card and never collides with the index suit
+ *  (geometry in cardFace, geometry.ts). */
 export const PixelCard: React.FC<{
   card: Card;
   size?: 'sm' | 'md' | 'lg';
   /** Explicit pixel size (the hand layout sizes cards to the screen). */
   dims?: { w: number; h: number };
+  /** Outer visible width when a neighbour overlaps this card. */
+  visibleWidth?: number;
+  /** Outer visible height when the row below overlaps this card. */
+  visibleHeight?: number;
+  /** Hand pitch used to size the big suit (uniform across the row). */
+  stripWidth?: number;
   onPress?: () => void;
   dim?: boolean;
   win?: boolean;
@@ -863,10 +872,10 @@ export const PixelCard: React.FC<{
   raised?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({ card, size = 'md', dims, onPress, dim, win, fade, raised, disabled, style }) => {
+}> = ({ card, size = 'md', dims, visibleWidth, visibleHeight, stripWidth, onPress, dim, win, fade, raised, disabled, style }) => {
   const pal = usePalette();
   const { w, h } = dims ?? CARD_SIZES[size];
-  const bigSuit = bigSuitSize(w);
+  const face = cardFace(w, h, visibleWidth ?? w, visibleHeight ?? h, stripWidth ?? visibleWidth ?? w);
   const label = `${rankLabel(card.rank) === 'A' ? 'Ace' : rankLabel(card.rank) === 'K' ? 'King' : rankLabel(card.rank) === 'Q' ? 'Queen' : rankLabel(card.rank) === 'J' ? 'Jack' : card.rank} of ${SUIT_NAME[card.suit]}`;
   const body = (
     <View
@@ -905,10 +914,10 @@ export const PixelCard: React.FC<{
         <T px fixed size={16} color={isRed(card) ? COLORS.cardRed : COLORS.ink} style={{ lineHeight: CARD_INDEX.rankLineHeight }}>
           {rankLabel(card.rank)}
         </T>
-        <SuitImg suit={card.suit} size={CARD_INDEX.suit} />
+        <SuitImg suit={card.suit} size={face.indexSuit} />
       </View>
-      <View style={{ position: 'absolute', right: BIG_SUIT_INSET, bottom: BIG_SUIT_INSET }}>
-        <SuitImg suit={card.suit} size={bigSuit} />
+      <View style={{ position: 'absolute', left: face.bigLeft, top: face.bigTop }}>
+        <SuitImg suit={card.suit} size={face.bigSuit} />
       </View>
     </View>
   );
@@ -941,7 +950,7 @@ export const MiniCard: React.FC<{ card: Card; win?: boolean; tiny?: boolean }> =
     <T px fixed size={tiny ? 8 : 16} color={isRed(card) ? COLORS.cardRed : COLORS.ink}>
       {rankLabel(card.rank)}
     </T>
-    <SuitImg suit={card.suit} size={tiny ? 12 : 16} />
+    <SuitImg suit={card.suit} size={tiny ? 12 : 20} />
   </View>
 );
 

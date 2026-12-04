@@ -245,6 +245,9 @@ export const Hand: React.FC<{
             <PixelCard
               card={c}
               dims={{ w: lay.cw, h: lay.ch }}
+              visibleWidth={lay.visible(i).w}
+              visibleHeight={lay.visible(i).h}
+              stripWidth={lay.visible(i).stripW}
               dim={legal === false}
               raised={pointed}
               win={pointed}
