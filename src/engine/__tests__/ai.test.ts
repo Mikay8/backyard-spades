@@ -58,8 +58,8 @@ describe('promise — Bids Big and Loves Going Zero dots', () => {
     const risky = hand('KS', '3D', '4H', '5C', '6D', '7H', '8C', '9D', '10H', 'JC', 'QD', '2H', '3C');
     expect(choosePromise(risky, traits({ lovesZero: 5 }), always)).toBeGreaterThan(0);
   });
-  it('Milo (Daredevil 5) goes zero on a weak hand, Biscuit (1) does not', () => {
-    expect(choosePromise(weak, partnerById('milo').id)).toBe(0);
+  it('Clover (Daredevil 5) goes zero on a weak hand, Biscuit (1) does not', () => {
+    expect(choosePromise(weak, partnerById('clover').id)).toBe(0);
     expect(choosePromise(weak, partnerById('biscuit').id)).toBeGreaterThan(0);
   });
 });

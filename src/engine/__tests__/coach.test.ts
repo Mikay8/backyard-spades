@@ -1,4 +1,4 @@
-// Clover the coach: promise guidance, per-round hints, recaps, scoring.
+// Milo the coach: promise guidance, per-round hints, recaps, scoring.
 import { parseCard } from '../cards';
 import {
   coachHint,
@@ -25,7 +25,7 @@ import {
 } from '../game';
 
 const tutorialGame = (promise = 3): GameState => {
-  const g = createGame({ partnerId: 'clover', fixedHands: TUTORIAL_HANDS, seed: 7, target: 250, difficulty: 'easy' });
+  const g = createGame({ partnerId: 'milo', fixedHands: TUTORIAL_HANDS, seed: 7, target: 250, difficulty: 'easy' });
   const fixed = { ...g, promises: [null, 2, 4, 2] as (number | null)[] };
   return setPlayerPromise(fixed, promise);
 };
@@ -59,13 +59,13 @@ describe('coach hints', () => {
     expect(hint?.line).toMatch(/following suit/);
     expect(hint?.term).toBe('followSuit');
   });
-  it('tells you to play low when Clover is winning the round', () => {
+  it('tells you to play low when Milo is winning the round', () => {
     let g = tutorialGame();
     g = playCard(g, LEFT, parseCard('9H'));
     g = playCard(g, PARTNER, parseCard('AH'));
     g = playCard(g, RIGHT, parseCard('7H'));
     const hint = coachHint(g, new Set<CoachTerm>(['followSuit']));
-    expect(hint?.line).toMatch(/Clover’s winning/);
+    expect(hint?.line).toMatch(/Milo’s winning/);
     expect(hint?.card).toEqual(parseCard('3H'));
     expect(hint?.term).toBe('partner');
   });

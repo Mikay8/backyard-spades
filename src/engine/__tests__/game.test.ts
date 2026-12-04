@@ -109,9 +109,9 @@ describe('full simulated game', () => {
   });
 
   it('a go-zero partner win does not count toward the team promise', () => {
-    // Milo goes zero with a weak hand; verify teamWon excludes her rounds.
-    const g = createGame({ partnerId: 'milo' });
-    // Force Milo to go zero and win a round: craft state directly.
+    // Clover goes zero with a weak hand; verify teamWon excludes her rounds.
+    const g = createGame({ partnerId: 'clover' });
+    // Force Clover to go zero and win a round: craft state directly.
     const state = { ...g, promises: [3, 2, 0, 2], wonRounds: [2, 1, 1, 1] };
     expect(teamWon(state, 'us')).toBe(2); // only the player's 2 count
     expect(teamPromise(state, 'us')).toBe(3);
@@ -226,7 +226,7 @@ describe('tutorial fixed deal', () => {
 
 describe('seeded AI', () => {
   const play = (seed: number) => {
-    let g = createGame({ partnerId: 'clover', seed, difficulty: 'hard', fixedHands: TUTORIAL_HANDS });
+    let g = createGame({ partnerId: 'milo', seed, difficulty: 'hard', fixedHands: TUTORIAL_HANDS });
     g = setPlayerPromise(g, 3);
     const moves: string[] = [];
     for (let i = 0; i < 20 && g.phase === 'play'; i++) {
@@ -324,14 +324,14 @@ describe('random opponents from the cast', () => {
     expect(nextDeal({ ...g, phase: 'dealScore' as const }).opponents).toEqual(g.opponents);
     expect(createGame({ partnerId: 'biscuit', seed: 9 }).opponents).toEqual(g.opponents);
   });
-  it('opponents promise with their own dots: Milo across the table goes zero on a weak hand, Biscuit never', () => {
+  it('opponents promise with their own dots: Clover across the table goes zero on a weak hand, Biscuit never', () => {
     const weak = ['2C', '3D', '4H', '5C', '6D', '7H', '8C', '9D', '10H', 'JC', 'QD', '2H', '3C'].map(parseCard);
     const deal = [TUTORIAL_HANDS[0], weak, TUTORIAL_HANDS[2], TUTORIAL_HANDS[3]];
     for (let seed = 1; seed <= 20; seed++) {
-      // Milo: Daredevil 5 — always goes zero on this hand.
-      expect(createGame({ partnerId: 'clover', seed, opponents: ['milo', 'dottie'], fixedHands: deal }).promises[LEFT]).toBe(0);
+      // Clover: Daredevil 5 — always goes zero on this hand.
+      expect(createGame({ partnerId: 'milo', seed, opponents: ['clover', 'dottie'], fixedHands: deal }).promises[LEFT]).toBe(0);
       // Biscuit: Daredevil 1 — never does.
-      expect(createGame({ partnerId: 'clover', seed, opponents: ['biscuit', 'dottie'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
+      expect(createGame({ partnerId: 'milo', seed, opponents: ['biscuit', 'dottie'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
     }
   });
 });

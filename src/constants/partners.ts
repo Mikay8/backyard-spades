@@ -61,18 +61,18 @@ export interface PartnerDef {
 
 export const PARTNERS: PartnerDef[] = [
   {
-    id: 'clover',
-    name: 'Clover',
+    id: 'milo',
+    name: 'Milo',
     role: 'Plays Spades Early',
-    quirk: 'Thumps the spades down fast — first one out of the burrow.',
+    quirk: 'Pounces on the spades the second they hit the table.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
-    watchOut: 'Watch out: Clover burns spades you might have needed later.',
+    watchOut: 'Watch out: Milo burns spades you might have needed later.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 0,
     price: 0,
-    portrait: 'clover',
+    portrait: 'milo',
     skill: 'normal',
-    icon: 'i-stache',
+    icon: 'i-sunhat',
   },
   {
     id: 'biscuit',
@@ -118,18 +118,18 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-tongs',
   },
   {
-    id: 'milo',
-    name: 'Milo',
-    role: 'The Cat Who Goes Zero',
-    quirk: 'Naps through the deal and wants nothing. A zero suits him fine.',
-    goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
+    id: 'clover',
+    name: 'Clover',
+    role: 'The Bunny Who Goes Zero',
+    quirk: 'Freezes stock-still and wants nothing. A zero suits her fine.',
+    goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 8,
     price: 60,
-    portrait: 'milo',
+    portrait: 'clover',
     skill: 'normal',
-    icon: 'i-sunhat',
+    icon: 'i-stache',
   },
   {
     id: 'inkwell',
@@ -192,6 +192,13 @@ export const PARTNERS: PartnerDef[] = [
 /** Free partners join by themselves once your rank reaches theirs (Biscuit at 2). */
 export const freePartnersAtRank = (rank: number): string[] =>
   PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
+
+/** Owned partners your rank allows. Buying already checks rank, so this only
+ *  bites on saves carried over a slot change: the old free starter (Mikayla)
+ *  became Clover, who is locked until rank 8 (Dec 3 2026). They go back on
+ *  sale until then; chemistry and history with them are kept. */
+export const ownedAtRank = (owned: string[], rank: number): string[] =>
+  owned.filter((id) => (PARTNERS.find((p) => p.id === id)?.unlockRank ?? 0) <= rank);
 
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
  *  profiles are moved over on load, so nobody loses a partner or history.
@@ -256,7 +263,7 @@ export const RANK_ADVANTAGES: RankAdvantage[] = [
   { rank: 2, label: 'Biscuit joins the family (free)' },
   { rank: 3, label: 'Rocco is ready to buy (25 Coins)' },
   { rank: 5, label: 'Pip is ready to buy (60 Coins) + See the promise' },
-  { rank: 8, label: 'Milo is ready to buy (60 Coins)' },
+  { rank: 8, label: 'Clover is ready to buy (60 Coins)' },
   { rank: 10, label: 'Inkwell is ready to buy (120 Coins) + Favourite partner + partner review' },
   { rank: 12, label: 'Hazel is ready to buy (120 Coins)' },
   { rank: 15, label: 'Gertie is ready to buy (120 Coins) + Table themes' },

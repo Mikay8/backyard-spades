@@ -1,5 +1,5 @@
 // Partners + rank + Coins — brief §§9–10 (exact).
-import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForRank, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank } from '../../constants/partners';
+import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForRank, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank, ownedAtRank } from '../../constants/partners';
 
 describe('partners', () => {
   it('every stat is 1 to 5 dots', () => {
@@ -14,16 +14,16 @@ describe('partners', () => {
     expect(PARTNERS).toHaveLength(9);
     expect(PARTNERS.map((p) => p.id)).toContain('hoot');
   });
-  it('Clover is the one starter; Biscuit joins free at rank 2; the rest are locked by rank + Coins', () => {
-    expect(PARTNERS[0].id).toBe('clover');
+  it('Milo is the one starter; Biscuit joins free at rank 2; the rest are locked by rank + Coins', () => {
+    expect(PARTNERS[0].id).toBe('milo');
     expect(PARTNERS[1].id).toBe('biscuit');
-    expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id)).toEqual(['clover']);
+    expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id)).toEqual(['milo']);
     expect(PARTNERS.find((p) => p.id === 'biscuit')).toMatchObject({ unlockRank: 2, price: 0 });
-    expect(freePartnersAtRank(1)).toEqual(['clover']);
-    expect(freePartnersAtRank(2)).toEqual(['clover', 'biscuit']);
+    expect(freePartnersAtRank(1)).toEqual(['milo']);
+    expect(freePartnersAtRank(2)).toEqual(['milo', 'biscuit']);
     expect(PARTNERS.find((p) => p.id === 'rocco')).toMatchObject({ unlockRank: 3, price: 25 });
     expect(PARTNERS.find((p) => p.id === 'pip')).toMatchObject({ unlockRank: 5, price: 60 });
-    expect(PARTNERS.find((p) => p.id === 'milo')).toMatchObject({ unlockRank: 8, price: 60 });
+    expect(PARTNERS.find((p) => p.id === 'clover')).toMatchObject({ unlockRank: 8, price: 60 });
     expect(PARTNERS.find((p) => p.id === 'inkwell')).toMatchObject({ unlockRank: 10, price: 120 });
     expect(PARTNERS.find((p) => p.id === 'hazel')).toMatchObject({ unlockRank: 12, price: 120 });
     expect(PARTNERS.find((p) => p.id === 'gertie')).toMatchObject({ unlockRank: 15, price: 120 });
@@ -133,5 +133,14 @@ describe('new cast migration', () => {
     expect(stats.biscuit).toEqual({ chemistry: 85, games: 12 });
     expect(stats.hazel).toEqual({ chemistry: 40, games: 5 });
     expect(stats.grandma).toBeUndefined();
+  });
+  it('Clover is rank-locked even for saves that owned the old starter (Mikayla)', () => {
+    const owned = ['milo', ...['mikayla', 'grandma'].map(currentPartnerId)];
+    expect(owned).toEqual(['milo', 'clover', 'biscuit']);
+    expect(ownedAtRank(owned, 2)).toEqual(['milo', 'biscuit']);
+    expect(ownedAtRank(owned, 7)).toEqual(['milo', 'biscuit']);
+    expect(ownedAtRank(owned, 8)).toEqual(['milo', 'clover', 'biscuit']);
+    // Partners bought at rank are untouched.
+    expect(ownedAtRank(['milo', 'rocco', 'pip'], 5)).toEqual(['milo', 'rocco', 'pip']);
   });
 });

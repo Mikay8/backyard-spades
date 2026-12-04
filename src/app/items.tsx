@@ -63,7 +63,7 @@ const ItemOption: React.FC<{
 
 export default function PickItems() {
   const { profile, rank, settings, equipItem, startGame } = useApp();
-  const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'clover');
+  const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const first = partnerFirstName(partner.id);
   const equipped = itemById(profile.equip[partner.id]);
   const stats = effectiveStats(partner, equipped);

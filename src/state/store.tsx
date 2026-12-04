@@ -26,6 +26,7 @@ import {
   xpForRank,
   currentPartnerId,
   freePartnersAtRank,
+  ownedAtRank,
 } from '../constants/partners';
 import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
@@ -104,7 +105,7 @@ export interface Profile {
 export const EMPTY_PROFILE: Profile = {
   xp: 0,
   coins: STARTER_COINS,
-  owned: ['clover'],
+  owned: ['milo'],
   favourite: null,
   gamesPlayed: 0,
   wins: 0,
@@ -119,7 +120,7 @@ export const EMPTY_PROFILE: Profile = {
   mirror: 0,
   clover: 0,
   shades: 0,
-  picked: 'clover',
+  picked: 'milo',
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
@@ -302,8 +303,8 @@ export const partnerReviewLines = (
     line2 = `Biscuit led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
     line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
-  } else if (g.partnerId === 'clover') {
-    line2 = 'Clover got the spades out early.';
+  } else if (g.partnerId === 'milo') {
+    line2 = 'Milo got the spades out early.';
   } else if (g.partnerId === 'inkwell') {
     line2 = 'Inkwell never wasted a spade.';
   }
@@ -362,21 +363,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         for (const [id, t] of Object.entries(p.gamesWithPartner ?? {})) {
           if (!partnerStats[id]) partnerStats[id] = seedPartnerStats(t.played, t.won);
         }
+        // Owned partners must fit your rank (Clover, the old starter's slot,
+        // is rank-locked). Anything pointing at a partner you no longer have
+        // falls back: picked -> the starter, favourite cleared, their
+        // equipped item back in the Shed.
+        const owned = DEV_UNLOCK_ALL
+          ? ALL_PARTNER_IDS
+          : ownedAtRank(Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])), rankForXp(p.xp ?? 0));
+        const equipOwned = Object.fromEntries(Object.entries(equip).filter(([id]) => owned.includes(id)));
         setProfile({
           ...EMPTY_PROFILE,
           ...p,
           items,
-          equip,
+          equip: equipOwned,
           partnerStats,
+          picked: p.picked && owned.includes(p.picked) ? p.picked : PARTNERS[0].id,
+          favourite: p.favourite && owned.includes(p.favourite) ? p.favourite : null,
           // Players from before the welcome screen existed skip it.
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
           // plus the bottomless balance.
-          owned: DEV_UNLOCK_ALL
-            ? ALL_PARTNER_IDS
-            : Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])),
+          owned,
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }

@@ -66,7 +66,7 @@ export const PromisePicker: React.FC<{
   /** Tutorial mode: only `suggested` is the right answer; other taps show hints. */
   suggested?: number;
   onWrongTap?: (n: number) => void;
-  /** Guided tutorial: other taps still select (Clover reacts, then accepts). */
+  /** Guided tutorial: other taps still select (Milo reacts, then accepts). */
   guided?: boolean;
   /** Tutorial: pulse the suggested number so new players spot it. */
   pulseSuggested?: boolean;

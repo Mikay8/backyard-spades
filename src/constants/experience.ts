@@ -1,6 +1,6 @@
 // Experience levels, picked on the welcome screen. Your level sets the
 // starting difficulty (rank still raises the floor as you climb) and
-// whether Clover recommends the tutorial first.
+// whether Milo recommends the tutorial first.
 import type { Difficulty } from './difficulty';
 
 export type ExperienceLevel = 'new' | 'basics' | 'seasoned';
@@ -11,7 +11,7 @@ export interface ExperienceDef {
   blurb: string;
   /** Difficulty this level starts you on. */
   difficulty: Difficulty;
-  /** Clover's recommendation: tutorial first, or straight into a game. */
+  /** Milo's recommendation: tutorial first, or straight into a game. */
   recommendTutorial: boolean;
   /** One line shown under the buttons once this level is picked. */
   note: string;
@@ -21,10 +21,10 @@ export const EXPERIENCE_LEVELS: ExperienceDef[] = [
   {
     id: 'new',
     label: 'New to Spades',
-    blurb: 'Clover teaches you as you play.',
+    blurb: 'Milo teaches you as you play.',
     difficulty: 'easy',
     recommendTutorial: true,
-    note: 'Starts on Easy — Clover recommends the tutorial.',
+    note: 'Starts on Easy — Milo recommends the tutorial.',
   },
   {
     id: 'basics',

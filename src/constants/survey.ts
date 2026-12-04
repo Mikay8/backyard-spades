@@ -5,7 +5,7 @@
 import type { HouseRules } from './houseRules';
 
 /** Bump when the questions change: prompts re-ask once under the same rules. */
-export const SURVEY_VERSION = 2;
+export const SURVEY_VERSION = 1;
 
 /** Apps Script web-app URL responses post to. Empty until Mikayla deploys
  *  the script (setup: backyard-spades-survey-setup) — finished surveys
@@ -29,7 +29,6 @@ export type SurveyAnswerKey =
   | 'q7_build_next'
   | 'q8_knew_spades'
   | 'q9_pay_preference'
-  | 'q11_cast_preference'
   | 'q10_change_text';
 
 export interface SurveyQuestion {
@@ -122,11 +121,6 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
     options: ['One payment to unlock everything', 'Free with optional extras to buy', 'Free with ads', "I'd stop playing"],
   },
   {
-    key: 'q11_cast_preference',
-    text: 'Who should sit at the table next?',
-    options: ['More family people', 'More backyard animals', 'Half and half is perfect', "Don't care — just good partners"],
-  },
-  {
     key: 'q10_change_text',
     text: "One thing you'd change?",
     sub: 'Tell us in your own words — this is the part we read first.',
@@ -145,7 +139,6 @@ export interface SurveyAnswers {
   q7_build_next?: string[];
   q8_knew_spades?: string;
   q9_pay_preference?: string;
-  q11_cast_preference?: string;
   q10_change_text?: string;
 }
 
