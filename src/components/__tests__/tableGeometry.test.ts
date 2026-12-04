@@ -1,13 +1,18 @@
 // Table geometry — speech bubbles must never cover a played card's rank
 // corner, and hand layouts must keep every rank readable with a usable
 // tap pitch at phone and tablet widths.
-import { BUBBLE_RECT, SLOT_POS, handLayout, snapPx } from '../geometry';
+import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_INDEX, CARD_INDEX_BOTTOM, SLOT_POS, bigSuitSize, handLayout, snapPx } from '../geometry';
 
 describe('speech bubbles vs card ranks', () => {
-  // Rank glyph zone of a table card (52×74): border 3 + index offset 4,
-  // glyphs 16px tall in a 34px box at left 4. Pad a little: x..x+40,
-  // y+7..y+32.
-  const rankZones = Object.values(SLOT_POS).map((s) => ({ x: s.left, y: s.top + 7, w: 40, h: 25 }));
+  // Full index zone of a table card (52×74): border 3 + CARD_INDEX box
+  // (left 4, width 34, rank + pip down to CARD_INDEX_BOTTOM). A bubble
+  // must cover neither the rank glyphs nor the pip under them.
+  const rankZones = Object.values(SLOT_POS).map((s) => ({
+    x: s.left,
+    y: s.top + 3 + CARD_INDEX.top,
+    w: 3 + CARD_INDEX.left + CARD_INDEX.width,
+    h: CARD_INDEX_BOTTOM - CARD_INDEX.top,
+  }));
 
   it('no bubble rectangle intersects any card rank zone', () => {
     for (const [name, b] of Object.entries(BUBBLE_RECT)) {
@@ -76,6 +81,44 @@ describe('hand layout', () => {
     const lay = handLayout(13, 320, { large: true });
     expect(lay.step).toBeGreaterThanOrEqual(RANK_STRIP);
     expect(lay.cw).toBeLessThan(72);
+  });
+});
+
+describe('card index geometry', () => {
+  // Every card size the app renders: table sm, hand phone/tablet normal
+  // and large, and the narrow-column shrink floor.
+  const SIZES = [
+    { w: 48, h: 69 },
+    { w: 52, h: 74 },
+    { w: 58, h: 84 },
+    { w: 72, h: 104 },
+    { w: 96, h: 138 },
+    { w: 120, h: 173 },
+  ];
+
+  it('the index suit is a small pip at rank scale, not a second big suit', () => {
+    expect(CARD_INDEX.suit).toBeLessThanOrEqual(16);
+    for (const { w } of SIZES) {
+      expect(CARD_INDEX.suit).toBeLessThan(bigSuitSize(w));
+    }
+  });
+
+  it('the whole index fits the 40px minimum hand strip', () => {
+    // Inner coords: the next card's border starts at pitch − border (3).
+    expect(CARD_INDEX.left + CARD_INDEX.width).toBeLessThanOrEqual(40 - 3 + 1);
+    // Pip ink sits inside the column with padding on both sides.
+    const pipRight = CARD_INDEX.left + (CARD_INDEX.width + CARD_INDEX.suit) / 2;
+    expect(pipRight).toBeLessThanOrEqual(38);
+  });
+
+  it('index and big suit never overlap at any card size', () => {
+    for (const { w, h } of SIZES) {
+      const bigTop = h - BIG_SUIT_INSET - bigSuitSize(w);
+      // At least 4px of clear space between the boxes (sprite ink insets
+      // add a little more), so the pip never reads as merged into the
+      // big suit on the small table card.
+      expect(CARD_INDEX_BOTTOM + 4).toBeLessThanOrEqual(bigTop);
+    }
   });
 });
 

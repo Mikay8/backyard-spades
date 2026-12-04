@@ -31,7 +31,7 @@ import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constan
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
 import { ColumnWidthProvider, useLayout } from './Scaled';
-import { snapPx } from './geometry';
+import { BIG_SUIT_INSET, CARD_INDEX, bigSuitSize, snapPx } from './geometry';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
 
@@ -844,10 +844,13 @@ const CARD_SIZES = {
   lg: { w: 72, h: 104 },
 };
 
-/** Pixel playing card: rank + suit index top-left, big suit bottom-right.
- *  The rank always renders at 16px on the pixel grid (8px for mini cards):
- *  two-digit ranks ("10") get a wide index box with no letter-spacing
- *  squeeze, so 10/Q/8/9 stay distinct at every card size. */
+/** Pixel playing card: rank + small suit pip index top-left, big suit
+ *  bottom-right. The rank always renders at 16px on the pixel grid (8px
+ *  for mini cards): two-digit ranks ("10") get a wide index box with no
+ *  letter-spacing squeeze, so 10/Q/8/9 stay distinct at every card size.
+ *  The index suit stays at rank scale (see CARD_INDEX in geometry.ts):
+ *  sized off the card width it crowded the rank and read as a second
+ *  oversized suit in the overlapped hand strip. */
 export const PixelCard: React.FC<{
   card: Card;
   size?: 'sm' | 'md' | 'lg';
@@ -863,8 +866,7 @@ export const PixelCard: React.FC<{
 }> = ({ card, size = 'md', dims, onPress, dim, win, fade, raised, disabled, style }) => {
   const pal = usePalette();
   const { w, h } = dims ?? CARD_SIZES[size];
-  const indexSuit = Math.round(w * 0.38);
-  const bigSuit = Math.round(w * 0.5);
+  const bigSuit = bigSuitSize(w);
   const label = `${rankLabel(card.rank) === 'A' ? 'Ace' : rankLabel(card.rank) === 'K' ? 'King' : rankLabel(card.rank) === 'Q' ? 'Queen' : rankLabel(card.rank) === 'J' ? 'Jack' : card.rank} of ${SUIT_NAME[card.suit]}`;
   const body = (
     <View
@@ -890,13 +892,22 @@ export const PixelCard: React.FC<{
         style,
       ]}
     >
-      <View style={{ position: 'absolute', left: 4, top: 4, width: Math.max(34, Math.round(w * 0.55)), alignItems: 'center', gap: 2 }}>
-        <T px fixed size={16} color={isRed(card) ? COLORS.cardRed : COLORS.ink}>
+      <View
+        style={{
+          position: 'absolute',
+          left: CARD_INDEX.left,
+          top: CARD_INDEX.top,
+          width: CARD_INDEX.width,
+          alignItems: 'center',
+          gap: CARD_INDEX.gap,
+        }}
+      >
+        <T px fixed size={16} color={isRed(card) ? COLORS.cardRed : COLORS.ink} style={{ lineHeight: CARD_INDEX.rankLineHeight }}>
           {rankLabel(card.rank)}
         </T>
-        <SuitImg suit={card.suit} size={indexSuit} />
+        <SuitImg suit={card.suit} size={CARD_INDEX.suit} />
       </View>
-      <View style={{ position: 'absolute', right: 5, bottom: 5 }}>
+      <View style={{ position: 'absolute', right: BIG_SUIT_INSET, bottom: BIG_SUIT_INSET }}>
         <SuitImg suit={card.suit} size={bigSuit} />
       </View>
     </View>

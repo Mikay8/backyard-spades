@@ -37,6 +37,25 @@ export const BUBBLE_RECT: Record<'partner' | 'left' | 'right', { x: number; y: n
   right: { x: 130, y: 2, w: 168, maxH: 79 },
 };
 
+/**
+ * Card index geometry (inner coordinates, inside the 3px border). The
+ * rank renders at 16px on the pixel grid; the index suit under it is a
+ * small pip at rank scale — never a second big suit. The 34px column
+ * (left 4 + width 34) keeps the whole index inside the 40px minimum
+ * hand strip, so an overlapped card still reads as rank + small suit
+ * with clear padding from both borders.
+ */
+export const CARD_INDEX = { left: 4, top: 4, width: 34, rankLineHeight: 18, gap: 1, suit: 14 };
+
+/** Bottom of the index (rank + pip) in inner card coordinates. */
+export const CARD_INDEX_BOTTOM = CARD_INDEX.top + CARD_INDEX.rankLineHeight + CARD_INDEX.gap + CARD_INDEX.suit;
+
+/** The card's main pip, bottom-right, inset from the inner border edge.
+ *  Sized so its ink clears the index pip's ink by a visible gap even on
+ *  the 52×74 table card, where the two suits otherwise read as merged. */
+export const BIG_SUIT_INSET = 6;
+export const bigSuitSize = (cardW: number): number => Math.round(cardW * 0.44);
+
 /** Where each card of a hand sits. Card size follows the screen: phones
  *  58px (72 large), wide screens 96px (120 large) so large-card mode is
  *  genuinely bigger on a tablet. One row whenever every card keeps at
