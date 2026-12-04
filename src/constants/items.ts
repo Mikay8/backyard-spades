@@ -36,7 +36,7 @@ export const ITEMS: ItemDef[] = [
 export const itemById = (id: string | null | undefined): ItemDef | null =>
   (id && ITEMS.find((i) => i.id === id)) || null;
 
-/** Each partner's signature item — half price at Family Favourite chemistry. */
+/** Each partner's signature item — half price at Best Friend chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
   biscuit: 'cake',
   clover: 'phone',
@@ -64,7 +64,7 @@ export const LEGACY_ITEM_IDS: Record<string, string> = {
 export const currentItemId = (id: string): string => LEGACY_ITEM_IDS[id] ?? id;
 
 /** Price actually charged: a partner's signature item is half price once
- *  your chemistry with them reaches Family Favourite (80). */
+ *  your chemistry with them reaches Best Friend (80). */
 export const itemPrice = (
   item: ItemDef,
   partnerStats: Record<string, { chemistry: number }>,

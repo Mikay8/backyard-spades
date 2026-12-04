@@ -1,4 +1,4 @@
-// House rules — the table preferences a family can switch on in Settings.
+// House rules — the table preferences players can switch on in Settings.
 // Plain language only: the old Spades words (blind nil, bags) stay in the
 // How to Play "Know Spades?" box. A game snapshots these at createGame, so
 // changing a toggle mid-game applies to the next game, like game length.

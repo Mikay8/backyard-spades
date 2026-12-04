@@ -146,7 +146,7 @@ export default function Survey() {
             Thanks for telling us!
           </T>
           <T size={14} center style={{ marginTop: 8 }}>
-            Your answers help decide what the family learns next. Back to the table?
+            Your answers help decide what the crew learns next. Back to the table?
           </T>
           <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
             <BtnP label="BACK TO THE GAME" onPress={() => goBack('/')} testID="survey-back-to-game" />
@@ -171,10 +171,10 @@ export default function Survey() {
         <View style={{ flex: 1, paddingHorizontal: 16, alignItems: 'center', paddingTop: 18 }}>
           <SuitImg suit="H" size={44} />
           <T x size={20} center style={{ marginTop: 14 }}>
-            How&apos;s the family treating you?
+            How&apos;s the crew treating you?
           </T>
           <T size={14} center style={{ marginTop: 8 }}>
-            A few quick questions about playing with the family. There are no wrong answers.
+            A few quick questions about playing with the crew. There are no wrong answers.
           </T>
           <Panel style={{ padding: 14, marginTop: 18, alignSelf: 'stretch' }}>
             <T size={14}>Anonymous — we can&apos;t tell who you are, and it never affects your game.</T>
