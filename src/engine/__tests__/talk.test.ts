@@ -96,11 +96,18 @@ describe('completed-round yells', () => {
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAceYou' });
   });
 
-  it('an opponent cuts your partner’s ace: your partner protests', () => {
+  it('an opponent cuts your partner’s ace: your partner protests at the cutter, never at you', () => {
     const ev = completed([play(PARTNER, 'AH'), play(RIGHT, '3H'), play(YOU, '5H'), play(LEFT, '2S')], {
       wonRounds: [0, 1, 0, 0],
     });
-    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAceYou' });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAcePartner' });
+    // The protest pool for this case must not blame you: no "you cut" lines.
+    for (const id of TALK_CAST_IDS) {
+      for (const line of talkLines(id, 'cutAcePartner')) {
+        expect(line.toLowerCase()).not.toContain('you cut');
+      }
+    }
+    expect(talkMood('cutAcePartner')).toBe('wince');
   });
 
   it('your partner cuts an opponent’s ace: your partner celebrates', () => {
