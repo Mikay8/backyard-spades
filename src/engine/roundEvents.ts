@@ -21,6 +21,8 @@ export interface RoundEvent {
   seat: number;
   /** For zeroSaved: the go-zero seat who was saved. */
   zeroSeat?: number;
+  /** For cutAce: the seat whose ace was cut (seat is the cutter). */
+  victimSeat?: number;
 }
 
 const YOU = 0;
@@ -70,7 +72,8 @@ export const detectRoundEvents = (
   if (winner === PARTNER && before !== null && teamOf(before) === 'them' && bigSave) {
     out.push({ kind: 'save', seat: PARTNER });
   }
-  // A spade cut the other side's ace.
+  // A spade cut the other side's ace. seat is the cutter; victimSeat is
+  // whose ace it was, so table talk can give the yell to the right voice.
   if (
     plays[winnerIdx].card.suit === 'S' &&
     before !== null &&
@@ -79,7 +82,7 @@ export const detectRoundEvents = (
     beforePlay.card.rank === 14 &&
     beforePlay.card.suit !== 'S'
   ) {
-    out.push({ kind: 'cutAce', seat: winner });
+    out.push({ kind: 'cutAce', seat: winner, victimSeat: before });
   }
   // The Ace of spades hit the table.
   const ace = plays.find((p) => p.card.suit === 'S' && p.card.rank === 14);

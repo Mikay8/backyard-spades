@@ -70,7 +70,7 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   steal: ['Sorry — I had to take that one.', 'Oops, that one was yours. My bad.'],
   stealYou: ['Hey, that was mine! …Fine, take it.', 'You took my round. I see how it is.'],
   cutAce: ['Cut! That ace is mine.', 'Spade beats ace. Sorry!'],
-  cutAceYou: ['You cut that ace! Beautiful.', 'That ace never stood a chance.'],
+  cutAceYou: ['You cut my ace!', 'That ace was mine!'],
   aceSpades: ['Ace of spades. Top card, baby.', 'The big one. Mine.'],
   aceSpadesYou: ['Ace of spades! Nothing beats that.', 'The top card — well played.'],
   zeroDanger: ['No no no — don’t make me win!', 'Careful… I’m winning this round.'],
