@@ -127,7 +127,7 @@ export default function HowToPlay() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'stretch' }}>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Frame stem="p-nbrL" size={48} />
+              <Frame stem="walter" size={48} />
               <T x size={11}>
                 Other side
               </T>
@@ -138,7 +138,7 @@ export default function HowToPlay() {
               </T>
             </View>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Frame stem="p-nbrR" size={48} />
+              <Frame stem="dottie" size={48} />
               <T x size={11}>
                 Other side
               </T>
@@ -274,7 +274,7 @@ export default function HowToPlay() {
         </View>
         <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
         <HNote>
-          Your family talks during the game, but only on big events — a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
+          Your crew talks during the game, but only on big events: a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
         </HNote>
         <T x size={13}>Chemistry</T>
         <T size={12}>
@@ -283,7 +283,7 @@ export default function HowToPlay() {
         <View>
           <HRow l="Getting Along (20) — they learn your signals and lead your strong suits" r="♥" ok />
           <HRow l="In Sync (50) — they cover your go-zero, stop stealing your card, and you see their promise from Rank 3" r="♥" ok />
-          <HRow l="Family Favourite (80) — +5 Coins per win together and their signature item at half price" r="♥" ok />
+          <HRow l="Best Friend (80): +5 Coins per win together and their signature item at half price" r="♥" ok />
         </View>
         {PARTNERS.map((p) => (
           <View key={p.id}>
@@ -328,7 +328,7 @@ export default function HowToPlay() {
           ))}
         </Row>
         <HNote>
-          Some items are just silly — a Clown Nose, a Fake Mustache, a Rubber Chicken — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open — and nobody notices. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
+          Some items are just silly — Reading Glasses, a Fake Mustache, a Rolled Newspaper — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open — and nobody notices. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
         </HNote>
       </HP>
 

@@ -1,8 +1,9 @@
-// Table talk — trigger detection + line banks. The family yells on big
+// Table talk — trigger detection + line banks. The table yells on big
 // events only, one yell per round unless a bigger moment replaces it.
 // Nobody talks while promises are being made.
+import { CAST } from '../../constants/cast';
 import { PARTNERS } from '../../constants/partners';
-import { CHEMISTRY_CAST_IDS, TALK_TRIGGERS, chemistryLines, talkLines } from '../../constants/tableTalk';
+import { CHEMISTRY_CAST_IDS, TALK_CAST_IDS, TALK_TRIGGERS, chemistryLines, talkLines } from '../../constants/tableTalk';
 import { parseCard, type Play } from '../cards';
 import { LEFT, PARTNER, RIGHT, YOU, createGame, type DealResult } from '../game';
 import {
@@ -84,6 +85,29 @@ describe('completed-round yells', () => {
       wonRounds: [0, 1, 0, 0],
     });
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAce' });
+  });
+
+  it('you cut an opponent’s ace: the ace’s owner protests, not your partner', () => {
+    // LEFT leads the ace, you cut it and take the round. The yell is
+    // LEFT's "my ace" protest; the partner must not claim the ace.
+    const ev = completed([play(LEFT, 'AH'), play(PARTNER, '3H'), play(RIGHT, '5H'), play(YOU, '2S')], {
+      wonRounds: [1, 0, 0, 0],
+    });
+    expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAceYou' });
+  });
+
+  it('an opponent cuts your partner’s ace: your partner protests', () => {
+    const ev = completed([play(PARTNER, 'AH'), play(RIGHT, '3H'), play(YOU, '5H'), play(LEFT, '2S')], {
+      wonRounds: [0, 1, 0, 0],
+    });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAceYou' });
+  });
+
+  it('your partner cuts an opponent’s ace: your partner celebrates', () => {
+    const ev = completed([play(RIGHT, 'AH'), play(YOU, '3H'), play(LEFT, '5H'), play(PARTNER, '2S')], {
+      wonRounds: [0, 0, 1, 0],
+    });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAce' });
   });
 
   it('the Ace of spades lands: aceSpades', () => {
@@ -211,7 +235,11 @@ describe('deal yells', () => {
 });
 
 describe('line banks', () => {
-  const castIds = [...PARTNERS.map((p) => p.id), 'nbrL', 'nbrR', 'nbr3', 'nbr4', 'nobody'];
+  const castIds = [...CAST.map((c) => c.id), 'nobody'];
+  it('every cast member has a voice bank (13 at the table)', () => {
+    expect(CAST).toHaveLength(13);
+    expect(TALK_CAST_IDS.sort()).toEqual(CAST.map((c) => c.id).sort());
+  });
   it('every trigger has words for every cast member', () => {
     for (const id of castIds) {
       for (const trigger of TALK_TRIGGERS) {
@@ -253,21 +281,23 @@ describe('line banks', () => {
     }
     // At chemistry level 1+ the partner can yell a personal line; at 0, never.
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 0 };
-    const warm = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 1 });
-    const pool = [...talkLines('dre', 'save'), ...chemistryLines('dre', 'save')];
+    const warm = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 1 });
+    const pool = [...talkLines('clover', 'save'), ...chemistryLines('clover', 'save')];
     expect(pool).toContain(lineForTalk(warm, ev));
-    const cold = createGame({ partnerId: 'dre', seed: 7, chemistryLevel: 0 });
-    expect(talkLines('dre', 'save')).toContain(lineForTalk(cold, ev));
+    const cold = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 0 });
+    expect(talkLines('clover', 'save')).toContain(lineForTalk(cold, ev));
   });
   it('the same moment yells the same line on a replay', () => {
-    const g = createGame({ partnerId: 'theo', seed: 42 });
+    const g = createGame({ partnerId: 'pip', seed: 42 });
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 2 };
     expect(lineForTalk(g, ev)).toBe(lineForTalk(g, ev));
-    expect(talkLines('theo', 'save')).toContain(lineForTalk(g, ev));
+    expect(talkLines('pip', 'save')).toContain(lineForTalk(g, ev));
   });
   it('moods match the moment', () => {
     expect(talkMood('save')).toBe('happy');
     expect(talkMood('zeroDanger')).toBe('wince');
     expect(talkMood('cutAce')).toBe('happy');
+    // cutAceYou is the ace owner's protest, so it winces.
+    expect(talkMood('cutAceYou')).toBe('wince');
   });
 });

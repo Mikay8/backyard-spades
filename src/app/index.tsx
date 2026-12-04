@@ -1,6 +1,6 @@
 // Home — wordmark with the Settings gear top-right, rank + Coins (Coins
 // opens the Coin Shop), backyard scene with your partner framed at the table,
-// PLAY, tutorial, How to Play, family strip (tap a face for their page), last game.
+// PLAY, tutorial, How to Play, crew strip (tap a face for their page), last game.
 // No accounts, no sign-in.
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -32,7 +32,7 @@ export default function Home() {
         <IconBtn icon="gear" label="Settings" onPress={() => router.push('/settings')} />
       </View>
       <DevBadge />
-      {firstRun && !last ? <T size={14}>Pick a partner from the family. Promise rounds. Win the game.</T> : null}
+      {firstRun && !last ? <T size={14}>Pick a partner from the crew. Promise rounds. Win the game.</T> : null}
 
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
         <Pressable
@@ -80,7 +80,7 @@ export default function Home() {
       </View>
 
       <TileRow
-        title="Your family"
+        title="Your crew"
         tiles={PARTNERS.map((p) => {
           const owned = profile.owned.includes(p.id);
           return {

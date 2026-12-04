@@ -1,5 +1,5 @@
-// Grandma the coach — pure helpers behind the interactive tutorial.
-// She suggests a card every round and explains why in plain words,
+// Milo the coach — pure helpers behind the interactive tutorial.
+// He suggests a card every round and explains why in plain words,
 // teaching each term (promise, round, follow suit, spades beat
 // everything, extra, go zero) the first time it matters.
 import { chooseCard, makeRand } from './ai';
@@ -38,7 +38,7 @@ export const cardName = (c: Card): string => {
 
 const has = (hand: Card[], suit: Card['suit'], rank: number) => hand.some((c) => c.suit === suit && c.rank === rank);
 
-/** Rough count of likely round-winners, the way Grandma counts them. */
+/** Rough count of likely round-winners, the way Milo counts them. */
 export const countWinners = (hand: Card[]): { score: number; sure: Card[] } => {
   let score = 0;
   const sure: Card[] = [];
@@ -56,11 +56,11 @@ export const countWinners = (hand: Card[]): { score: number; sure: Card[] } => {
   return { score, sure };
 };
 
-/** The promise Grandma suggests for a hand (never zero in the tutorial). */
+/** The promise Milo suggests for a hand (never zero in the tutorial). */
 export const suggestedPromise = (hand: Card[]): number =>
   Math.max(1, Math.min(7, Math.round(countWinners(hand).score)));
 
-/** Grandma talks you through the promise. */
+/** Milo talks you through the promise. */
 export const coachPromiseLine = (hand: Card[]): { suggested: number; line: string } => {
   const { sure } = countWinners(hand);
   const suggested = suggestedPromise(hand);
@@ -75,10 +75,10 @@ export const coachPromiseLine = (hand: Card[]): { suggested: number; line: strin
   };
 };
 
-/** Grandma reacts to the promise you picked (any pick is accepted). */
+/** Milo reacts to the promise you picked (any pick is accepted). */
 export const coachPromiseReaction = (picked: number, suggested: number): string => {
   if (picked === 0) {
-    return 'Going zero! Win no rounds at all and it’s +100 — win even one and it’s −100. With Aces in your hand that’s brave, dear. I’ll cover you when I can.';
+    return 'Going zero! Win no rounds at all and it’s +100 — win even one and it’s −100. With Aces in your hand that’s brave. I’ll cover you when I can.';
   }
   if (picked === suggested) return `${picked} — just what I’d have said. Let’s make it together.`;
   if (picked < suggested) return `${picked} is careful. This hand could do ${suggested}, but a promise kept beats a promise stretched.`;
@@ -94,7 +94,7 @@ export interface CoachHint {
 
 const cleanZero = (g: GameState, seat: number) => isGoZero(g, seat) && g.wonRounds[seat] === 0;
 
-/** Grandma's suggested card for your turn, and why. */
+/** Milo's suggested card for your turn, and why. */
 export const coachHint = (g: GameState, taught: ReadonlySet<CoachTerm>): CoachHint | null => {
   if (g.phase !== 'play' || g.turnSeat !== YOU) return null;
   const legal = legalForTurn(g);
@@ -141,24 +141,24 @@ export const coachHint = (g: GameState, taught: ReadonlySet<CoachTerm>): CoachHi
     }
     return {
       card,
-      line: card.rank === 14 ? `Your lead — the ${name} can’t be beaten in its suit. Play it.` : `Your lead. Start with the ${name} and give Grandma a chance to help.`,
+      line: card.rank === 14 ? `Your lead — the ${name} can’t be beaten in its suit. Play it.` : `Your lead. Start with the ${name} and give Milo a chance to help.`,
       term: teach('round'),
     };
   }
 
   const suitName = SUIT_NAME[ledSuit];
-  // Grandma is winning this round.
+  // Milo is winning this round.
   if (currentWinnerSeat === PARTNER) {
     if (cleanZero(g, PARTNER)) {
       return {
         card,
-        line: `Grandma promised zero and she’s winning this round — top it with the ${name} to save her.`,
+        line: `Milo promised zero and is winning this round — top it with the ${name} to save that zero.`,
         term: teach('goZero'),
       };
     }
     return {
       card,
-      line: `Grandma’s winning this round — play low and let her have it. The ${name} will do.`,
+      line: `Milo’s winning this round — play low and let Milo have it. The ${name} will do.`,
       term: teach('partner'),
     };
   }
@@ -203,8 +203,8 @@ export const coachTracker = (g: GameState): string => {
   const tw = teamWon(g, 'us');
   if (isGoZero(g, YOU)) {
     return g.wonRounds[YOU] === 0
-      ? `Going zero: win no rounds · Grandma needs ${tp} more`
-      : `Go-zero busted — now just help Grandma reach ${tp}`;
+      ? `Going zero: win no rounds · Milo needs ${tp} more`
+      : `Go-zero busted — now just help Milo reach ${tp}`;
   }
   const need = tp - tw;
   return need > 0 ? `Team promise ${tp} · won ${tw} · need ${need} more` : `Promise made! Every extra round is +1`;
@@ -215,7 +215,7 @@ export interface CoachRecap {
   term: CoachTerm | null;
 }
 
-/** Grandma sums up a finished round (call after playCard completes it). */
+/** Milo sums up a finished round (call after playCard completes it). */
 export const coachRecap = (prev: GameState, next: GameState, taught: ReadonlySet<CoachTerm>): CoachRecap | null => {
   if (next.lastRoundPlays.length !== 4 || next.lastRoundWinner === null) return null;
   if (prev.rounds.length === next.rounds.length && next.phase === 'play') return null;
@@ -227,8 +227,8 @@ export const coachRecap = (prev: GameState, next: GameState, taught: ReadonlySet
   const tracker = coachTracker(next);
 
   const zeroSaved = events.find((e) => e.kind === 'zeroSaved');
-  if (zeroSaved?.zeroSeat === YOU) return { line: `Grandma covered your go-zero — that’s what partners are for. ${tracker}.`, term: teach('goZero') };
-  if (zeroSaved?.zeroSeat === PARTNER) return { line: `You saved Grandma’s go-zero. She’ll remember that. ${tracker}.`, term: teach('goZero') };
+  if (zeroSaved?.zeroSeat === YOU) return { line: `Milo covered your go-zero — that’s what partners are for. ${tracker}.`, term: teach('goZero') };
+  if (zeroSaved?.zeroSeat === PARTNER) return { line: `You saved Milo’s go-zero. That won’t be forgotten. ${tracker}.`, term: teach('goZero') };
   if (events.some((e) => e.kind === 'zeroBusted')) {
     const busted = events.find((e) => e.kind === 'zeroBusted');
     return {
@@ -245,15 +245,15 @@ export const coachRecap = (prev: GameState, next: GameState, taught: ReadonlySet
     };
   }
   if (events.some((e) => e.kind === 'save')) {
-    return { line: `Grandma saved that round — her ${winCard ? cardName(winCard) : 'card'} topped theirs. ${tracker}.`, term: teach('partner') };
+    return { line: `Milo saved that round — that ${winCard ? cardName(winCard) : 'card'} topped theirs. ${tracker}.`, term: teach('partner') };
   }
   if (winner === YOU) return { line: `Your ${winCard ? cardName(winCard) : 'card'} took that round. ${tracker}.`, term: teach('round') };
-  if (winner === PARTNER) return { line: `Grandma’s ${winCard ? cardName(winCard) : 'card'} wins it — that’s ours. ${tracker}.`, term: teach('round') };
+  if (winner === PARTNER) return { line: `Milo’s ${winCard ? cardName(winCard) : 'card'} wins it — that’s ours. ${tracker}.`, term: teach('round') };
   const side = winner === LEFT ? 'Left' : 'Right';
   return { line: `${side}’s ${winCard ? cardName(winCard) : 'card'} takes it. ${tracker}.`, term: teach('round') };
 };
 
-/** Grandma walks the deal scoring, line by line. */
+/** Milo walks the deal scoring, line by line. */
 export const coachScoring = (g: GameState): string[] => {
   const d = g.lastDeal;
   if (!d) return [];

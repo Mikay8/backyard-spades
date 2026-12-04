@@ -1,10 +1,10 @@
-import { ITEMS, boostLabel, effectiveStats, itemById } from '../../constants/items';
+import { ITEMS, LEGACY_ITEM_IDS, boostLabel, currentItemId, effectiveStats, itemById } from '../../constants/items';
 import { partnerById } from '../../constants/partners';
 
 describe('item boosts', () => {
   it('raise stats by the item amount, capped at 5', () => {
-    const grandma = partnerById('grandma');
-    const tongs = itemById('tongs')!;
+    const grandma = partnerById('biscuit');
+    const tongs = itemById('carrot')!;
     const s = effectiveStats(grandma, tongs);
     expect(s.savesSpades).toBe(Math.min(5, grandma.stats.savesSpades + 3));
     expect(s.wontSteal).toBe(Math.min(5, grandma.stats.wontSteal + 2));
@@ -26,7 +26,18 @@ describe('item boosts', () => {
   });
 
   it('label biggest boost first', () => {
-    expect(boostLabel(itemById('tongs'))).toBe('+3 Patient, +2 Team Player');
-    expect(boostLabel(itemById('nose'))).toBe('+2 Bold, +1 Daredevil');
+    expect(boostLabel(itemById('carrot'))).toBe('+3 Patient, +2 Team Player');
+    expect(boostLabel(itemById('specs'))).toBe('+2 Bold, +1 Daredevil');
+  });
+
+  it('old item ids from saves move to the new items', () => {
+    expect(currentItemId('nose')).toBe('specs');
+    expect(currentItemId('lemonade')).toBe('tophat');
+    expect(currentItemId('notebook')).toBe('calculator');
+    expect(currentItemId('chicken')).toBe('phone');
+    expect(currentItemId('tongs')).toBe('carrot');
+    expect(currentItemId('sunhat')).toBe('newspaper');
+    expect(currentItemId('glasses')).toBe('cake');
+    for (const id of Object.values(LEGACY_ITEM_IDS)) expect(itemById(id)).not.toBeNull();
   });
 });

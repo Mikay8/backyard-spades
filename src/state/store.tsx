@@ -24,8 +24,11 @@ import {
   rankForXp,
   type PartnerDef,
   xpForRank,
+  currentPartnerId,
+  freePartnersAtRank,
+  ownedAtRank,
 } from '../constants/partners';
-import { effectiveStats, itemById, itemPrice } from '../constants/items';
+import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
   EMPTY_PARTNER_STATS,
   applyDayStreak,
@@ -41,6 +44,20 @@ import {
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
 import { DEFAULT_HOUSE_RULES, mergeHouseRules, type HouseRules } from '../constants/houseRules';
 import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
+import {
+  recordSurveyAsk,
+  recordSurveyDone,
+  type SurveyAnswers,
+  type SurveyState,
+} from '../constants/survey';
+import {
+  EMPTY_SURVEY_STORE,
+  flushSurveyQueue,
+  loadSurveyStore,
+  saveSurveyStore,
+  submitSurvey,
+  type SurveyStore,
+} from '../services/surveySubmit';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -88,7 +105,7 @@ export interface Profile {
 export const EMPTY_PROFILE: Profile = {
   xp: 0,
   coins: STARTER_COINS,
-  owned: ['grandma', 'dre'],
+  owned: ['milo'],
   favourite: null,
   gamesPlayed: 0,
   wins: 0,
@@ -103,7 +120,7 @@ export const EMPTY_PROFILE: Profile = {
   mirror: 0,
   clover: 0,
   shades: 0,
-  picked: 'grandma',
+  picked: 'milo',
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
@@ -124,7 +141,7 @@ export interface Settings {
   sfxVolume: number;
   haptics: boolean;
   reducedMotion: boolean;
-  /** Table talk: family members yell out on big moments. */
+  /** Table talk: crew members yell out on big moments. */
   tableTalk: boolean;
   colourVision: boolean;
   cardSize: 'normal' | 'large';
@@ -169,6 +186,8 @@ export interface GameResult {
   partnerReview2: string | null;
   playerWentZeroClean: boolean;
   newlyBuyable: PartnerDef[];
+  /** Free partners who joined because this game reached their rank. */
+  newlyJoined: PartnerDef[];
   /** Difficulty the game was played at (sets the win Coins). */
   difficulty: Difficulty;
   /** House rules the game was played under (for the scorecard). */
@@ -183,7 +202,7 @@ export interface GameResult {
     leveled: boolean;
     levelName: string;
   };
-  /** Family Favourite win bonus included in coinsEarned (0 when none). */
+  /** Best Friend win bonus included in coinsEarned (0 when none). */
   favouriteBonus: number;
 }
 
@@ -248,6 +267,14 @@ interface AppContextValue {
    *  No-op in production. Sets XP to the start of that rank. */
   setRank: (rank: number) => void;
   setPicked: (partnerId: string) => void;
+  /** Player survey prompt state: asks shown, snooze, version done. */
+  surveyState: SurveyState;
+  /** The result-screen prompt card was shown: count the ask, start the snooze. */
+  recordSurveyPromptShown: () => void;
+  /** Survey closed without finishing: prompts end for this version. */
+  skipSurvey: () => void;
+  /** Survey finished: queue the response for delivery and end prompts. */
+  finishSurvey: (answers: SurveyAnswers) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -267,19 +294,19 @@ export const partnerReviewLines = (
   const won = g.dealHistory.reduce((s, d) => s + d.partnerWon, 0);
   const line1 = `${partner.name.split(' ')[0]} promised ${promised}, won ${won}.`;
   let line2: string | null = null;
-  // Family Favourite: the review turns personal.
+  // Best Friend: the review turns personal.
   if (stats && stats.chemistry >= 80) {
     line2 = `${partner.name.split(' ')[0]} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
     return { line1, line2 };
   }
-  if (g.partnerId === 'grandma' && g.partnerStats.ledLow > 0) {
-    line2 = `Grandma led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
+  if (g.partnerId === 'biscuit' && g.partnerStats.ledLow > 0) {
+    line2 = `Biscuit led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
     line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
-  } else if (g.partnerId === 'theo') {
-    line2 = 'Theo got the spades out early.';
-  } else if (g.partnerId === 'marcus') {
-    line2 = 'Marcus never wasted a spade.';
+  } else if (g.partnerId === 'milo') {
+    line2 = 'Milo got the spades out early.';
+  } else if (g.partnerId === 'inkwell') {
+    line2 = 'Inkwell never wasted a spade.';
   }
   return { line1, line2 };
 };
@@ -291,17 +318,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [game, setGameState] = useState<GameState | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const [lastResult, setLastResult] = useState<GameResult | null>(null);
+  const [surveyStore, setSurveyStore] = useState<SurveyStore>(EMPTY_SURVEY_STORE);
   const profileRef = useRef(profile);
   const settingsRef = useRef(settings);
+  const surveyRef = useRef(surveyStore);
   useEffect(() => {
     profileRef.current = profile;
     settingsRef.current = settings;
+    surveyRef.current = surveyStore;
   });
 
   useEffect(() => {
     (async () => {
-      const [p, s] = await Promise.all([getJSON<Profile>(PROFILE_KEY), getJSON<Settings>(SETTINGS_KEY)]);
+      const [p, s, sv] = await Promise.all([
+        getJSON<Profile>(PROFILE_KEY),
+        getJSON<Settings>(SETTINGS_KEY),
+        loadSurveyStore(),
+      ]);
       if (p) {
+        // New cast (Dec 2026): move anything saved under an old partner id
+        // (Uncle Dre, Marcus, ...) over to the character who took that slot.
+        const mid = currentPartnerId;
+        const remap = <T,>(o: Record<string, T> | undefined): Record<string, T> =>
+          Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [mid(k), v]));
+        p.owned = (p.owned ?? []).map(mid);
+        p.equip = remap(p.equip);
+        p.gamesWithPartner = remap(p.gamesWithPartner);
+        p.partnerStats = remap(p.partnerStats);
+        if (p.picked) p.picked = mid(p.picked);
+        if (p.favourite) p.favourite = mid(p.favourite);
+        if (p.lastGame) p.lastGame = { ...p.lastGame, partnerId: mid(p.lastGame.partnerId) };
+        // Items replaced over time (Grandma's Glasses -> Slice of Cake).
+        p.items = Object.fromEntries(Object.entries(p.items ?? {}).map(([k, v]) => [currentItemId(k), v]));
+        p.equip = Object.fromEntries(Object.entries(p.equip).map(([k, v]) => [k, currentItemId(v)]));
         // The Lucky Clover used to be worn by a partner; it's now a one-use
         // item. Turn an owned clover into one use and take it off whoever wore it.
         const hadClover = !!p.items?.clover;
@@ -314,26 +363,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         for (const [id, t] of Object.entries(p.gamesWithPartner ?? {})) {
           if (!partnerStats[id]) partnerStats[id] = seedPartnerStats(t.played, t.won);
         }
+        // Owned partners must fit your rank (Clover, the old starter's slot,
+        // is rank-locked). Anything pointing at a partner you no longer have
+        // falls back: picked -> the starter, favourite cleared, their
+        // equipped item back in the Shed.
+        const owned = DEV_UNLOCK_ALL
+          ? ALL_PARTNER_IDS
+          : ownedAtRank(Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])), rankForXp(p.xp ?? 0));
+        const equipOwned = Object.fromEntries(Object.entries(equip).filter(([id]) => owned.includes(id)));
         setProfile({
           ...EMPTY_PROFILE,
           ...p,
           items,
-          equip,
+          equip: equipOwned,
           partnerStats,
+          picked: p.picked && owned.includes(p.picked) ? p.picked : PARTNERS[0].id,
+          favourite: p.favourite && owned.includes(p.favourite) ? p.favourite : null,
           // Players from before the welcome screen existed skip it.
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // Dev-only: a saved dev profile already owns everyone; a fresh
           // dev install (or a profile carried over from prod) gets them all
           // plus the bottomless balance.
-          owned: DEV_UNLOCK_ALL
-            ? ALL_PARTNER_IDS
-            : Array.from(new Set(['grandma', 'dre', ...(p.owned ?? [])])),
+          owned,
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
         });
       }
       if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
+      setSurveyStore(sv);
       setLoaded(true);
+      // Deliver any survey responses queued on a previous launch.
+      void flushSurveyQueue()
+        .then(setSurveyStore)
+        .catch(() => undefined);
     })();
   }, []);
 
@@ -387,8 +449,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const goZeroBonus = won && g.playerWentZeroClean;
       const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
       const winCoins = difficultyDef(g.difficulty).winCoins;
-      // Chemistry: fold the game into this partner's record. The Family
-      // Favourite bonus uses the level the game started at.
+      // Chemistry: fold the game into this partner's record. The Best
+      // Friend bonus uses the level the game started at.
       const prevStats = p.partnerStats[g.partnerId] ?? EMPTY_PARTNER_STATS;
       const favouriteBonus = won && prevStats.chemistry >= 80 ? 5 : 0;
       const coinsEarned =
@@ -415,10 +477,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const nextStats = applyGameToStats(streaked, chemInput, gain);
       const { line1, line2 } = partnerReviewLines(g, nextStats);
       const unlocked: PartnerDef[] = [];
-      // Partners whose rank gate was crossed by this game and are not yet owned.
+      const joined: PartnerDef[] = [];
+      // Partners whose rank gate was crossed by this game and are not yet
+      // owned. Free ones (Biscuit) join straight away; the rest go on sale.
       for (const def of PARTNERS) {
         if (def.unlockRank > rankBefore && def.unlockRank <= rankAfter && !p.owned.includes(def.id)) {
-          unlocked.push(def);
+          (def.price === 0 ? joined : unlocked).push(def);
         }
       }
       const withPartner = p.gamesWithPartner[g.partnerId] ?? { played: 0, won: 0 };
@@ -426,6 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...p,
         xp: p.xp + xpEarned,
         coins: p.coins + coinsEarned,
+        owned: joined.length ? [...p.owned, ...joined.map((d) => d.id)] : p.owned,
         gamesPlayed: p.gamesPlayed + 1,
         wins: p.wins + (won ? 1 : 0),
         gamesWithPartner: {
@@ -457,6 +522,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         partnerReview2: rankAfter >= 10 ? line2 : null,
         playerWentZeroClean: g.playerWentZeroClean,
         newlyBuyable: unlocked,
+        newlyJoined: joined,
         difficulty: g.difficulty,
         rules: g.rules,
         chemistry: {
@@ -606,14 +672,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [saveProfile],
   );
 
+  const saveSurvey = useCallback((next: SurveyStore) => {
+    surveyRef.current = next;
+    setSurveyStore(next);
+    void saveSurveyStore(next);
+  }, []);
+
+  const recordSurveyPromptShown = useCallback(() => {
+    const cur = surveyRef.current;
+    saveSurvey({ ...cur, state: recordSurveyAsk(cur.state, new Date()) });
+  }, [saveSurvey]);
+
+  const skipSurvey = useCallback(() => {
+    const cur = surveyRef.current;
+    saveSurvey({ ...cur, state: recordSurveyDone(cur.state) });
+  }, [saveSurvey]);
+
+  const finishSurvey = useCallback((answers: SurveyAnswers) => {
+    const p = profileRef.current;
+    const s = settingsRef.current;
+    void submitSurvey(answers, {
+      rank: rankForXp(p.xp),
+      gamesPlayed: p.gamesPlayed,
+      wins: p.wins,
+      gamesWithPartner: p.gamesWithPartner,
+      chemistryByPartner: Object.fromEntries(Object.entries(p.partnerStats).map(([id, r]) => [id, r.chemistry])),
+      difficulty: s.difficulty,
+      gameLength: s.gameLength,
+      houseRules: s.houseRules,
+    })
+      .then((next) => {
+        surveyRef.current = next;
+        setSurveyStore(next);
+      })
+      .catch(() => undefined);
+  }, []);
+
   const resetAll = useCallback(() => {
     saveProfile(INITIAL_PROFILE);
     setSettings(DEFAULT_SETTINGS);
     void setJSON(SETTINGS_KEY, DEFAULT_SETTINGS);
+    saveSurvey(EMPTY_SURVEY_STORE);
     setGameState(null);
     setResult(null);
     setLastResult(null);
-  }, [saveProfile]);
+  }, [saveProfile, saveSurvey]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -643,8 +746,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addCoins,
       setRank,
       setPicked,
+      surveyState: surveyStore.state,
+      recordSurveyPromptShown,
+      skipSurvey,
+      finishSurvey,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -3,35 +3,35 @@
 import type { ImageSourcePropType } from 'react-native';
 
 export const ITEM_ART: Record<string, ImageSourcePropType> = {
-  chicken: require('./items/chicken.png'),
+  cake: require('./items/cake.png'),
+  calculator: require('./items/calculator.png'),
+  carrot: require('./items/carrot.png'),
   clover: require('./items/clover.png'),
-  glasses: require('./items/glasses.png'),
-  lemonade: require('./items/lemonade.png'),
   mirror: require('./items/mirror.png'),
-  nose: require('./items/nose.png'),
-  notebook: require('./items/notebook.png'),
+  newspaper: require('./items/newspaper.png'),
+  phone: require('./items/phone.png'),
   shades: require('./items/shades.png'),
+  specs: require('./items/specs.png'),
   stache: require('./items/stache.png'),
-  sunhat: require('./items/sunhat.png'),
-  tongs: require('./items/tongs.png'),
+  tophat: require('./items/tophat.png'),
 };
 
 /** How an item looks worn on a portrait, where that differs from its icon. */
 export const ITEM_WORN: Record<string, ImageSourcePropType> = {
-  glasses: require('./items/glasses-worn.png'),
+  specs: require('./items/specs-worn.png'),
 };
 
 /** Where the item itself sits inside its square art: [x0, y0, x1, y1] as fractions. */
 export const ITEM_BOX: Record<string, [number, number, number, number]> = {
-  chicken: [0.227, 0.059, 0.773, 0.941],
-  clover: [0.121, 0.059, 0.879, 0.938],
-  glasses: [0.059, 0.305, 0.941, 0.691],
-  lemonade: [0.188, 0.059, 0.812, 0.941],
-  mirror: [0.254, 0.059, 0.746, 0.941],
-  nose: [0.066, 0.059, 0.930, 0.938],
-  notebook: [0.059, 0.062, 0.941, 0.934],
-  shades: [0.059, 0.328, 0.941, 0.668],
-  stache: [0.059, 0.324, 0.941, 0.672],
-  sunhat: [0.059, 0.254, 0.941, 0.746],
-  tongs: [0.059, 0.062, 0.941, 0.938],
+  cake: [0.109, 0.059, 0.891, 0.941],
+  calculator: [0.094, 0.059, 0.906, 0.941],
+  carrot: [0.152, 0.059, 0.848, 0.941],
+  clover: [0.102, 0.059, 0.898, 0.941],
+  mirror: [0.211, 0.059, 0.789, 0.941],
+  newspaper: [0.059, 0.184, 0.941, 0.812],
+  phone: [0.164, 0.059, 0.832, 0.938],
+  shades: [0.059, 0.320, 0.941, 0.676],
+  specs: [0.059, 0.328, 0.941, 0.672],
+  stache: [0.059, 0.355, 0.941, 0.645],
+  tophat: [0.059, 0.168, 0.941, 0.832],
 };

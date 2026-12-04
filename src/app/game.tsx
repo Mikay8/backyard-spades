@@ -8,10 +8,10 @@ import { View, useWindowDimensions } from 'react-native';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
-import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
-import { useColumnWidth } from '../components/Scaled';
+import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
+import { useColumnWidth, useLayout, wideTableMaxH } from '../components/Scaled';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
@@ -47,32 +47,19 @@ const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
 const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
   const col = useColumnWidth();
-  const cw = large ? 72 : 58;
-  const ch = large ? 104 : 84;
-  const cols = count <= 7 ? count : Math.ceil(count / 2);
-  const avail = col - 32;
-  const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
-  const rowW = cw + (cols - 1) * step;
-  const x0 = Math.round((col - rowW) / 2);
-  const rowH = large ? 70 : 58;
-  const rows = count > cols ? 2 : 1;
+  const { wide } = useLayout();
+  const lay = handLayout(count, col, { large, wide });
   return (
-    <View
-      style={{ height: 6 + (rows - 1) * rowH + ch + 14, width: col, alignSelf: 'center' }}
-      accessibilityLabel="Your cards are face down"
-    >
+    <View style={{ height: lay.height, width: col, alignSelf: 'center' }} accessibilityLabel="Your cards are face down">
       {Array.from({ length: count }).map((_, i) => {
-        const row = Math.floor(i / Math.max(cols, 1));
-        const ci = i % Math.max(cols, 1);
         return (
           <View
             key={i}
             style={{
               position: 'absolute',
-              left: x0 + ci * step,
-              top: 6 + row * rowH,
-              width: cw,
-              height: ch,
+              ...lay.pos(i),
+              width: lay.cw,
+              height: lay.ch,
               borderWidth: 3,
               borderColor: COLORS.ink,
               borderRadius: 5,
@@ -94,7 +81,10 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
 export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
-  const short = useWindowDimensions().height < 760;
+  const winH = useWindowDimensions().height;
+  const { wide } = useLayout();
+  const short = winH < 760;
+  const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -114,6 +104,21 @@ export default function Game() {
   const buzz = useHaptics();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
+
+  // Warm this game's portraits (all moods) so mood switches never flash
+  // the empty frame while a portrait loads.
+  const preloadedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game) return;
+    const key = `${game.partnerId}:${game.opponents.join(',')}`;
+    if (preloadedRef.current === key) return;
+    preloadedRef.current = key;
+    preloadPortraits([
+      partnerById(game.partnerId).portrait,
+      castById(game.opponents[0]).portrait,
+      castById(game.opponents[1]).portrait,
+    ]);
+  }, [game]);
 
   // Show the won round briefly after each round completes.
   useEffect(() => {
@@ -136,7 +141,7 @@ export default function Game() {
     return undefined;
   }, [game, settings.reducedMotion, buzz]);
 
-  // Table talk: the family yells on big moments (first spade, a save, a
+  // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
   // moment replaces it. Detection is pure (engine/talk.ts); this owns the
   // showing, the timing, and the cap.
@@ -400,6 +405,7 @@ export default function Game() {
 
   return (
     <Screen
+      play
       contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }}
       overlay={
         <>
@@ -549,15 +555,20 @@ export default function Game() {
       }
     >
       <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
-      <PartnerRow
-        name={partner.name}
-        stem={partner.portrait}
-        mood={partnerMood}
-        item={profile.equip[partner.id]}
-        compact={short}
-        speaking={visibleTalk?.seat === PARTNER}
-        info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER), game.phase === 'promise' && !game.seePartnerPromise)}
-      />
+      {/* During the promise step the picker sheet covers the board at the
+          top (it states the partner's promise itself), so the partner row
+          steps aside and the hand stays on screen below the sheet. */}
+      {game.phase !== 'promise' ? (
+        <PartnerRow
+          name={partner.name}
+          stem={partner.portrait}
+          mood={partnerMood}
+          item={profile.equip[partner.id]}
+          compact={short}
+          speaking={visibleTalk?.seat === PARTNER}
+          info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+        />
+      ) : null}
 
       {game.phase === 'promise' ? (
         game.rules.blindGoZero && !looked ? (
@@ -622,6 +633,7 @@ export default function Game() {
                 partnerPromise={game.promises[PARTNER]}
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
+                compact={tiny}
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
@@ -639,7 +651,7 @@ export default function Game() {
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={short ? 190 : undefined}
+            maxH={wide ? wideTableMaxH(winH, short ? 450 : 500) : short ? 190 : undefined}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={

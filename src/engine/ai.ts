@@ -3,9 +3,10 @@
 // Two layers:
 //  1. Personality — the six stat dots (1–5) decide each choice as a chance.
 //     A partner plays from their own dots (plus any item boost); opponents
-//     play from balanced dots. Same dots, same tendencies, every game.
+//     play from their cast dots (neighbours near balanced, Bandit the gambler).
+//     Same dots, same tendencies, every game.
 //  2. Skill — how well the seat plays the cards (Easy / Normal / Hard /
-//     Expert). Opponents use the difficulty level; family partners play at
+//     Expert). Opponents use the difficulty level; crew partners play at
 //     Normal so a partner always feels like themselves.
 //
 // Randomness comes only from the `rand` function passed in. The game seeds it

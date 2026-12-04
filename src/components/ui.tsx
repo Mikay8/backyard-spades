@@ -3,6 +3,7 @@
 // pixel portraits, Press Start 2P display type over Nunito body copy.
 // Pixel-art images render from base64 data URIs (src/assets).
 import { router } from 'expo-router';
+import { Asset } from 'expo-asset';
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
@@ -21,7 +22,6 @@ import {
 import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
-import { OVERLAYS } from '../assets/overlays';
 import { PORTRAITS } from '../assets/portraits';
 import { ITEM_ART, ITEM_BOX, ITEM_WORN } from '../assets/items';
 import { itemRect, placeItem } from '../constants/itemPlacement';
@@ -30,6 +30,7 @@ import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
+import { ColumnWidthProvider, useLayout } from './Scaled';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
 
@@ -81,7 +82,8 @@ export const T: React.FC<
 
 // ───────────────────────────── Layout
 
-/** Screen shell: cream ground, phone-width column centred on wide screens. */
+/** Screen shell: cream ground, a centred column — phone width on phones,
+ *  wider on tablets / desktop (`play` screens wider still; see Scaled.tsx). */
 export const Screen: React.FC<{
   children: React.ReactNode;
   header?: React.ReactNode;
@@ -89,15 +91,20 @@ export const Screen: React.FC<{
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   overlay?: React.ReactNode;
-}> = ({ children, header, footer, scroll = true, contentStyle, overlay }) => {
+  /** Game / tutorial: the wide play column (bigger table, one-row hand). */
+  play?: boolean;
+}> = ({ children, header, footer, scroll = true, contentStyle, overlay, play }) => {
   const insets = useSafeAreaInsets();
+  const { readW, playW } = useLayout();
+  const colW = play ? playW : readW;
   return (
+    <ColumnWidthProvider value={colW}>
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       <View
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: PHONE_W,
+          maxWidth: colW,
           alignSelf: 'center',
           paddingTop: insets.top,
         }}
@@ -128,6 +135,7 @@ export const Screen: React.FC<{
         {overlay}
       </View>
     </View>
+    </ColumnWidthProvider>
   );
 };
 
@@ -368,20 +376,47 @@ export const LockedWash: React.FC = () => (
   <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(232,224,206,0.62)' }} />
 );
 
-/** An item's art (src/assets/items), falling back to the old pixel icon. */
+/** An item's art (src/assets/items). */
 export const ItemIcon: React.FC<{ id: string; size: number; label?: string }> = ({ id, size, label }) =>
   ITEM_ART[id] ? (
     <Image source={ITEM_ART[id]} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={label} accessible={!!label} />
   ) : (
-    <Pix uri={IMAGES[`i-${id}`]} size={size} label={label} />
+    <View style={{ width: size, height: size }} />
   );
 
-export const portraitUri = (stem: string, mood: 'happy' | 'neutral' | 'wince' = 'neutral'): string =>
-  IMAGES[`${stem}-${mood}`] ?? IMAGES[`${stem}-neutral`] ?? IMAGES['grandma-neutral'];
+/** Warm the image cache for these portrait stems, so mood switches and
+ *  first paints never show the empty frame. Best effort: a failed preload
+ *  must never break a screen, so every step is guarded. */
+const EMPTY_MOODS: ReadonlySet<string> = new Set();
+export const preloadPortraits = (stems: string[], moods: ('neutral' | 'happy' | 'wince')[] = ['neutral', 'happy', 'wince']): void => {
+  try {
+    for (const stem of stems) {
+      for (const mood of moods) {
+        const src = PORTRAITS[`${stem}-${mood}`];
+        if (!src) continue;
+        // Bundled assets are numeric module ids: Asset.fromModule
+        // resolves them on every platform and downloadAsync fetches and
+        // decodes them into the cache. URI-shaped sources prefetch.
+        if (typeof src === 'number') {
+          Asset.fromModule(src)
+            .downloadAsync()
+            .catch(() => {});
+        } else if (typeof src === 'object' && 'uri' in src && typeof src.uri === 'string') {
+          Image.prefetch(src.uri).catch(() => {});
+        }
+      }
+    }
+  } catch {
+    // Preloading is an optimisation only; Avatar holds the last loaded
+    // mood until the next one decodes, so switches never flash.
+  }
+};
 
-/** Portrait with an optional item overlay drawn on top. Characters with new
- *  hi-res art (PORTRAITS) draw that smoothly; the rest keep the 40px pixel
- *  portraits, scaled up crisp. */
+/** Portrait (src/assets/portraits) with an optional item drawn on top.
+ *  All three moods stay mounted (only the active one visible), and the
+ *  shown mood only switches once that portrait has loaded: until then
+ *  the last loaded mood stays up, so a switch never flashes the empty
+ *  frame on a slow connection. */
 export const Avatar: React.FC<{
   stem: string;
   size: number;
@@ -390,16 +425,34 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`];
+  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
+  // Which of this stem's moods have decoded. Derived during render (no
+  // effects): the shown mood is the requested one once it has loaded,
+  // otherwise the neutral resting face, otherwise the requested mood
+  // (first paint, before anything has decoded).
+  const [loadedState, setLoadedState] = useState<{ stem: string; moods: ReadonlySet<string> }>({ stem, moods: new Set() });
+  const loaded = loadedState.stem === stem ? loadedState.moods : EMPTY_MOODS;
+  const shown = loaded.has(mood) ? mood : loaded.has('neutral') ? 'neutral' : mood;
+  const markLoaded = (m: string) =>
+    setLoadedState((prev) => {
+      const base = prev.stem === stem ? prev.moods : EMPTY_MOODS;
+      return base.has(m) ? prev : { stem, moods: new Set(base).add(m) };
+    });
   return (
     // overflow hidden: a hat brim or held item stays inside the portrait.
     <View style={{ width: size, height: size, overflow: 'hidden' }}>
-      {art ? (
-        <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
-      ) : (
-        <Pix uri={portraitUri(stem, mood)} size={size} label={label} />
-      )}
+      {(['neutral', 'happy', 'wince'] as const).map((m) => (
+        <Image
+          key={m}
+          source={artFor(m)}
+          onLoad={() => markLoaded(m)}
+          style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, opacity: m === shown ? 1 : 0 }}
+          resizeMode="cover"
+          accessibilityLabel={m === shown ? label : undefined}
+          accessible={m === shown && !!label}
+        />
+      ))}
       {item && place ? (
         <Image
           source={ITEM_WORN[item] ?? ITEM_ART[item]}
@@ -412,8 +465,6 @@ export const Avatar: React.FC<{
             height: place.size * size,
           }}
         />
-      ) : item && OVERLAYS[item] ? (
-        <Pix uri={OVERLAYS[item]} size={size} style={{ position: 'absolute', left: 0, top: 0 }} />
       ) : null}
       {grey ? <LockedWash /> : null}
     </View>
@@ -468,7 +519,7 @@ export interface Tile {
   onPress: () => void;
 }
 
-/** A titled row of small square tiles, as in "Your family" on Home. */
+/** A titled row of small square tiles, as in "Your crew" on Home. */
 export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size = 36 }) => (
   <View>
     <T x size={13} style={{ marginBottom: 6 }}>
@@ -542,8 +593,6 @@ export const SuitImg: React.FC<{ suit: Card['suit']; size?: number }> = ({ suit,
   <Pix uri={IMAGES[`s-${suit}`]} size={size} label={SUIT_NAME[suit]} />
 );
 
-/** Small quirk/item icon, e.g. 'i-glasses'. */
-export const Icon: React.FC<{ name: string; size?: number }> = ({ name, size = 16 }) => <Pix uri={IMAGES[name]} size={size} />;
 
 // ───────────────────────────── Bits
 
@@ -712,7 +761,7 @@ export const Toggle: React.FC<{ label: string; sub?: string; value: boolean; onC
   );
 };
 
-/** Bottom sheet over a dimmed scrim, kept inside the phone column. */
+/** Bottom sheet over a dimmed scrim, kept to the reading column width. */
 export const Sheet: React.FC<{
   visible: boolean;
   onClose?: () => void;
@@ -721,15 +770,16 @@ export const Sheet: React.FC<{
   style?: StyleProp<ViewStyle>;
 }> = ({ visible, onClose, children, scrim = true, style }) => {
   const insets = useSafeAreaInsets();
+  const { readW } = useLayout();
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: scrim ? COLORS.scrim : 'transparent', alignItems: 'center', justifyContent: 'flex-end' }}>
         {onClose ? <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
         <View
           style={[
             {
               width: '100%',
-              maxWidth: PHONE_W,
+              maxWidth: readW,
               maxHeight: '92%',
               backgroundColor: COLORS.paper,
               borderWidth: 4,

@@ -1,4 +1,4 @@
-// Welcome — first run only. Meet the family, set your experience level
+// Welcome — first run only. Meet the crew, set your experience level
 // (it picks your starting difficulty), then choose the tutorial or a game.
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -35,7 +35,7 @@ export default function Welcome() {
       </View>
       <DevBadge />
       <T size={tiny ? 13 : 14} center>
-        Spades with the family — pick a partner and play.
+        Spades with the backyard crew.
       </T>
       <T x size={tiny ? 14 : 15} style={{ marginTop: 4 }}>
         How much Spades have you played?

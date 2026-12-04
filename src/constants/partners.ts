@@ -51,7 +51,7 @@ export interface PartnerDef {
   unlockRank: number;
   /** Coins to buy once the rank is reached. 0 = free. */
   price: number;
-  /** Portrait file stem in assets/images (p- prefix) or grandma- prefix. */
+  /** Portrait stem in src/assets/portraits (<stem>-<mood>.png). */
   portrait: string;
   /** Quirk icon file stem (i- prefix). */
   icon: string;
@@ -61,132 +61,174 @@ export interface PartnerDef {
 
 export const PARTNERS: PartnerDef[] = [
   {
-    id: 'grandma',
-    name: 'Grandma',
+    id: 'milo',
+    name: 'Milo',
+    role: 'Plays Spades Early',
+    quirk: 'Pounces on the spades the second they hit the table.',
+    goodWith: 'Good with you if you want spades out early and the table opened up.',
+    watchOut: 'Watch out: Milo burns spades you might have needed later.',
+    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    unlockRank: 0,
+    price: 0,
+    portrait: 'milo',
+    skill: 'normal',
+    icon: 'i-sunhat',
+  },
+  {
+    id: 'biscuit',
+    name: 'Biscuit',
     role: 'The Steady One',
-    quirk: 'Forgot her glasses again.',
-    goodWith: 'Good with you if you promise big yourself — she never steals your win.',
-    watchOut: 'Watch out: she leads low every time and leaves points on the table.',
+    quirk: "Sits by your chair and never takes what's yours.",
+    goodWith: "Good with you if you want a partner who always has your back — he covers your zero like it's his own dinner.",
+    watchOut: "Watch out: he won't take a round off you, even when he should.",
     stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
-    unlockRank: 0,
+    // Joins for free once you reach rank 2 (no purchase).
+    unlockRank: 2,
     price: 0,
-    portrait: 'grandma',
+    portrait: 'biscuit',
     skill: 'normal',
-    icon: 'i-glasses',
+    icon: 'i-cake',
   },
   {
-    id: 'dre',
-    name: 'Uncle Dre',
-    role: 'Overconfident',
-    quirk: 'Promises big and plays bold. Sometimes too bold.',
+    id: 'rocco',
+    name: 'Rocco',
+    role: 'Bold and Sure',
+    quirk: 'Crows before the sun is up. Promises big — sometimes too big.',
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
-    watchOut: 'Watch out: he promises 4 when he has 3, and sometimes takes a round you had covered.',
+    watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
-    unlockRank: 0,
-    price: 0,
-    portrait: 'p-dre',
-    skill: 'normal',
-    icon: 'i-stache',
-  },
-  {
-    id: 'marcus',
-    name: 'Cousin Marcus',
-    role: 'The Calculator',
-    quirk: 'Counts every card out loud.',
-    goodWith: 'Good with you if you want a safe, steady game — he never wastes a spade.',
-    watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
-    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
     unlockRank: 3,
     price: 25,
-    portrait: 'p-marcus',
+    portrait: 'rocco',
     skill: 'hard',
     icon: 'i-notebook',
   },
   {
-    id: 'theo',
-    name: 'Big Brother Theo',
-    role: 'Plays Spades Early',
-    quirk: 'Slams his spades down fast.',
-    goodWith: 'Good with you if you want spades out early and the table opened up.',
-    watchOut: 'Watch out: he burns spades you might have needed later.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    id: 'pip',
+    name: 'Pip',
+    role: 'The Bold Cover',
+    quirk: 'Curls up around your win so nobody takes it — and pokes first.',
+    goodWith: 'Good with you if you promise big and want cover plus pressure.',
+    watchOut: 'Watch out: her strong leads can cost you extras.',
+    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
     unlockRank: 5,
     price: 60,
-    portrait: 'p-theo',
+    portrait: 'pip',
     skill: 'normal',
     icon: 'i-tongs',
   },
   {
-    id: 'june',
-    name: 'Auntie June',
-    role: 'Loves Going Zero',
-    quirk: "'I got nothing' — and she means it.",
+    id: 'clover',
+    name: 'Clover',
+    role: 'The Bunny Who Goes Zero',
+    quirk: 'Freezes stock-still and wants nothing. A zero suits her fine.',
     goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 8,
     price: 60,
-    portrait: 'p-june',
+    portrait: 'clover',
     skill: 'normal',
-    icon: 'i-sunhat',
+    icon: 'i-stache',
   },
   {
-    id: 'mom',
-    name: 'Mom',
-    role: 'The Bold Cover',
-    quirk: 'Never steals your win — and starts strong.',
-    goodWith: 'Good with you if you promise big and want cover plus pressure.',
-    watchOut: 'Watch out: her strong leads can cost you extras.',
-    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
+    id: 'inkwell',
+    name: 'Inkwell',
+    role: 'The Calculator',
+    quirk: 'Tilts her head and counts every card. Twice.',
+    goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade.',
+    watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
+    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
     unlockRank: 10,
     price: 120,
-    portrait: 'p-mom',
+    portrait: 'inkwell',
     skill: 'hard',
     icon: 'i-lemonade',
   },
   {
-    id: 'dad',
-    name: 'Dad',
+    id: 'hazel',
+    name: 'Hazel',
     role: 'Hates Extras',
-    quirk: 'Wins by a little, never by too much.',
+    quirk: 'Counts every extra like a nut put by for winter.',
     goodWith: 'Good with you when the game is tight and extras would cost you.',
-    watchOut: 'Watch out: big wins are rare with him.',
+    watchOut: 'Watch out: big wins are rare with her — she wins by a little.',
     stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 4, leadsStrong: 2 },
     unlockRank: 12,
     price: 120,
-    portrait: 'p-dad',
+    portrait: 'hazel',
     skill: 'hard',
     icon: 'i-clover',
   },
   {
-    id: 'mae',
-    name: 'Little Sister Mae',
+    id: 'gertie',
+    name: 'Gertie',
     role: 'The Big Swing',
-    quirk: 'Huge wins or big misses, never in the middle.',
+    quirk: "Huge wins or big misses. The fence doesn't care.",
     goodWith: 'Good with you if you like high-risk games.',
-    watchOut: 'Watch out: the most volatile partner — a bad hand with Mae is a big loss.',
+    watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 15,
     price: 120,
-    portrait: 'p-mae',
+    portrait: 'gertie',
     skill: 'hard',
     icon: 'i-chicken',
   },
   {
-    id: 'bill',
-    name: 'Grandpa',
+    id: 'hoot',
+    name: 'Hoot',
     role: 'The Old Pro',
-    quirk: '“Was that hearts?” He mumbles — then plays the perfect card.',
+    quirk: 'Has watched this backyard for thirty summers. Plays the perfect card.',
     goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
     watchOut: 'Watch out: he costs the most, and loves going zero.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
-    unlockRank: 15,
+    unlockRank: 20,
     price: 200,
-    portrait: 'bill',
+    portrait: 'hoot',
     skill: 'expert',
     icon: 'i-clover',
   },
 ];
+
+/** Free partners join by themselves once your rank reaches theirs (Biscuit at 2). */
+export const freePartnersAtRank = (rank: number): string[] =>
+  PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
+
+/** Owned partners your rank allows. Buying already checks rank, so this only
+ *  bites on saves carried over a slot change: the old free starter (Mikayla)
+ *  became Clover, who is locked until rank 8 (Dec 3 2026). They go back on
+ *  sale until then; chemistry and history with them are kept. */
+export const ownedAtRank = (owned: string[], rank: number): string[] =>
+  owned.filter((id) => (PARTNERS.find((p) => p.id === id)?.unlockRank ?? 0) <= rank);
+
+/** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
+ *  profiles are moved over on load, so nobody loses a partner or history.
+ *  The Dec 3 half-animals swap adds a second hop for some saves
+ *  (dad -> carol -> hazel, dre -> mikayla -> clover), so currentPartnerId resolves to a fixed point. */
+export const LEGACY_PARTNER_IDS: Record<string, string> = {
+  dre: 'mikayla',
+  marcus: 'derek',
+  theo: 'kendall',
+  june: 'milo',
+  mom: 'sandra',
+  dad: 'carol',
+  grantie: 'carol',
+  bill: 'grandpa',
+  grandma: 'biscuit',
+  carol: 'hazel',
+  mae: 'gertie',
+  grandpa: 'hoot',
+  // All-animals cast (Dec 3): the last four people.
+  mikayla: 'clover',
+  derek: 'rocco',
+  kendall: 'pip',
+  sandra: 'inkwell',
+};
+export const currentPartnerId = (id: string): string => {
+  let current = id;
+  while (LEGACY_PARTNER_IDS[current]) current = LEGACY_PARTNER_IDS[current];
+  return current;
+};
+
 export const partnerById = (id: string): PartnerDef =>
   PARTNERS.find((p) => p.id === id) ?? PARTNERS[0];
 
@@ -207,10 +249,10 @@ export const rankForXp = (xp: number): number => 1 + Math.floor(Math.max(0, xp) 
 export const xpIntoRank = (xp: number): number => Math.max(0, xp) % 100;
 export const xpToNextRank = (xp: number): number => 100 - xpIntoRank(xp);
 
-/** XP at the start of a rank (rank 1 → 0, rank 15 → 1400). Used by the
- *  dev-only rank chooser; ranks clamp to 1–15. */
+/** XP at the start of a rank (rank 1 → 0, rank 20 → 1900). Used by the
+ *  dev-only rank chooser; ranks clamp to 1–20. */
 export const xpForRank = (rank: number): number =>
-  Math.max(0, Math.min(15, Math.max(1, Math.floor(rank))) - 1) * 100;
+  Math.max(0, Math.min(20, Math.max(1, Math.floor(rank))) - 1) * 100;
 
 export interface RankAdvantage {
   rank: number;
@@ -218,12 +260,14 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
-  { rank: 3, label: 'Cousin Marcus is ready to buy (25 Coins)' },
-  { rank: 5, label: 'Big Brother Theo is ready to buy (60 Coins) + See the promise' },
-  { rank: 8, label: 'Auntie June is ready to buy (60 Coins)' },
-  { rank: 10, label: 'Mom is ready to buy (120 Coins) + Favourite partner + partner review' },
-  { rank: 12, label: 'Dad is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Little Sister Mae (120 Coins) and Grandpa (200 Coins) are ready to buy + Table themes' },
+  { rank: 2, label: 'Biscuit joins the crew (free)' },
+  { rank: 3, label: 'Rocco is ready to buy (25 Coins)' },
+  { rank: 5, label: 'Pip is ready to buy (60 Coins) + See the promise' },
+  { rank: 8, label: 'Clover is ready to buy (60 Coins)' },
+  { rank: 10, label: 'Inkwell is ready to buy (120 Coins) + Favourite partner + partner review' },
+  { rank: 12, label: 'Hazel is ready to buy (120 Coins)' },
+  { rank: 15, label: 'Gertie is ready to buy (120 Coins) + Table themes' },
+  { rank: 20, label: 'Hoot is ready to buy (200 Coins)' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
@@ -231,15 +275,15 @@ export const nextUnlockAfter = (rank: number): PartnerDef | null =>
 
 /** Card header colour per partner — design canvas. */
 export const PARTNER_ACCENT: Record<string, string> = {
-  grandma: '#9a7fc8',
-  dre: '#4a8a3a',
-  marcus: '#2f6f8a',
-  theo: '#e8903a',
-  june: '#d9631e',
-  mom: '#2c9c8f',
-  dad: '#3b6fd0',
-  mae: '#e0568a',
-  bill: '#c9922e',
+  biscuit: '#28857a',
+  clover: '#4a8a3a',
+  rocco: '#2f6f8a',
+  pip: '#e8903a',
+  milo: '#d9631e',
+  inkwell: '#2c9c8f',
+  hazel: '#e3892f',
+  gertie: '#eb6054',
+  hoot: '#634a92',
 };
 
 /** Plain-language line for each style value 1..5 (partner detail screen). */

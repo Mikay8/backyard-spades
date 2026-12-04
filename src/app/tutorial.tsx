@@ -1,5 +1,5 @@
 // Interactive Tutorial — play a full practice deal on the real engine
-// while Grandma coaches: she walks the promise, suggests a card every
+// while Milo coaches: walks you through the promise, suggests a card every
 // round and says why, teaches each term as it first matters, and walks
 // the scoring at the end. Practice only — no Coins or XP are saved.
 import { router } from 'expo-router';
@@ -7,7 +7,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
 import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
-import { BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
+import { useLayout, wideTableMaxH } from '../components/Scaled';
+import { BtnP, BtnS, Panel, Pill, Screen, T, preloadPortraits } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
@@ -39,10 +40,9 @@ import {
   type GameState,
 } from '../engine/game';
 
-const AI_DELAY_MS = 650;
-const ROUND_PAUSE_MS = 3200;
+const AI_DELAY_MS = 1000;
 
-/** Grandma's Continue button — gently pulses so new players spot it. */
+/** Milo's Continue button — gently pulses so new players spot it. */
 const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }> = ({ onPress, reducedMotion }) => {
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -65,7 +65,7 @@ const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }
 
 const createTutorialGame = (): GameState => {
   const g = createGame({
-    partnerId: 'grandma',
+    partnerId: 'milo',
     fixedHands: TUTORIAL_HANDS,
     seed: 7,
     target: 250,
@@ -73,7 +73,7 @@ const createTutorialGame = (): GameState => {
     seePartnerPromise: true,
     chemistryLevel: 1,
   });
-  // Fixed teaching promises: Grandma 4, the other side 2 and 2.
+  // Fixed teaching promises: Milo 4, the other side 2 and 2.
   return { ...g, promises: [null, 2, 4, 2] };
 };
 
@@ -85,31 +85,35 @@ export default function Tutorial() {
   const buzz = useHaptics();
   const short = useWindowDimensions().height < 760;
 
+  // Warm the tutorial cast's portraits so mood switches never flash.
+  useEffect(() => {
+    preloadPortraits(['milo', 'walter', 'dottie']);
+  }, []);
+
   const [game, setGame] = useState<GameState>(createTutorialGame);
   const [stage, setStage] = useState<Stage>('intro');
   const [coachLine, setCoachLine] = useState(
-    'Welcome to the table, dear. You and I are partners — we win and lose together. First side to 250 takes the game, one deal at a time. I’ll teach you as we play.',
+    'Welcome to the table! You and I are partners — we win and lose together. First side to 250 takes the game, one deal at a time. I’ll teach you as we play.',
   );
   const [coachTerm, setCoachTerm] = useState<CoachTerm | null>('partner');
   const [taught, setTaught] = useState<ReadonlySet<CoachTerm>>(new Set(['partner']));
   const [pausing, setPausing] = useState(false);
   const [pauseCount, setPauseCount] = useState(0);
-  const [shownPause, setShownPause] = useState(0);
   const [reactionShown, setReactionShown] = useState(false);
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
   const winH = useWindowDimensions().height;
-  const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { wide } = useLayout();
+  const tiny = winH < 620;
   const pauseGameRef = useRef<GameState | null>(null);
 
-  /** End the round-recap pause (Continue tap or the timer). */
+  /** End the round-recap pause — only when the player taps Continue. */
   const endPause = () => {
-    if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
     const next = pauseGameRef.current;
     setPausing(false);
     if (!next) return;
     if (next.phase !== 'play') {
-      setCoachLine('That’s the deal, dear — let’s count it up together.');
+      setCoachLine('That’s the deal — let’s count it up together.');
       setStage('scoring');
       return;
     }
@@ -128,7 +132,7 @@ export default function Tutorial() {
     [game, stage, pausing, taught],
   );
 
-  /** Every game change goes through here: Grandma recaps finished rounds,
+  /** Every game change goes through here: Milo recaps finished rounds,
    *  holds the winning card on screen a moment, then speaks on your turn. */
   const applyGame = (next: GameState, overrideLine?: string, learnTerms: CoachTerm[] = []) => {
     const prev = game;
@@ -152,24 +156,7 @@ export default function Tutorial() {
       setPauseCount((n) => n + 1);
       setPausing(true);
       pauseGameRef.current = next;
-      if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-      pauseTimerRef.current = setTimeout(() => {
-        setPausing(false);
-        if (next.phase !== 'play') {
-          setCoachLine('That’s the deal, dear — let’s count it up together.');
-          setStage('scoring');
-          return;
-        }
-        const h = coachHint(next, nextTaught);
-        if (h) {
-          setCoachLine(h.line);
-          setCoachTerm(h.term);
-          if (h.term) {
-            nextTaught.add(h.term);
-            setTaught(new Set(nextTaught));
-          }
-        }
-      }, ROUND_PAUSE_MS);
+      // The recap waits here until the player taps Continue (endPause).
       return;
     }
     if (next.phase === 'play' && next.turnSeat === YOU) {
@@ -187,13 +174,27 @@ export default function Tutorial() {
     setTaught(nextTaught);
   };
 
-  // During a round recap, let the winning card show first, then bring
-  // Grandma's bubble in with the Continue button.
+  // Milo's bubble arrives a beat after the cards do on the player's
+  // turn and at a recap, so the cards that just landed (or the winning
+  // card) get a look first. The welcome and promise-step bubbles show
+  // right away — no wait before those.
+  const bubbleDelay = ((): { key: string; delay: number } | null => {
+    if (stage === 'intro') return { key: 'intro', delay: 0 };
+    if (stage === 'promise') return { key: 'promise', delay: 0 };
+    if (stage !== 'play') return null;
+    if (pausing) return { key: `recap-${pauseCount}`, delay: 2100 };
+    if (reactionShown) return { key: 'reaction', delay: 0 };
+    if (game.turnSeat === YOU) return { key: `hint-${game.rounds.length}-${game.currentPlays.length}`, delay: 1500 };
+    return null;
+  })();
+  const [shownBubbleKey, setShownBubbleKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!pausing) return undefined;
-    const t = setTimeout(() => setShownPause(pauseCount), 750);
+    if (!bubbleDelay) return undefined;
+    const { key, delay } = bubbleDelay;
+    const t = setTimeout(() => setShownBubbleKey(key), delay);
     return () => clearTimeout(t);
-  }, [pausing, pauseCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bubbleDelay?.key]);
 
   // AI turns, one at a time, held while the round recap is on screen.
   useEffect(() => {
@@ -202,13 +203,6 @@ export default function Tutorial() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, stage, pausing]);
-
-  useEffect(
-    () => () => {
-      if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-    },
-    [],
-  );
 
   // Card sound whenever anyone plays.
   const cardsInHands = game.hands.reduce((n, h) => n + h.length, 0);
@@ -228,9 +222,9 @@ export default function Tutorial() {
       if (ledSuit && game.hands[YOU].some((x) => x.suit === ledSuit)) {
         setCoachLine(`You have ${SUIT_NAME[ledSuit]} — you have to play one. ${hint ? `Try the ${cardName(hint.card)}.` : ''}`);
       } else if (c.suit === 'S' && !game.spadesBroken) {
-        setCoachLine('Not yet, dear — no spade has been played, so a spade can’t start the round. Pick another suit.');
+        setCoachLine('Not yet — no spade has been played, so a spade can’t start the round. Pick another suit.');
       } else {
-        setCoachLine('That one can’t go there. Try the card Grandma is pointing at.');
+        setCoachLine('That one can’t go there. Try the card Milo is pointing at.');
       }
       return;
     }
@@ -267,17 +261,20 @@ export default function Tutorial() {
   const scoringLines = stage === 'scoring' ? coachScoring(game) : [];
   const learnedTerms = [...taught];
 
+  // Seat labels for the intro diagram. The Left/Right pills sit below the
+  // opponents' stat boxes (which end near y=190 in scene coords) so the
+  // boxes stay readable.
   const PILL_POS = [
-    { label: 'Grandma — your partner', left: 120, top: 4, open: false },
+    { label: 'Milo — your partner', left: 120, top: 4, open: false },
     { label: 'First to 250 wins', left: 125, top: 100, open: true },
-    { label: 'Left — other side', left: 10, top: 150, open: false },
-    { label: 'Right — other side', left: 236, top: 150, open: false },
+    { label: 'Left — other side', left: 6, top: 196, open: false },
+    { label: 'Right — other side', left: 268, top: 196, open: false },
     { label: 'You', left: 168, top: 206, open: true },
   ];
 
-  // On short screens the promise step scrolls, so the bubble sits in the
-  // flow (above the hand) instead of floating over the cards.
-  const bubbleInFlow = stage === 'promise' && winH < 760;
+  // During the promise step the bubble sits in the flow above the promise
+  // sheet (which covers the board), instead of floating over the cards.
+  const bubbleInFlow = stage === 'promise';
   const bubbleBox = (
       <View
         style={{
@@ -285,16 +282,16 @@ export default function Tutorial() {
           borderWidth: 4,
           borderColor: COLORS.ink,
           borderRadius: 10,
-          paddingVertical: 8,
+          paddingVertical: tiny ? 5 : 8,
           paddingHorizontal: 12,
           gap: 4,
           boxShadow: `0 4px 0 ${COLORS.ink}`,
         }}
       >
         <T px size={10}>
-          GRANDMA
+          MILO
         </T>
-        <T x size={14} accessibilityLiveRegion="polite">
+        <T x size={tiny ? 13 : 14} accessibilityLiveRegion="polite">
           {coachLine}
         </T>
         {coachTerm ? (
@@ -318,11 +315,8 @@ export default function Tutorial() {
   );
   // The bubble steps aside while the other players' cards land, so the
   // table stays visible; it returns for your turn and for recaps.
-  const bubbleVisible =
-    stage === 'intro' ||
-    stage === 'promise' ||
-    (stage === 'play' && (pausing ? shownPause === pauseCount && pauseCount > 0 : game.turnSeat === YOU || reactionShown));
-  const [bubbleAnim] = useState(() => new Animated.Value(1));
+  const bubbleVisible = bubbleDelay !== null && shownBubbleKey === bubbleDelay.key;
+  const [bubbleAnim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(bubbleAnim, {
       toValue: bubbleVisible ? 1 : 0,
@@ -342,44 +336,74 @@ export default function Tutorial() {
         transform: [{ translateY: bubbleAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
         // Float above the hand, but never slide off the top on short screens.
         // During a recap, sit low so the table's cards stay visible.
-        bottom: Math.min(bottomH + (stage === 'promise' || pausing ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
+        bottom: Math.min(bottomH + (pausing ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
       }}
     >
       {bubbleBox}
     </Animated.View>
   ) : null;
-  const tiny = winH < 620;
 
   return (
-    <Screen scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
+    <Screen play scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
       <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
       {stage !== 'promise' ? (
         <PartnerRow
-          name="Grandma"
-          stem="grandma"
+          name="Milo"
+          stem="milo"
           mood={mood}
           compact={short}
           info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
         />
       ) : null}
-      <TableScene
-        left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, stage === 'play' && game.turnSeat === LEFT && !pausing)}
-        right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
-        plays={displayPlays}
-        winnerSeat={winnerSeat}
-        maxH={stage === 'promise' ? 90 : tiny ? 110 : short ? 150 : undefined}
-      >
-        {stage === 'intro' ? (
-          <>
-            <View style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 252, backgroundColor: 'rgba(29,42,68,0.35)' }} />
-            {PILL_POS.map((p) => (
-              <Pill key={p.label} label={p.label} open={p.open} style={{ position: 'absolute', left: p.left, top: p.top }} />
-            ))}
-          </>
-        ) : null}
-      </TableScene>
+      {stage !== 'promise' ? (
+        <TableScene
+          left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, stage === 'play' && game.turnSeat === LEFT && !pausing)}
+          right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
+          plays={displayPlays}
+          winnerSeat={winnerSeat}
+          maxH={wide ? wideTableMaxH(winH, 540) : tiny ? 110 : short ? 150 : undefined}
+        >
+          {stage === 'intro' ? (
+            <>
+              <View style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 252, backgroundColor: 'rgba(29,42,68,0.35)' }} />
+              {PILL_POS.map((p) => (
+                <Pill key={p.label} label={p.label} open={p.open} style={{ position: 'absolute', left: p.left, top: p.top }} />
+              ))}
+            </>
+          ) : null}
+        </TableScene>
+      ) : null}
 
-      {bubbleInFlow ? <View style={{ marginHorizontal: 12, marginTop: 8 }}>{bubbleBox}</View> : null}
+      {bubbleInFlow ? (
+        <Animated.View
+          pointerEvents={bubbleVisible ? 'auto' : 'none'}
+          style={{ marginHorizontal: 12, marginTop: tiny ? 4 : 8, opacity: bubbleAnim }}
+        >
+          {bubbleBox}
+        </Animated.View>
+      ) : null}
+      {stage === 'promise' ? (
+        // The promise sheet covers the board at the top, so the hand and
+        // the confirm button stay on screen below it.
+        <View style={{ marginHorizontal: 12, marginTop: tiny ? 4 : 8 }}>
+          <PromisePicker
+            hand={myHand}
+            partnerPromise={4}
+            partnerName="Milo"
+            seePartnerPromise
+            opponentPromises={[
+              { name: 'Left', promise: 2 },
+              { name: 'Right', promise: 2 },
+            ]}
+            suggested={promiseInfo.suggested}
+            guided
+            pulseSuggested
+            compact={tiny}
+            onWrongTap={(n) => setCoachLine(coachPromiseReaction(n, promiseInfo.suggested))}
+            onConfirm={onPromise}
+          />
+        </View>
+      ) : null}
       <View style={{ flex: 1 }} />
       {stage !== 'promise' ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
@@ -392,26 +416,10 @@ export default function Tutorial() {
         style={{ justifyContent: 'flex-end', paddingBottom: 36, gap: 6 }}
       >
         {stage === 'promise' ? (
-          <View>
+          <>
             <Hand cards={myHand} large={settings.cardSize === 'large'} singleRow={short} isLegal={() => null} onTap={() => {}} disabled />
-            <View style={{ marginHorizontal: 12, marginTop: 2 }}>
-              <PromisePicker
-                hand={myHand}
-                partnerPromise={4}
-                partnerName="Grandma"
-                seePartnerPromise
-                opponentPromises={[
-                  { name: 'Left', promise: 2 },
-                  { name: 'Right', promise: 2 },
-                ]}
-                suggested={promiseInfo.suggested}
-                guided
-                pulseSuggested
-                onWrongTap={(n) => setCoachLine(coachPromiseReaction(n, promiseInfo.suggested))}
-                onConfirm={onPromise}
-              />
-            </View>
-          </View>
+            <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+          </>
         ) : null}
         {stage === 'scoring' ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>

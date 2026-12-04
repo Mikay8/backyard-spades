@@ -7,7 +7,7 @@ import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
 import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
-import { Scaled, useColumnWidth } from './Scaled';
+import { Scaled, useColumnWidth, useLayout } from './Scaled';
 import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
 
 export const TopBar: React.FC<{
@@ -167,8 +167,8 @@ export const TableScene: React.FC<{
 }> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, children }) => (
   <Scaled w={390} h={252} maxH={maxH}>
     <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'p-nbrL' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'p-nbrR' }} info={right} left={298} />
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'walter' }} info={left} left={8} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'dottie' }} info={right} left={298} />
     {plays.map((p) => (
       <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
@@ -181,7 +181,33 @@ export const TableScene: React.FC<{
   </Scaled>
 );
 
-/** Your hand: one row up to 7 cards, otherwise two overlapping rows. */
+/** Where each card of a hand sits. On phones: one row up to 7 cards,
+ *  otherwise two overlapping rows. On wide screens (tablet / desktop) cards
+ *  are large and the whole hand fits on one row when the column allows. */
+export const handLayout = (n: number, col: number, opts: { large?: boolean; singleRow?: boolean; wide?: boolean }) => {
+  const big = opts.large || opts.wide;
+  const cw = big ? 72 : 58;
+  const ch = big ? 104 : 84;
+  const avail = col - 32;
+  const maxStep = opts.wide ? 60 : 52;
+  // Wide: one row if every card still shows at least its corner (40px).
+  const oneRow = opts.singleRow || n <= 7 || (opts.wide && avail >= cw + (n - 1) * 40);
+  const cols = oneRow ? n : Math.ceil(n / 2);
+  const step = cols > 1 ? Math.min(maxStep, Math.floor((avail - cw) / (cols - 1))) : 0;
+  const rowW = cw + (cols - 1) * step;
+  const x0 = Math.round((col - rowW) / 2);
+  const rowH = big ? 70 : 58;
+  const rows = n > cols ? 2 : 1;
+  return {
+    big,
+    cw,
+    ch,
+    height: 6 + (rows - 1) * rowH + ch + 14,
+    pos: (i: number) => ({ left: x0 + (i % Math.max(cols, 1)) * step, top: 6 + Math.floor(i / Math.max(cols, 1)) * rowH }),
+  };
+};
+
+/** Your hand (laid out by handLayout). */
 export const Hand: React.FC<{
   cards: Card[];
   large?: boolean;
@@ -193,6 +219,7 @@ export const Hand: React.FC<{
   disabled?: boolean;
 }> = ({ cards, large, singleRow, isLegal, pulse, onTap, disabled }) => {
   const col = useColumnWidth();
+  const { wide } = useLayout();
   const { settings } = useApp();
   // The pointed-at card gently bounces so new players spot it.
   const [bounce] = useState(() => new Animated.Value(0));
@@ -211,37 +238,25 @@ export const Hand: React.FC<{
     loop.start();
     return () => loop.stop();
   }, [anyPulse, bounce, settings.reducedMotion]);
-  const cw = large ? 72 : 58;
-  const ch = large ? 104 : 84;
-  const n = cards.length;
-  const cols = singleRow ? n : n <= 7 ? n : Math.ceil(n / 2);
-  const avail = col - 32;
-  const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
-  const rowW = cw + (cols - 1) * step;
-  const x0 = Math.round((col - rowW) / 2);
-  const rowH = large ? 70 : 58;
-  const rows = n > cols ? 2 : 1;
+  const lay = handLayout(cards.length, col, { large, singleRow, wide });
   return (
-    <View style={{ height: 6 + (rows - 1) * rowH + ch + 14, width: col, alignSelf: 'center' }}>
+    <View style={{ height: lay.height, width: col, alignSelf: 'center' }}>
       {cards.map((c, i) => {
         const legal = isLegal(c);
-        const row = Math.floor(i / Math.max(cols, 1));
-        const ci = i % Math.max(cols, 1);
         const pointed = pulse?.(c) ?? false;
         return (
           <Animated.View
             key={`${c.suit}${c.rank}`}
             style={{
               position: 'absolute',
-              left: x0 + ci * step,
-              top: 6 + row * rowH,
+              ...lay.pos(i),
               zIndex: pointed ? 2 : 1,
               transform: [{ translateY: pointed ? bounce : 0 }],
             }}
           >
             <PixelCard
               card={c}
-              size={large ? 'lg' : 'md'}
+              size={lay.big ? 'lg' : 'md'}
               dim={legal === false}
               raised={pointed}
               win={pointed}

@@ -1,14 +1,15 @@
-// Coin Shop — buy Coin packs. MOCK for now: prices are placeholders and no
-// payment is taken; confirming a pack just adds its Coins. Real purchases
-// (App Store / Google Play in-app purchases, Stripe on the web) replace the
-// confirm step later — see src/constants/shop.ts.
-import React, { useEffect, useState } from 'react';
+// Coin Shop — buy Coin packs through the App Store / Google Play
+// (RevenueCat; see src/services/purchases.ts). In dev builds without store
+// keys the shop runs as a preview that grants Coins with no payment; on
+// the production web it explains that the shop opens in the phone app.
+import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
 import { BtnP, BtnS, Coin, Header, Note, Panel, Screen, Sheet, T, Toast, coinsText, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
-import { COIN_PACKS, formatUsd, type CoinPack } from '../constants/shop';
+import { COIN_PACKS, formatUsd, packCoins, type CoinPack } from '../constants/shop';
+import { getPurchases } from '../services/purchases';
 import { useApp } from '../state/store';
 
 const CoinStack: React.FC<{ n: number }> = ({ n }) => (
@@ -24,13 +25,55 @@ const CoinStack: React.FC<{ n: number }> = ({ n }) => (
 export default function CoinShop() {
   const { profile, addCoins } = useApp();
   const pal = usePalette();
+  const purchases = getPurchases();
+  const mode = purchases.mode();
   const [pending, setPending] = useState<CoinPack | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const addCoinsRef = useRef(addCoins);
+  useEffect(() => {
+    addCoinsRef.current = addCoins;
+  }, [addCoins]);
   useEffect(() => {
     if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 1800);
+    const t = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(t);
   }, [toast]);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const recovered = await purchases.recoverGrants((n) => addCoinsRef.current(n));
+      if (live && recovered > 0) setToast(`+${recovered} Coins from your last purchase`);
+      const loaded = await purchases.loadPrices();
+      if (live) setPrices(loaded);
+    })();
+    return () => {
+      live = false;
+    };
+    // purchases is a singleton; run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const priceLabel = (pack: CoinPack) => prices[pack.productId] ?? formatUsd(pack.usd);
+
+  const buy = async (pack: CoinPack) => {
+    if (busy) return;
+    setBusy(true);
+    const result = await purchases.buy(pack, addCoins);
+    setBusy(false);
+    if (result.status === 'purchased') {
+      setToast(`+${result.coins} Coins`);
+      setPending(null);
+    } else if (result.status === 'cancelled') {
+      setPending(null);
+    } else if (result.status === 'unavailable') {
+      setToast('The Coin Shop opens in the phone app.');
+      setPending(null);
+    } else {
+      setToast(result.message);
+    }
+  };
 
   return (
     <Screen
@@ -58,26 +101,29 @@ export default function CoinShop() {
                   <CoinStack n={pending.stack} />
                   <View style={{ flex: 1 }}>
                     <T x size={18}>
-                      {pending.name}: {pending.coins + pending.bonus} Coins
+                      {pending.name}: {packCoins(pending)} Coins
                     </T>
-                    <T size={14}>{formatUsd(pending.usd)}</T>
+                    <T size={14}>{priceLabel(pending)}</T>
                   </View>
                 </View>
-                <Note>Preview only — no real payment is taken. Your Coins are added straight away.</Note>
+                {mode === 'store' ? (
+                  <Note>Payment is handled by the App Store or Google Play. Your Coins are added as soon as the purchase goes through.</Note>
+                ) : mode === 'preview' ? (
+                  <Note>Preview only — no real payment is taken. Your Coins are added straight away.</Note>
+                ) : (
+                  <Note>The Coin Shop opens in the phone app, where payment is handled by the App Store or Google Play.</Note>
+                )}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <BtnS label="Cancel" onPress={() => setPending(null)} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <BtnP
-                      label="BUY"
+                      label={busy ? 'BUYING…' : 'BUY'}
                       size={12}
                       testID="confirm-coin-pack"
-                      onPress={() => {
-                        addCoins(pending.coins + pending.bonus);
-                        setToast(`+${pending.coins + pending.bonus} Coins`);
-                        setPending(null);
-                      }}
+                      disabled={busy || mode === 'unavailable'}
+                      onPress={() => void buy(pending)}
                     />
                   </View>
                 </View>
@@ -94,7 +140,7 @@ export default function CoinShop() {
           key={pack.id}
           onPress={() => setPending(pack)}
           accessibilityRole="button"
-          accessibilityLabel={`${pack.name}, ${pack.coins + pack.bonus} Coins for ${formatUsd(pack.usd)}`}
+          accessibilityLabel={`${pack.name}, ${packCoins(pack)} Coins for ${priceLabel(pack)}`}
         >
           <Panel style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }} picked={pack.tag === 'Best value'}>
             <CoinStack n={pack.stack} />
@@ -132,14 +178,16 @@ export default function CoinShop() {
               }}
             >
               <T px fixed size={11} color="#fff">
-                {formatUsd(pack.usd)}
+                {priceLabel(pack)}
               </T>
             </View>
           </Panel>
         </Pressable>
       ))}
       <T size={12} center style={{ opacity: 0.85 }}>
-        Prices are a preview. Coins never turn back into money, and you can’t win money in Backyard Spades.
+        {mode === 'preview'
+          ? 'Prices are a preview. Coins never turn back into money, and you can’t win money in Backyard Spades.'
+          : 'Coins never turn back into money, and you can’t win money in Backyard Spades.'}
       </T>
     </Screen>
   );

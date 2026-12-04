@@ -13,7 +13,7 @@ export const playOneGame = (
   opts: { difficulty?: Difficulty; humanBids?: number; humanSkill?: Difficulty } = {},
 ): GameState => {
   const human: AiPlayer = { traits: { ...BALANCED, bidsBig: opts.humanBids ?? 3 }, skill: opts.humanSkill ?? 'normal' };
-  let g = createGame({ partnerId: 'x', seed, difficulty: opts.difficulty ?? 'normal', target: 250, partnerTraits: traits, partnerSkill: skill, opponents: ['nbrL', 'nbrR'] });
+  let g = createGame({ partnerId: 'x', seed, difficulty: opts.difficulty ?? 'normal', target: 250, partnerTraits: traits, partnerSkill: skill, opponents: ['walter', 'dottie'] });
   for (let guard = 0; g.phase !== 'gameOver' && guard < 20000; guard++) {
     if (g.phase === 'promise') g = setPlayerPromise(g, choosePromise(g.hands[YOU], human, makeRand(seed * 31 + g.dealNumber)));
     else if (g.phase === 'dealScore') g = nextDeal(g);

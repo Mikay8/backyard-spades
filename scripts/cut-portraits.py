@@ -1,163 +1,233 @@
 #!/usr/bin/env python3
-"""Cut character portrait strips into one portrait per expression.
+"""Cut character art into one square portrait per expression.
 
-Each strip in src/assets/images/<name>.png holds three busts side by side,
-in the order happy, neutral, sad. For each one this script:
-  - finds the three figures (they're separated by background),
-  - removes the black background (or uses the strip's own transparency),
-  - places the bust on that character's striped backdrop from the old 40px
-    portrait, bottom-aligned, the same crop for all three expressions,
-  - writes src/assets/portraits/<stem>-<happy|neutral|wince>.png,
-and regenerates src/assets/portraits.ts.
+Each picture in src/assets/images/ holds four busts of one character:
+  - 'strip': four side by side, in the order happy, neutral, sad, angry
+  - 'grid':  a 2x2 grid — neutral, happy (top row), sad, angry (bottom row)
+  - 'grid-hn': a 2x2 grid — happy, neutral (top row), sad, angry (bottom row)
+A sheet (SHEETS below) holds many characters, one row each: four framed
+panels, already on their own painted backdrop, in the order neutral, happy,
+sad, angry. Panels are found by the sheet's plain border colour and are only
+cropped and scaled to SIZE (no background removal).
+For each bust this script removes the background (real transparency, or a
+white / checkerboard background), crops all four the same way, and places
+them bottom-aligned on that character's striped backdrop. It writes
+src/assets/portraits/<stem>-<happy|neutral|wince|angry>.png ('wince' is the
+sad face), then regenerates src/assets/portraits.ts from every portrait in
+that folder (so the neighbours' portraits, whose source art is gone, stay).
 
-To add a character: drop its strip in src/assets/images/, add it to STEMS
-(file name -> portrait stem used in src/constants/partners.ts / cast.ts),
-then run from the repo root:  python3 scripts/cut-portraits.py
+To add or redraw a character: put the picture in src/assets/images/, add it
+to CAST (or SHEETS), then run from the repo root:  python3 scripts/cut-portraits.py
+Pictures not in src/assets/images/ are skipped; their portraits stay as cut.
 Needs Pillow and numpy.
 """
-import sys, os, re, io, base64
+import os
+import re
+import sys
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SRC = 'src/assets/images'
-OUT = sys.argv[1] if len(sys.argv) > 1 else 'src/assets/portraits'
+OUT = 'src/assets/portraits'
 SIZE = 256
-THRESH = 6   # background is pure black (0-1 plus a little noise)
-GAP = 4      # don't let the background seep through gaps narrower than ~2*GAP px
-os.makedirs(OUT, exist_ok=True)
 
-STEMS = {'grandma.png': 'grandma', 'grandpa.png': 'bill', 'dad.png': 'p-dad', 'mom.png': 'p-mom',
-         'uncle-dre.png': 'p-dre', 'aunt-june.png': 'p-june', 'little-sister-mae.png': 'p-mae',
-         'theo.png': 'p-theo', 'marcus.png': 'p-marcus',
-         # Neighbours (opponents): Gus, Rita, Bea, Ray.
-         'neighbor2.png': 'p-nbrL', 'neighbor3.png': 'p-nbrR', 'neighbor1.png': 'p-nbr3', 'neighbor4.png': 'p-nbr4'}
-# Strips drawn on their own coloured background: keep it rather than swap in
-# the striped backdrop (black or transparent strips get the backdrop).
-KEEP_BG = {'uncle-dre.png', 'marcus.png', 'neighbor1.png', 'neighbor2.png', 'neighbor3.png', 'neighbor4.png'}
-MOODS = ['happy', 'neutral', 'wince']
-ts = open('src/assets/images.ts').read()
+# file -> (portrait stem, layout, backdrop). The backdrop is the stripe
+# colours, (dark, light): each character keeps the colours of the partner slot
+# they took over. A single colour gets a lighter stripe made from it.
+CAST = {
+    # The all-animals cast (Dec 3 2026): these four took over Mikayla, Derek,
+    # Kendall and Sandra, and keep those partner slots' backdrop colours.
+    'Rabbit.png': ('clover', 'grid-hn', ((138, 59, 59), (146, 72, 72))),
+    'rooster.png': ('rocco', 'grid-hn', ((47, 111, 138), (61, 121, 146))),
+    'Hedgehog.png': ('pip', 'grid-hn', ((106, 122, 47), (116, 131, 61))),
+    'Crow.png': ('inkwell', 'grid-hn', ((59, 91, 140), (72, 102, 148))),
+}
+# Sheets of several characters: file -> portrait stems, one per row, top down.
+# The backyard animals (Dec 3 2026) took over Grandma, Carol, Mae, Grandpa
+# (Biscuit, Hazel, Gertie, Hoot) and the neighbours Gus, Rita, Bea, Ray
+# (Walter, Dottie, Faye, Bandit).
+SHEETS = {
+    'Animals.PNG': ['biscuit', 'hazel', 'gertie', 'hoot', 'faye', 'bandit', 'walter', 'dottie'],
+}
+SHEET_ORDER = ['neutral', 'happy', 'wince', 'angry']
+LAYOUTS = {
+    'strip': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((2, 0), 'wince'), ((3, 0), 'angry')],
+    'grid': [((0, 0), 'neutral'), ((1, 0), 'happy'), ((0, 1), 'wince'), ((1, 1), 'angry')],
+    'grid-hn': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((0, 1), 'wince'), ((1, 1), 'angry')],
+}
+GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2), 'grid-hn': (2, 2)}
 
-def old_portrait(stem):
-    k = 'IMG_' + stem.replace('-', '_') + '_neutral'
-    m = re.search(k + r": string = 'data:image/png;base64,([^']+)'", ts)
-    im = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
-    # images.ts stores the pixel art pre-enlarged (scripts/upscale-pixel-art.py);
-    # shrink it back to its true 40px so the stripe pattern lines up.
-    return im.resize((40, 40), Image.NEAREST) if im.size != (40, 40) else im
+# Background showing through closed shapes (the fill from the edges can't
+# reach it): points inside each hole, in the source picture's per-bust cell.
+HOLES = {
+    'grandma': [(136, 453), (411, 453)],  # inside her hoop earrings
+}
 
-def backdrop(stem):
-    # The old 40px portrait's top row is pure backdrop: vertical stripes.
-    # Repeat the first 8 columns (2 light + 6 dark), which are always backdrop;
-    # further along the top row a character's hair can touch the edge.
-    old = old_portrait(stem)
-    tile = old.crop((0, 0, 8, 1))
+def present(files):
+    """The files found in SRC; the rest are reported and skipped."""
+    missing = [f for f in files if not os.path.exists(os.path.join(SRC, f))]
+    if missing:
+        print(f"Skipping (not in {SRC}/): {', '.join(missing)}", file=sys.stderr)
+    return [f for f in files if f not in missing]
+
+
+def runs(flags):
+    """(start, end) of each run of True values."""
+    out, start = [], None
+    for i, f in enumerate(list(flags) + [False]):
+        if f and start is None:
+            start = i
+        elif not f and start is not None:
+            out.append((start, i))
+            start = None
+    return out
+
+
+def cut_sheet(file, stems):
+    """One row of framed panels per character, found against the border colour."""
+    src = Image.open(os.path.join(SRC, file)).convert('RGB')
+    a = np.array(src).astype(int)
+    art = np.abs(a - a[0, 0]).sum(axis=2) > 30  # anything not the border colour
+    cols = runs(art.mean(axis=0) > 0.5)
+    rows = runs(art.mean(axis=1) > 0.5)
+    if len(cols) != len(SHEET_ORDER) or len(rows) != len(stems):
+        sys.exit(f'{file}: found {len(rows)}x{len(cols)} panels, expected {len(stems)}x{len(SHEET_ORDER)}')
+    for stem, (y0, y1) in zip(stems, rows):
+        for mood, (x0, x1) in zip(SHEET_ORDER, cols):
+            panel = src.crop((x0, y0, x1, y1)).resize((SIZE, SIZE), Image.LANCZOS)
+            panel.save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
+        print(f'{stem}: {len(cols)} expressions from {file}')
+
+
+def backdrop(colour):
+    """Vertical stripes at SIZE: 2 light columns then 6 dark, repeated (in the
+    40px grid the old pixel-art portraits used). `colour` is (dark, light), or
+    one colour that gets a lighter stripe made from it."""
+    if isinstance(colour[0], int):
+        dark, light = colour, tuple(min(255, v + 12) for v in colour)
+    else:
+        dark, light = colour
     row = Image.new('RGBA', (40, 1))
-    for x in range(0, 40, 8):
-        row.paste(tile, (x, 0))
+    for x in range(40):
+        row.putpixel((x, 0), (light if x % 8 < 2 else dark) + (255,))
     return row.resize((40, 40), Image.NEAREST).resize((SIZE, SIZE), Image.NEAREST)
 
-def clear_bg(im):
+
+def clear_bg(im, holes=()):
+    """Transparent background. Keeps the picture's own transparency; otherwise
+    clears a white / light-grey checkerboard (or black) background reachable from the
+    top and the upper sides. (Not from the bottom: white shirts run off the
+    bottom edge and would be eaten.) Thin light gaps can't leak the fill into
+    a figure: candidates are eroded before the fill and grown back after."""
     im = im.convert('RGBA')
-    arr = np.array(im)
-    if arr[0, 0, 3] == 0:
+    a = np.array(im)
+    if (a[..., 3] < 10).mean() > 0.05:
         return im  # already transparent
-    cand = arr[:, :, :3].max(axis=2) <= THRESH
-    # Erode, keep only what's connected to the border, then grow back inside
-    # the candidate area. Thin dark paths (between braids, lashes, curls)
-    # vanish on erosion, so the fill can't leak through them into the face.
-    k = 2 * GAP + 1
-    eroded = Image.fromarray((cand * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(k))
-    w, h = eroded.size
-    border = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
-    for pt in border:
-        if eroded.getpixel(pt) == 255:
-            ImageDraw.floodfill(eroded, pt, 128)
-    core = Image.fromarray(((np.array(eroded) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(k))
+    rgb = a[..., :3].astype(int)
+    if rgb[:4, :4].max() < 40:
+        # Black background: near-black only, and a wider guard, because dark
+        # hair and outlines run right up to it.
+        cand = rgb.max(axis=2) <= 12
+        k = 9
+    else:
+        cand = (rgb.min(axis=2) > 175) & (rgb.max(axis=2) - rgb.min(axis=2) < 30)
+        k = 5
+    mask = Image.fromarray((cand * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(k)).copy()
+    w, h = mask.size
+    seeds = [(x, 0) for x in range(w)] + [(x, y) for y in range(int(h * 0.6)) for x in (0, w - 1)] + list(holes)
+    for pt in seeds:
+        if mask.getpixel(pt) == 255:
+            ImageDraw.floodfill(mask, pt, 128)
+    core = Image.fromarray(((np.array(mask) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(k))
     bg = (np.array(core) == 255) & cand
-    arr[bg, 3] = 0
-    return Image.fromarray(arr)
-
-def figures(im):
-    w, h = im.size; a = im.getchannel('A').load()
-    cols = [any(a[x, y] > 20 for y in range(0, h, 2)) for x in range(w)]
-    runs, start = [], None
-    for x, c in enumerate(cols + [False]):
-        if c and start is None: start = x
-        if not c and start is not None:
-            if x - start > 40: runs.append((start, x))
-            start = None
-    assert len(runs) == 3, runs
-    boxes = []
-    for x0, x1 in runs:
-        box = im.crop((x0, 0, x1, h)).getbbox()
-        boxes.append((x0 + box[0], box[1], x0 + box[2], box[3]))
-    return boxes
-
-def bg_colour(im):
-    """Median colour of the strip's outer edge: its painted background."""
-    a = np.array(im.convert('RGB'))
-    edge = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
-    return tuple(int(v) for v in np.median(edge, axis=0))
+    a[bg, 3] = 0
+    out = Image.fromarray(a)
+    # Soften the cut edge a touch.
+    alpha = out.getchannel('A').filter(ImageFilter.GaussianBlur(0.6))
+    out.putalpha(alpha)
+    return out
 
 
-def keep_bg_portraits(im, stem):
-    """Cut a strip that has its own coloured background into 3 square busts,
-    keeping that background. Each figure comes from its third of the strip,
-    bottom-aligned with the same framing as the other portraits; any width
-    the square needs beyond the third is filled with the background colour."""
-    im = im.convert('RGB')
-    w, h = im.size
-    bg = bg_colour(im)
-    a = np.array(im).astype(int)
-    fg = (np.abs(a - np.array(bg)).sum(axis=2) > 60)
-    third = w // 3
-    boxes = []
-    for k in range(3):
-        cols = fg[:, k * third:(k + 1) * third]
-        ys, xs = np.nonzero(cols)
-        boxes.append((k * third + xs.min(), ys.min(), k * third + xs.max() + 1, ys.max() + 1))
-    fh = max(b[3] - b[1] for b in boxes)
-    side = min(h, max(third, round(fh / 0.92)))
-    for mood, (x0, y0, x1, y1), k in zip(MOODS, boxes, range(3)):
-        top = max(0, min(h - side, y1 - side))
-        cx = (x0 + x1) // 2
-        left = max(k * third, min((k + 1) * third - min(side, third), cx - side // 2))
-        crop = im.crop((left, top, min(left + side, (k + 1) * third), top + side))
-        sq = Image.new('RGB', (side, side), bg)
-        sq.paste(crop, ((side - crop.width) // 2, 0))
-        sq.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
-    print(stem, 'kept background', bg, 'boxes', boxes, 'side', side)
+def trim_bottom(cell):
+    """Drop empty rows (all background) off the bottom of a cell, so a bust
+    whose bottom edge has no outline ends at the cell's edge and the
+    background fill can't come up into it from below."""
+    a = np.array(cell.convert('RGBA')).astype(int)
+    rgb, al = a[..., :3], a[..., 3]
+    light = (rgb.min(axis=2) > 175) & (rgb.max(axis=2) - rgb.min(axis=2) < 30)
+    # Treat black as empty only when the background itself is black.
+    black_bg = al[:4, :4].min() > 200 and rgb[:4, :4].max() < 40
+    empty = (al < 10) | (rgb.max(axis=2) <= 12 if black_bg else light)
+    rows = np.nonzero(~empty.all(axis=1))[0]
+    return cell.crop((0, 0, cell.width, int(rows.max()) + 1)) if len(rows) else cell
 
 
-for f, stem in STEMS.items():
-    if f in KEEP_BG:
-        keep_bg_portraits(Image.open(os.path.join(SRC, f)), stem)
-        continue
-    im = clear_bg(Image.open(os.path.join(SRC, f)))
-    boxes = figures(im)
-    fw = max(b[2] - b[0] for b in boxes); fh = max(b[3] - b[1] for b in boxes)
-    # Bust fills 92% of the height, sits on the bottom edge, centred.
+def cell_edges(src, n, axis):
+    """Edges of n equal-ish cells along x (axis 0) or y (axis 1). Each split
+    goes in the middle of the empty band (all background colour) nearest the
+    equal split, so a bust that pokes over the halfway line (ear tips) stays
+    in its own cell. Falls back to the equal split when there is no gap."""
+    a = np.array(src.convert('RGB')).astype(int)
+    bg = np.abs(a - a[2, 2]).max(axis=2) <= 12
+    empty = bg.all(axis=1 - axis) if axis == 0 else bg.all(axis=1)
+    size = len(empty)
+    edges = [0]
+    for k in range(1, n):
+        mid = size * k // n
+        gaps = [(s0, e0) for s0, e0 in runs(empty) if 0 < s0 and e0 < size]
+        if gaps:
+            s0, e0 = min(gaps, key=lambda g: abs((g[0] + g[1]) // 2 - mid))
+            if abs((s0 + e0) // 2 - mid) < size // (2 * n):
+                mid = (s0 + e0) // 2
+        edges.append(mid)
+    return edges + [size]
+
+
+def cut_character(file, stem, layout, colour):
+    src = Image.open(os.path.join(SRC, file)).convert('RGBA')
+    cols, rows = GRID_SIZE[layout]
+    W, H = src.size
+    xs = cell_edges(src, cols, axis=0)
+    ys = cell_edges(src, rows, axis=1)
+    figs = []
+    for (cx, cy), mood in LAYOUTS[layout]:
+        # Each bust on its own: trim the empty bottom, then clear the background.
+        cell = clear_bg(trim_bottom(src.crop((xs[cx], ys[cy], xs[cx + 1], ys[cy + 1]))), HOLES.get(stem, ()))
+        box = cell.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+        figs.append((mood, cell.crop(box)))
+    fw = max(f.width for _, f in figs)
+    fh = max(f.height for _, f in figs)
+    # Same scale for all four, so the face doesn't jump between moods.
     scale = min(SIZE * 0.92 / fh, SIZE * 0.96 / fw)
-    for mood, (x0, y0, x1, y1) in zip(MOODS, boxes):
-        cx = (x0 + x1) / 2
-        crop = im.crop((int(cx - fw / 2), y1 - fh, int(cx + fw / 2), y1))
-        fig = crop.resize((round(crop.width * scale), round(crop.height * scale)), Image.LANCZOS)
-        canvas = backdrop(stem).copy()
+    for mood, fig in figs:
+        fig = fig.resize((round(fig.width * scale), round(fig.height * scale)), Image.LANCZOS)
+        canvas = backdrop(colour).copy()
         canvas.alpha_composite(fig, ((SIZE - fig.width) // 2, SIZE - fig.height))
         canvas.convert('RGB').save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
-    print(stem, 'boxes', boxes, 'scale %.3f' % scale)
+    print(f'{stem}: {len(figs)} expressions, scale {scale:.3f}')
 
-# Generated module mapping '<stem>-<mood>' to the bundled image.
-lines = ['// Generated by scripts/cut-portraits.py - do not hand-edit.',
-         '// New character portraits, one per expression. Characters not listed here',
-         '// still use the 40px portraits in images.ts.',
-         "import type { ImageSourcePropType } from 'react-native';",
-         '',
-         'export const PORTRAITS: Record<string, ImageSourcePropType> = {']
-for stem in sorted(STEMS.values()):
-    for mood in MOODS:
-        lines.append(f"  '{stem}-{mood}': require('./portraits/{stem}-{mood}.png'),")
-lines += ['};', '']
-if OUT == 'src/assets/portraits':
+
+def write_index():
+    """portraits.ts: every <stem>-<mood>.png in the portraits folder."""
+    names = sorted(f[:-4] for f in os.listdir(OUT) if re.fullmatch(r'[\w-]+-(happy|neutral|wince|angry)\.png', f))
+    lines = ['// Generated by scripts/cut-portraits.py - do not hand-edit.',
+             '// Character portraits, one per expression (wince = sad, angry). Characters',
+             '// not listed here fall back to Biscuit (see Avatar in components/ui.tsx).',
+             "import type { ImageSourcePropType } from 'react-native';",
+             '',
+             'export const PORTRAITS: Record<string, ImageSourcePropType> = {']
+    for n in names:
+        lines.append(f"  '{n}': require('./portraits/{n}.png'),")
+    lines += ['};', '']
     open('src/assets/portraits.ts', 'w').write('\n'.join(lines))
-    print('wrote src/assets/portraits.ts')
+    print(f'wrote src/assets/portraits.ts ({len(names)} portraits)')
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    for file in present(list(CAST)):
+        cut_character(file, *CAST[file])
+    for file in present(list(SHEETS)):
+        cut_sheet(file, SHEETS[file])
+    write_index()
