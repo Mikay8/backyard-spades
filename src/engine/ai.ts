@@ -6,7 +6,7 @@
 //     play from their cast dots (neighbours near balanced, Bandit the gambler).
 //     Same dots, same tendencies, every game.
 //  2. Skill — how well the seat plays the cards (Easy / Normal / Hard /
-//     Expert). Opponents use the difficulty level; family partners play at
+//     Expert). Opponents use the difficulty level; crew partners play at
 //     Normal so a partner always feels like themselves.
 //
 // Randomness comes only from the `rand` function passed in. The game seeds it

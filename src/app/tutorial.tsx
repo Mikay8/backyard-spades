@@ -8,7 +8,7 @@ import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
 import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
 import { useLayout, wideTableMaxH } from '../components/Scaled';
-import { BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
+import { BtnP, BtnS, Panel, Pill, Screen, T, preloadPortraits } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
@@ -84,6 +84,11 @@ export default function Tutorial() {
   const playSfx = useSfx();
   const buzz = useHaptics();
   const short = useWindowDimensions().height < 760;
+
+  // Warm the tutorial cast's portraits so mood switches never flash.
+  useEffect(() => {
+    preloadPortraits(['milo', 'walter', 'dottie']);
+  }, []);
 
   const [game, setGame] = useState<GameState>(createTutorialGame);
   const [stage, setStage] = useState<Stage>('intro');
@@ -256,11 +261,14 @@ export default function Tutorial() {
   const scoringLines = stage === 'scoring' ? coachScoring(game) : [];
   const learnedTerms = [...taught];
 
+  // Seat labels for the intro diagram. The Left/Right pills sit below the
+  // opponents' stat boxes (which end near y=190 in scene coords) so the
+  // boxes stay readable.
   const PILL_POS = [
     { label: 'Milo — your partner', left: 120, top: 4, open: false },
     { label: 'First to 250 wins', left: 125, top: 100, open: true },
-    { label: 'Left — other side', left: 10, top: 150, open: false },
-    { label: 'Right — other side', left: 236, top: 150, open: false },
+    { label: 'Left — other side', left: 6, top: 196, open: false },
+    { label: 'Right — other side', left: 268, top: 196, open: false },
     { label: 'You', left: 168, top: 206, open: true },
   ];
 

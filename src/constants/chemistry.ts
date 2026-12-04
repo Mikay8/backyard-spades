@@ -30,7 +30,7 @@ export const CHEMISTRY_LEVELS: ChemistryLevel[] = [
   },
   {
     at: 80,
-    name: 'Family Favourite',
+    name: 'Best Friend',
     unlock: '+5 Coins per win together, a heart frame, and their signature item at half price.',
   },
 ];

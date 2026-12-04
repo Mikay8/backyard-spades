@@ -260,7 +260,7 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
-  { rank: 2, label: 'Biscuit joins the family (free)' },
+  { rank: 2, label: 'Biscuit joins the crew (free)' },
   { rank: 3, label: 'Rocco is ready to buy (25 Coins)' },
   { rank: 5, label: 'Pip is ready to buy (60 Coins) + See the promise' },
   { rank: 8, label: 'Clover is ready to buy (60 Coins)' },

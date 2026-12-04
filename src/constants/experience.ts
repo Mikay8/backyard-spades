@@ -24,7 +24,7 @@ export const EXPERIENCE_LEVELS: ExperienceDef[] = [
     blurb: 'Milo teaches you as you play.',
     difficulty: 'easy',
     recommendTutorial: true,
-    note: 'Starts on Easy — Milo recommends the tutorial.',
+    note: 'Starts on Easy.',
   },
   {
     id: 'basics',
@@ -40,7 +40,7 @@ export const EXPERIENCE_LEVELS: ExperienceDef[] = [
     blurb: 'A tougher table.',
     difficulty: 'hard',
     recommendTutorial: false,
-    note: 'Starts on Hard — wins pay more Coins.',
+    note: 'Starts on Hard, wins pay more Coins.',
   },
 ];
 

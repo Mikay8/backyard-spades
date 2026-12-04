@@ -1,5 +1,6 @@
 // Partners + rank + Coins — brief §§9–10 (exact).
 import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForRank, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank, ownedAtRank } from '../../constants/partners';
+import { CAST, pickOpponents } from '../../constants/cast';
 
 describe('partners', () => {
   it('every stat is 1 to 5 dots', () => {
@@ -142,5 +143,35 @@ describe('new cast migration', () => {
     expect(ownedAtRank(owned, 8)).toEqual(['milo', 'clover', 'biscuit']);
     // Partners bought at rank are untouched.
     expect(ownedAtRank(['milo', 'rocco', 'pip'], 5)).toEqual(['milo', 'rocco', 'pip']);
+  });
+});
+
+describe('opponent draw', () => {
+  // Design (cast.ts header, commit "Random opponents drawn from the cast
+  // each game"): opponents come from the whole cast, partners included,
+  // never your own partner. A partner across the table is intended.
+  it('never draws your partner, and the two opponents differ', () => {
+    for (const p of PARTNERS) {
+      for (let i = 0; i < 40; i++) {
+        const [a, b] = pickOpponents(p.id, () => (i * 37 % 100) / 100);
+        expect(a).not.toBe(p.id);
+        expect(b).not.toBe(p.id);
+        expect(a).not.toBe(b);
+        expect(CAST.map((c) => c.id)).toContain(a);
+        expect(CAST.map((c) => c.id)).toContain(b);
+      }
+    }
+  });
+  it('partners can sit across the table (full-cast pool)', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const [a, b] = pickOpponents('milo', () => (i * 53 % 97) / 97);
+      seen.add(a);
+      seen.add(b);
+    }
+    // Both a partner and a neighbour show up across many draws.
+    expect(seen.has('rocco')).toBe(true);
+    expect(seen.has('bandit')).toBe(true);
+    expect(seen.has('milo')).toBe(false);
   });
 });

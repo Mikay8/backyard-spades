@@ -11,7 +11,7 @@ import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useColumnWidth, useLayout, wideTableMaxH } from '../components/Scaled';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
@@ -105,6 +105,21 @@ export default function Game() {
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
 
+  // Warm this game's portraits (all moods) so mood switches never flash
+  // the empty frame while a portrait loads.
+  const preloadedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!game) return;
+    const key = `${game.partnerId}:${game.opponents.join(',')}`;
+    if (preloadedRef.current === key) return;
+    preloadedRef.current = key;
+    preloadPortraits([
+      partnerById(game.partnerId).portrait,
+      castById(game.opponents[0]).portrait,
+      castById(game.opponents[1]).portrait,
+    ]);
+  }, [game]);
+
   // Show the won round briefly after each round completes.
   useEffect(() => {
     if (!game) return undefined;
@@ -126,7 +141,7 @@ export default function Game() {
     return undefined;
   }, [game, settings.reducedMotion, buzz]);
 
-  // Table talk: the family yells on big moments (first spade, a save, a
+  // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
   // moment replaces it. Detection is pure (engine/talk.ts); this owns the
   // showing, the timing, and the cap.

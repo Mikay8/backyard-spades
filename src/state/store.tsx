@@ -141,7 +141,7 @@ export interface Settings {
   sfxVolume: number;
   haptics: boolean;
   reducedMotion: boolean;
-  /** Table talk: family members yell out on big moments. */
+  /** Table talk: crew members yell out on big moments. */
   tableTalk: boolean;
   colourVision: boolean;
   cardSize: 'normal' | 'large';
@@ -202,7 +202,7 @@ export interface GameResult {
     leveled: boolean;
     levelName: string;
   };
-  /** Family Favourite win bonus included in coinsEarned (0 when none). */
+  /** Best Friend win bonus included in coinsEarned (0 when none). */
   favouriteBonus: number;
 }
 
@@ -294,7 +294,7 @@ export const partnerReviewLines = (
   const won = g.dealHistory.reduce((s, d) => s + d.partnerWon, 0);
   const line1 = `${partner.name.split(' ')[0]} promised ${promised}, won ${won}.`;
   let line2: string | null = null;
-  // Family Favourite: the review turns personal.
+  // Best Friend: the review turns personal.
   if (stats && stats.chemistry >= 80) {
     line2 = `${partner.name.split(' ')[0]} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
     return { line1, line2 };
@@ -449,8 +449,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const goZeroBonus = won && g.playerWentZeroClean;
       const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
       const winCoins = difficultyDef(g.difficulty).winCoins;
-      // Chemistry: fold the game into this partner's record. The Family
-      // Favourite bonus uses the level the game started at.
+      // Chemistry: fold the game into this partner's record. The Best
+      // Friend bonus uses the level the game started at.
       const prevStats = p.partnerStats[g.partnerId] ?? EMPTY_PARTNER_STATS;
       const favouriteBonus = won && prevStats.chemistry >= 80 ? 5 : 0;
       const coinsEarned =

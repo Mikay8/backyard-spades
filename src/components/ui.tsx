@@ -3,6 +3,7 @@
 // pixel portraits, Press Start 2P display type over Nunito body copy.
 // Pixel-art images render from base64 data URIs (src/assets).
 import { router } from 'expo-router';
+import { Asset } from 'expo-asset';
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
@@ -383,7 +384,39 @@ export const ItemIcon: React.FC<{ id: string; size: number; label?: string }> = 
     <View style={{ width: size, height: size }} />
   );
 
-/** Portrait (src/assets/portraits) with an optional item drawn on top. */
+/** Warm the image cache for these portrait stems, so mood switches and
+ *  first paints never show the empty frame. Best effort: a failed preload
+ *  must never break a screen, so every step is guarded. */
+const EMPTY_MOODS: ReadonlySet<string> = new Set();
+export const preloadPortraits = (stems: string[], moods: ('neutral' | 'happy' | 'wince')[] = ['neutral', 'happy', 'wince']): void => {
+  try {
+    for (const stem of stems) {
+      for (const mood of moods) {
+        const src = PORTRAITS[`${stem}-${mood}`];
+        if (!src) continue;
+        // Bundled assets are numeric module ids: Asset.fromModule
+        // resolves them on every platform and downloadAsync fetches and
+        // decodes them into the cache. URI-shaped sources prefetch.
+        if (typeof src === 'number') {
+          Asset.fromModule(src)
+            .downloadAsync()
+            .catch(() => {});
+        } else if (typeof src === 'object' && 'uri' in src && typeof src.uri === 'string') {
+          Image.prefetch(src.uri).catch(() => {});
+        }
+      }
+    }
+  } catch {
+    // Preloading is an optimisation only; Avatar holds the last loaded
+    // mood until the next one decodes, so switches never flash.
+  }
+};
+
+/** Portrait (src/assets/portraits) with an optional item drawn on top.
+ *  All three moods stay mounted (only the active one visible), and the
+ *  shown mood only switches once that portrait has loaded: until then
+ *  the last loaded mood stays up, so a switch never flashes the empty
+ *  frame on a slow connection. */
 export const Avatar: React.FC<{
   stem: string;
   size: number;
@@ -392,12 +425,34 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const art = PORTRAITS[`${stem}-${mood}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
+  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
+  // Which of this stem's moods have decoded. Derived during render (no
+  // effects): the shown mood is the requested one once it has loaded,
+  // otherwise the neutral resting face, otherwise the requested mood
+  // (first paint, before anything has decoded).
+  const [loadedState, setLoadedState] = useState<{ stem: string; moods: ReadonlySet<string> }>({ stem, moods: new Set() });
+  const loaded = loadedState.stem === stem ? loadedState.moods : EMPTY_MOODS;
+  const shown = loaded.has(mood) ? mood : loaded.has('neutral') ? 'neutral' : mood;
+  const markLoaded = (m: string) =>
+    setLoadedState((prev) => {
+      const base = prev.stem === stem ? prev.moods : EMPTY_MOODS;
+      return base.has(m) ? prev : { stem, moods: new Set(base).add(m) };
+    });
   return (
     // overflow hidden: a hat brim or held item stays inside the portrait.
     <View style={{ width: size, height: size, overflow: 'hidden' }}>
-      <Image source={art} style={{ width: size, height: size }} resizeMode="cover" accessibilityLabel={label} accessible={!!label} />
+      {(['neutral', 'happy', 'wince'] as const).map((m) => (
+        <Image
+          key={m}
+          source={artFor(m)}
+          onLoad={() => markLoaded(m)}
+          style={{ position: 'absolute', left: 0, top: 0, width: size, height: size, opacity: m === shown ? 1 : 0 }}
+          resizeMode="cover"
+          accessibilityLabel={m === shown ? label : undefined}
+          accessible={m === shown && !!label}
+        />
+      ))}
       {item && place ? (
         <Image
           source={ITEM_WORN[item] ?? ITEM_ART[item]}
@@ -464,7 +519,7 @@ export interface Tile {
   onPress: () => void;
 }
 
-/** A titled row of small square tiles, as in "Your family" on Home. */
+/** A titled row of small square tiles, as in "Your crew" on Home. */
 export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size = 36 }) => (
   <View>
     <T x size={13} style={{ marginBottom: 6 }}>
@@ -717,7 +772,7 @@ export const Sheet: React.FC<{
   const insets = useSafeAreaInsets();
   const { readW } = useLayout();
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
+    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: scrim ? COLORS.scrim : 'transparent', alignItems: 'center', justifyContent: 'flex-end' }}>
         {onClose ? <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" /> : null}
         <View

@@ -1,4 +1,4 @@
-// Player survey — a few quick taps that tell us how the family plays.
+// Player survey — a few quick taps that tell us how the crew plays.
 // Plain language throughout (no bid/trick/bag/nil), one question per
 // screen, always skippable. Answers are anonymous and never affect the
 // game. Spec: PLAYER-SURVEY-SPEC-2026-12-02.md.
@@ -105,9 +105,9 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
       'A Daily Deal — same cards for everyone, every day',
       'A coach who explains good moves',
       'Replay a deal or send it to a friend',
-      'Play with family on one phone (pass-and-play)',
+      'Play with friends on one phone (pass-and-play)',
       'Jokers as the top spades',
-      'More family members to play with',
+      'More animals to play with',
     ],
   },
   {

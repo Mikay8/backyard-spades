@@ -87,6 +87,29 @@ describe('completed-round yells', () => {
     expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAce' });
   });
 
+  it('you cut an opponent’s ace: the ace’s owner protests, not your partner', () => {
+    // LEFT leads the ace, you cut it and take the round. The yell is
+    // LEFT's "my ace" protest; the partner must not claim the ace.
+    const ev = completed([play(LEFT, 'AH'), play(PARTNER, '3H'), play(RIGHT, '5H'), play(YOU, '2S')], {
+      wonRounds: [1, 0, 0, 0],
+    });
+    expect(ev).toMatchObject({ seat: LEFT, trigger: 'cutAceYou' });
+  });
+
+  it('an opponent cuts your partner’s ace: your partner protests', () => {
+    const ev = completed([play(PARTNER, 'AH'), play(RIGHT, '3H'), play(YOU, '5H'), play(LEFT, '2S')], {
+      wonRounds: [0, 1, 0, 0],
+    });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAceYou' });
+  });
+
+  it('your partner cuts an opponent’s ace: your partner celebrates', () => {
+    const ev = completed([play(RIGHT, 'AH'), play(YOU, '3H'), play(LEFT, '5H'), play(PARTNER, '2S')], {
+      wonRounds: [0, 0, 1, 0],
+    });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'cutAce' });
+  });
+
   it('the Ace of spades lands: aceSpades', () => {
     const ev = completed([play(PARTNER, 'AS'), play(RIGHT, 'KS'), play(YOU, '3S'), play(LEFT, '9S')], {
       wonRounds: [0, 0, 1, 0],
@@ -274,5 +297,7 @@ describe('line banks', () => {
     expect(talkMood('save')).toBe('happy');
     expect(talkMood('zeroDanger')).toBe('wince');
     expect(talkMood('cutAce')).toBe('happy');
+    // cutAceYou is the ace owner's protest, so it winces.
+    expect(talkMood('cutAceYou')).toBe('wince');
   });
 });
