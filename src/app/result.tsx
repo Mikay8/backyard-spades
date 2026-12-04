@@ -124,7 +124,7 @@ export default function Result() {
             <T size={12}>Tap the text to edit it before sending. The share never shows card order or the deck.</T>
             <BtnP label="SHARE" size={12} onPress={() => void doShare()} />
           </Sheet>
-          <BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(id) => setToast(`${partnerById(id).name} joined the family.`)} />
+          <BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(id) => setToast(`${partnerById(id).name} joined the crew.`)} />
           <Toast text={toast} />
           <Modal transparent visible={showSurveyPrompt} animationType="fade" onRequestClose={() => setSurveyDismissed(true)}>
             <View
@@ -161,7 +161,7 @@ export default function Result() {
                   Got 30 seconds?
                 </T>
                 <T size={14}>
-                  Tell us how the family plays. A few quick taps, totally anonymous — it helps us decide what to build next.
+                  Tell us how the crew plays. A few quick taps, totally anonymous: it helps us decide what to build next.
                 </T>
                 <BtnP
                   label="SURE, ASK ME"
@@ -254,7 +254,7 @@ export default function Result() {
         <View style={{ backgroundColor: COLORS.sun, borderWidth: 4, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }}>
           <T x size={15}>
             {joined
-              ? `Rank ${res.rankAfter} reached — ${joined.name} joined the family!`
+              ? `Rank ${res.rankAfter} reached: ${joined.name} joined the crew!`
               : unlock
                 ? `Rank ${res.rankAfter} reached — ${unlock.name} is ready to buy!`
                 : `Rank ${res.rankAfter} reached!`}
@@ -293,7 +293,7 @@ export default function Result() {
         <Bar pct={xpIntoRank(profile.xp)} style={{ marginTop: 6 }} />
       </View>
       {res.playerWentZeroClean ? <T size={13}>Go zero and won none: +50 XP and +10 Coins included.</T> : null}
-      {res.favouriteBonus > 0 ? <T size={13}>Family Favourite bonus: +{res.favouriteBonus} Coins included.</T> : null}
+      {res.favouriteBonus > 0 ? <T size={13}>Best Friend bonus: +{res.favouriteBonus} Coins included.</T> : null}
 
       <Panel style={{ padding: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

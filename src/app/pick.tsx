@@ -9,8 +9,9 @@ import { Pressable } from '../components/Pressable';
 import { useColumnWidth } from '../components/Scaled';
 import { PartnerCard } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, usePalette } from '../components/ui';
+import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
+import { CAST } from '../constants/cast';
 import { PARTNERS, partnerById } from '../constants/partners';
 import { useApp } from '../state/store';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
@@ -50,6 +51,11 @@ export default function Pick() {
   useEffect(() => {
     if (params.partner) setPicked(params.partner);
   }, [params.partner, setPicked]);
+  // Warm every cast portrait's neutral while the player chooses, so the
+  // game table's first paint never shows an empty frame.
+  useEffect(() => {
+    preloadPortraits(CAST.map((c) => c.portrait), ['neutral']);
+  }, []);
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(null), 1800);
@@ -150,7 +156,7 @@ export default function Pick() {
             partnerId={buyId}
             onClose={() => setBuyId(null)}
             onBought={(id) => {
-              setToast(`${partnerById(id).name} joined the family.`);
+              setToast(`${partnerById(id).name} joined the crew.`);
               setPicked(id);
             }}
           />

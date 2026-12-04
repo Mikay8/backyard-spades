@@ -412,7 +412,7 @@ export default function Settings() {
       />
       <Toggle
         label="Table talk"
-        sub="Family members yell out on big moments — first spade, a save, a zero in danger"
+        sub="Crew members yell out on big moments: first spade, a save, a zero in danger"
         value={settings.tableTalk}
         onChange={(v) => updateSettings({ tableTalk: v })}
       />
@@ -450,7 +450,7 @@ export default function Settings() {
 
       <H t="Your say" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        A few quick questions about playing with the family. Anonymous — your answers help decide what to build next.
+        A few quick questions about playing with the crew. Anonymous: your answers help decide what to build next.
       </T>
       <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
 
@@ -472,7 +472,7 @@ export default function Settings() {
 
       <H t="About" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Backyard Spades is a points-based family card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money.
+        Backyard Spades is a points-based backyard card game. No real-money gambling and no prizes: Coins can be earned by playing or bought in the Coin Shop, and never turn back into money.
       </T>
       <T size={13} style={{ paddingVertical: 6 }}>
         Version 1.0.0

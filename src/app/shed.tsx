@@ -37,7 +37,7 @@ export default function Shed() {
     const owned = !it.once && !!profile.items[it.id];
     const wornBy = Object.keys(profile.equip).find((k) => profile.equip[k] === it.id);
     const price = itemPrice(it, profile.partnerStats);
-    // Family Favourite chemistry halves a partner's signature item. The
+    // Best Friend chemistry halves a partner's signature item. The
     // button shows it (old price struck through) — no extra note on the card.
     const discounted = price < it.price;
     const canAfford = profile.coins >= price;
