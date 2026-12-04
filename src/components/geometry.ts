@@ -79,9 +79,11 @@ export const cardFace = (cardW: number, cardH: number, visibleW: number = cardW,
   const visW = Math.max(24, Math.min(innerW, visibleW - CARD_BORDER));
   const visH = Math.max(24, Math.min(innerH, visibleH - CARD_BORDER));
   const stripInnerW = Math.max(24, Math.min(visW, stripW - CARD_BORDER));
-  // Medium index suit: 24px baseline, 28px on big cards, capped so its
-  // right edge keeps padding from the strip's right edge.
-  let indexSuit = Math.min(28, Math.max(24, Math.round(cardW * 0.32)));
+  // Medium index suit: 24px baseline, up to 28px on big cards (the 0.36
+  // factor lets phone large cards, 72px wide, reach 26 so large mode
+  // reads bigger than normal, not just taller), capped so its right
+  // edge keeps padding from the strip's right edge.
+  let indexSuit = Math.min(28, Math.max(24, Math.round(cardW * 0.36)));
   indexSuit = Math.min(indexSuit, Math.max(18, 2 * (visW - 2 - CARD_INDEX.left) - CARD_INDEX.width));
   // Big suit: larger than the index suit, sized to the strip and card.
   let bigSuit = Math.min(40, Math.max(indexSuit + 3, Math.round(stripInnerW * 0.62), Math.round(cardH * 0.3)));
@@ -119,12 +121,20 @@ export const faceVisibleHeight = (cardW: number, cardH: number, stripW: number):
  *  least a 40px visible strip (its rank corner stays readable); otherwise
  *  two overlapping rows. Tap pitch stays ≥40px, ≥44px on wide screens. */
 export const handLayout = (n: number, col: number, opts: { large?: boolean; singleRow?: boolean; wide?: boolean }) => {
-  const avail = col - 32;
+  // Phone large mode must LOOK larger, not just measure wider: with the
+  // normal 32px side margins the visible strip (step) was identical in
+  // both modes (52px at 430 wide, narrower in large at 390/375, and the
+  // shrink floor made both modes 48px cards at 320), so the toggle
+  // changed nothing the eye could see. Large phones therefore use
+  // slimmer side margins and a taller card (1.62 ratio): the strip
+  // widens or holds, the suits grow, and the second row runs longer.
+  const phoneLarge = !!opts.large && !opts.wide;
+  const avail = col - (phoneLarge ? 16 : 32);
   const baseCw = opts.wide ? (opts.large ? 120 : 96) : opts.large ? 72 : 58;
   const MIN_PITCH = 40;
   const oneRow = n <= 4 || avail >= baseCw + (n - 1) * MIN_PITCH;
   const cols = oneRow ? n : Math.ceil(n / 2);
-  const maxStep = opts.wide ? Math.round(baseCw * 0.85) : 52;
+  const maxStep = opts.wide ? Math.round(baseCw * 0.85) : phoneLarge ? 56 : 52;
   let cw = baseCw;
   let step = cols > 1 ? Math.min(maxStep, Math.floor((avail - cw) / (cols - 1))) : 0;
   if (cols > 1 && step < MIN_PITCH) {
@@ -133,7 +143,7 @@ export const handLayout = (n: number, col: number, opts: { large?: boolean; sing
     cw = Math.max(48, avail - (cols - 1) * MIN_PITCH);
     step = Math.min(maxStep, Math.floor((avail - cw) / (cols - 1)));
   }
-  const ch = Math.round(cw * 1.44);
+  const ch = Math.round(cw * (phoneLarge ? 1.62 : 1.44));
   const rowW = cw + (cols - 1) * step;
   const x0 = Math.round((col - rowW) / 2);
   const rows = n > cols ? 2 : 1;
@@ -162,3 +172,170 @@ export const handLayout = (n: number, col: number, opts: { large?: boolean; sing
     },
   };
 };
+
+/**
+ * Play-screen height budget (game + tutorial). The column is a fixed
+ * stack: top bar, partner row, table, pills, coach, your hand, and your
+ * info. Everything except the table has a real rendered height; the
+ * table takes what is left, and any spare splits above the table and
+ * above the hand. The budget must count EVERY pixel the stack renders,
+ * including the safe-area top inset and the scroll shell's top padding:
+ * the old inline math skipped both, so on a real iPhone the column ran
+ * ~100px taller than the screen and your info panel fell below the fold.
+ *
+ * Wide screens keep the pre-existing numbers exactly (iPad layout is
+ * unchanged). Phones use the compact you-line above the hand instead of
+ * the below-hand panel, tighter chrome on short screens, and a table
+ * height derived from the window height, so the play screen fits
+ * without scrolling at phone heights down to 568.
+ */
+export const PLAY_CHROME = {
+  topBar: 74,
+  topBarTiny: 58,
+  partner: 100,
+  partnerShort: 84,
+  partnerTiny: 64,
+  pills: 36,
+  pillsTiny: 32,
+  coach: 64,
+  coachTiny: 56,
+  youPanel: 86,
+  youPanelShort: 64,
+  youLine: 34,
+  youLineTiny: 32,
+  gap: 6,
+  scrollTop: 10,
+  scrollTopTiny: 6,
+  bottomInner: 12,
+  bottomInnerTiny: 8,
+  /** Smallest table a phone may shrink to before the screen scrolls. */
+  phoneTableMin: 84,
+  tableSceneH: 252,
+  tableSceneW: 390,
+} as const;
+
+export interface PlayBudgetInput {
+  height: number;
+  playW: number;
+  handH: number;
+  wide: boolean;
+  insetsTop?: number;
+  insetsBottom?: number;
+  /** Rendered pills-row height (buttons and wrapping included). */
+  pillsH?: number;
+  /** Coach-line height; 0 when the screen has no coach bar (tutorial). */
+  coachH?: number;
+  /** Extra reserved height (tutorial coach-bubble float zone). */
+  extra?: number;
+  /** Narrow phone: the top bar uses its compact 58px form. */
+  narrowTopBar?: boolean;
+  /** Bottom padding under the hand block (tutorial keeps 36). */
+  bottomPad?: number;
+  /** Scroll-shell top padding counted in the stack. */
+  scrollTopPad?: number;
+  /** Wide path only: coach height inside the fixed sum (game 68). */
+  wideCoachFixed?: number;
+  /** Wide path only: coach height inside the table reserve (game 64). */
+  wideCoachReserved?: number;
+}
+
+export interface PlayBudget {
+  short: boolean;
+  tiny: boolean;
+  /** maxH to hand the table scene. */
+  tableMaxH: number;
+  /** Rendered table height the budget assumes. */
+  tableH: number;
+  /** Spare height placed above the table and again above the hand. */
+  spacer: number;
+  /** Everything except the table and spacers. */
+  chrome: number;
+  /** Full column height including table and spacers. */
+  total: number;
+  /** True when the column fits the window without scrolling. */
+  fits: boolean;
+  topBarH: number;
+  partnerH: number;
+  pillsH: number;
+  coachH: number;
+  youH: number;
+  bottomPad: number;
+  scrollTopPad: number;
+}
+
+export const playBudget = (input: PlayBudgetInput): PlayBudget => {
+  const { height, playW, handH, wide } = input;
+  const insetsTop = input.insetsTop ?? 0;
+  const insetsBottom = input.insetsBottom ?? 0;
+  const short = height < 760;
+  const tiny = height < 620;
+  const partnerH = short ? PLAY_CHROME.partnerShort : PLAY_CHROME.partner;
+  const youPanelH = short ? PLAY_CHROME.youPanelShort : PLAY_CHROME.youPanel;
+
+  if (wide) {
+    // The pre-existing wide math, preserved number for number.
+    const reserved = PLAY_CHROME.topBar + partnerH + 36 + (input.wideCoachReserved ?? 0) + handH + youPanelH + (input.extra ?? 0);
+    const tableMaxH = Math.max(160, height - reserved);
+    const tableH = Math.round(Math.min(playW / PLAY_CHROME.tableSceneW, 2.4, tableMaxH / PLAY_CHROME.tableSceneH) * PLAY_CHROME.tableSceneH);
+    const fixed = PLAY_CHROME.topBar + partnerH + tableH + 40 + (input.wideCoachFixed ?? 0) + handH + youPanelH + (input.bottomPad ?? PLAY_CHROME.bottomInner);
+    const spacer = Math.max(0, Math.floor((height - fixed) / 2));
+    const total = fixed + 2 * spacer;
+    return {
+      short,
+      tiny,
+      tableMaxH,
+      tableH,
+      spacer,
+      chrome: fixed - tableH,
+      total,
+      fits: total <= height,
+      topBarH: PLAY_CHROME.topBar,
+      partnerH,
+      pillsH: 40,
+      coachH: input.wideCoachFixed ?? 0,
+      youH: youPanelH,
+      bottomPad: input.bottomPad ?? PLAY_CHROME.bottomInner,
+      scrollTopPad: input.scrollTopPad ?? PLAY_CHROME.scrollTop,
+    };
+  }
+
+  const topBarH = tiny || input.narrowTopBar ? PLAY_CHROME.topBarTiny : PLAY_CHROME.topBar;
+  const phonePartnerH = tiny ? PLAY_CHROME.partnerTiny : partnerH;
+  const pillsH = input.pillsH ?? (tiny ? PLAY_CHROME.pillsTiny : PLAY_CHROME.pills);
+  const coachH = input.coachH ?? (tiny ? PLAY_CHROME.coachTiny : PLAY_CHROME.coach);
+  const youH = tiny ? PLAY_CHROME.youLineTiny : PLAY_CHROME.youLine;
+  const scrollTopPad = input.scrollTopPad ?? (tiny ? PLAY_CHROME.scrollTopTiny : PLAY_CHROME.scrollTop);
+  const bottomPad = input.bottomPad ?? Math.max(tiny ? PLAY_CHROME.bottomInnerTiny : PLAY_CHROME.bottomInner, insetsBottom + 4);
+  const chrome = insetsTop + scrollTopPad + topBarH + phonePartnerH + pillsH + coachH + youH + PLAY_CHROME.gap + handH + bottomPad + (input.extra ?? 0);
+  const avail = height - chrome;
+  const tableH = Math.max(PLAY_CHROME.phoneTableMin, Math.round(Math.min(playW / PLAY_CHROME.tableSceneW, 1.1, avail / PLAY_CHROME.tableSceneH) * PLAY_CHROME.tableSceneH));
+  const spacer = Math.max(0, Math.floor((avail - tableH) / 2));
+  const total = chrome + tableH + 2 * spacer;
+  return {
+    short,
+    tiny,
+    tableMaxH: tableH,
+    tableH,
+    spacer,
+    chrome,
+    total,
+    fits: total <= height,
+    topBarH,
+    partnerH: phonePartnerH,
+    pillsH,
+    coachH,
+    youH,
+    bottomPad,
+    scrollTopPad,
+  };
+};
+
+/**
+ * The phone you-line's words: the same plain-language facts the wide
+ * panel shows (promise, won, dots, rounds left), on one slim line.
+ */
+export const youLineParts = (promise: string, won: number, dots: string, roundsLeft: number) => ({
+  left: `YOU · Promised ${promise} · Won ${won}`,
+  dots,
+  right: `${roundsLeft} rounds left`,
+});

@@ -5,9 +5,11 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PromisePicker } from '../components/PromisePicker';
-import { Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
-import { useLayout, wideTableMaxH } from '../components/Scaled';
+import { Hand, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
+import { useLayout } from '../components/Scaled';
+import { playBudget } from '../components/geometry';
 import { BtnP, BtnS, Panel, Pill, Screen, T, preloadPortraits } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
@@ -103,15 +105,28 @@ export default function Tutorial() {
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
   const winH = useWindowDimensions().height;
+  const insets = useSafeAreaInsets();
   const { wide, playW } = useLayout();
   const tiny = winH < 620;
   // Same height budget as the real game, plus room for the coach bubble
-  // floating above the hand.
+  // floating above the hand. Phones get the compact you-line above the
+  // hand so the column fits without scrolling.
   const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
-  const tableReserved = 74 + (short ? 84 : 100) + 36 + handH + (short ? 64 : 86) + 96;
-  const tableH = Math.round(Math.min(playW / 390, wide ? 2.4 : 1.1, wideTableMaxH(winH, tableReserved) / 252) * 252);
-  const playFixed = 74 + (short ? 84 : 100) + tableH + 40 + handH + (short ? 64 : 86) + 36;
-  const playSpacer = Math.max(0, Math.floor((winH - playFixed) / 2));
+  const budget = playBudget({
+    height: winH,
+    playW,
+    handH,
+    wide,
+    insetsTop: insets.top,
+    insetsBottom: insets.bottom,
+    pillsH: tiny ? 32 : 36,
+    narrowTopBar: playW < 390,
+    coachH: 0,
+    extra: wide ? 96 : tiny ? 48 : short ? 72 : 96,
+    bottomPad: 36,
+    scrollTopPad: 0,
+  });
+  const playSpacer = budget.spacer;
   const pauseGameRef = useRef<GameState | null>(null);
 
   /** End the round-recap pause — only when the player taps Continue. */
@@ -353,13 +368,14 @@ export default function Tutorial() {
 
   return (
     <Screen play scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
-      <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
+      <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} compact={!wide && (tiny || playW < 390)} onClose={() => router.replace('/')} />
       {stage !== 'promise' ? (
         <PartnerRow
           name="Milo"
           stem="milo"
           mood={mood}
           compact={short}
+          tiny={!wide && tiny}
           info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
         />
       ) : null}
@@ -371,7 +387,7 @@ export default function Tutorial() {
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
             plays={displayPlays}
             winnerSeat={winnerSeat}
-            maxH={wide ? wideTableMaxH(winH, tableReserved) : tiny ? 110 : short ? 150 : undefined}
+            maxH={budget.tableMaxH}
           >
           {stage === 'intro' ? (
             <>
@@ -418,7 +434,7 @@ export default function Tutorial() {
       ) : null}
       <View style={{ height: playSpacer }} />
       {stage !== 'promise' ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
           <Pill label={stage === 'play' || stage === 'scoring' ? coachTracker(game) : 'Spades beat everything'} />
           {!tiny ? <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} /> : null}
         </View>
@@ -429,8 +445,13 @@ export default function Tutorial() {
       >
         {stage === 'promise' ? (
           <>
+            {!wide ? (
+              <YouLine compact={tiny} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            ) : null}
             <Hand cards={myHand} large={settings.cardSize === 'large'} singleRow={short} isLegal={() => null} onTap={() => {}} disabled />
-            <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            {wide ? (
+              <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            ) : null}
           </>
         ) : null}
         {stage === 'scoring' ? (
@@ -472,6 +493,9 @@ export default function Tutorial() {
           </View>
         ) : (
           <>
+            {!wide ? (
+              <YouLine compact={tiny} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
+            ) : null}
             {stage === 'play' ? (
               <Hand
                 cards={myHand}
@@ -485,7 +509,7 @@ export default function Tutorial() {
                 disabled={stage !== 'play' || pausing || game.turnSeat !== YOU}
               />
             ) : null}
-            {stage !== 'promise' ? (
+            {stage !== 'promise' && wide ? (
               <YouPanel compact={short} info={seatInfo(game.promises[YOU], game.wonRounds[YOU], myHand.length, false)} roundsLeft={roundsLeft} />
             ) : null}
           </>
