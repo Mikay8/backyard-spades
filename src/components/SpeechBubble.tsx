@@ -14,16 +14,20 @@ const PLACEMENT: Record<BubblePlacement, ViewStyle> = {
   // up toward the partner row.
   partner: { position: 'absolute', left: 95, top: 2, width: 200, zIndex: 10 },
   // Beside the left opponent's portrait, tail pointing left at them.
-  left: { position: 'absolute', left: 92, top: 24, width: 152, zIndex: 10 },
+  left: { position: 'absolute', left: 92, top: 2, width: 168, zIndex: 10 },
   // Beside the right opponent's portrait, tail pointing right at them.
-  right: { position: 'absolute', right: 92, top: 24, width: 152, zIndex: 10 },
+  right: { position: 'absolute', right: 92, top: 2, width: 168, zIndex: 10 },
   inline: { position: 'relative', alignSelf: 'stretch', zIndex: 10 },
 };
 
+// Worst-case bubble rectangles live in geometry.ts so a unit test can pin
+// them against the card slots' rank zones.
+export { BUBBLE_RECT } from './geometry';
+
 const TAIL: Record<BubblePlacement, ViewStyle> = {
   partner: { top: -8, left: 96, transform: [{ rotate: '225deg' }] },
-  left: { left: -8, top: 22, transform: [{ rotate: '135deg' }] },
-  right: { right: -8, top: 22, transform: [{ rotate: '-45deg' }] },
+  left: { left: -8, top: 30, transform: [{ rotate: '135deg' }] },
+  right: { right: -8, top: 30, transform: [{ rotate: '-45deg' }] },
   inline: { top: -8, left: 36, transform: [{ rotate: '225deg' }] },
 };
 
@@ -82,7 +86,7 @@ export const SpeechBubble: React.FC<{
       <T px fixed size={8} color={accent ?? COLORS.inkSoft} style={{ marginBottom: 2 }}>
         {speakerName.toUpperCase()}
       </T>
-      <T x fixed size={13} style={{ lineHeight: 17 }} accessibilityLiveRegion="polite">
+      <T x fixed size={12} style={{ lineHeight: 15 }} accessibilityLiveRegion="polite">
         {text}
       </T>
     </Animated.View>

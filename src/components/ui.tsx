@@ -31,6 +31,7 @@ import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constan
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
 import { ColumnWidthProvider, useLayout } from './Scaled';
+import { snapPx } from './geometry';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
 
@@ -47,6 +48,10 @@ export const usePalette = () => {
 /** App-wide text size boost (sizes in code are the design's; this scales them up). */
 export const TEXT_SCALE = 1.12;
 
+// Pixel-font sizes snap to the 8px grid (see geometry.ts snapPx) so glyphs
+// never resample into merged strokes.
+export { snapPx } from './geometry';
+
 export const T: React.FC<
   TextProps & {
     px?: boolean;
@@ -60,7 +65,9 @@ export const T: React.FC<
   }
 > = ({ px, size, x, color, center, fixed, style, children, ...rest }) => {
   const base = size ?? (px ? 12 : 14);
-  const fs = fixed ? base : Math.round(base * TEXT_SCALE);
+  // Pixel text always lands on the 8px grid (fixed or scaled); body text
+  // keeps the design scale.
+  const fs = px ? snapPx(base) : fixed ? base : Math.round(base * TEXT_SCALE);
   return (
     <Text
       {...rest}
@@ -68,7 +75,7 @@ export const T: React.FC<
         {
           fontFamily: px ? FONT.px : x ? FONT.bodyX : FONT.body,
           fontSize: fs,
-          lineHeight: Math.round(fs * (px ? 1.45 : 1.35)),
+          lineHeight: Math.round(fs * (px ? 1.5 : 1.35)),
           color: color ?? COLORS.ink,
           textAlign: center ? 'center' : undefined,
         },
@@ -109,9 +116,21 @@ export const Screen: React.FC<{
           paddingTop: insets.top,
         }}
       >
-        {header}
+        {header ? (
+          <View
+            style={{
+              backgroundColor: COLORS.cream,
+              borderBottomWidth: 3,
+              borderColor: COLORS.ink,
+              boxShadow: '0 3px 0 rgba(29,42,68,0.12)',
+              zIndex: 2,
+            }}
+          >
+            {header}
+          </View>
+        ) : null}
         {scroll ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 16, paddingBottom: 24 }, contentStyle]}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }, contentStyle]}>
             {children}
           </ScrollView>
         ) : (
@@ -123,6 +142,7 @@ export const Screen: React.FC<{
               borderTopWidth: 4,
               borderColor: COLORS.ink,
               backgroundColor: COLORS.paper,
+              boxShadow: '0 -3px 0 rgba(29,42,68,0.12)',
               paddingHorizontal: 16,
               paddingTop: 12,
               paddingBottom: 16 + insets.bottom,
@@ -519,29 +539,34 @@ export interface Tile {
   onPress: () => void;
 }
 
-/** A titled row of small square tiles, as in "Your crew" on Home. */
-export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size = 36 }) => (
-  <View>
-    <T x size={13} style={{ marginBottom: 6 }}>
-      {title}
-    </T>
-    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
-      {tiles.map((t) => (
-        <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={t.label} style={{ width: size, alignItems: 'center' }}>
-          <View style={{ width: size, height: size }}>
-            {t.art(size)}
-            {t.dim ? <LockedWash /> : null}
-          </View>
-          {t.caption ? (
-            <T x size={10}>
-              {t.caption}
-            </T>
-          ) : null}
-        </Pressable>
-      ))}
+/** A titled row of small square tiles, as in "Your crew" on Home. On wide
+ *  screens the tiles grow and spread across the full column width. */
+export const TileRow: React.FC<{ title: string; tiles: Tile[]; size?: number }> = ({ title, tiles, size }) => {
+  const { wide } = useLayout();
+  const tileSize = size ?? (wide ? 52 : 36);
+  return (
+    <View>
+      <T x size={13} style={{ marginBottom: 6 }}>
+        {title}
+      </T>
+      <View style={{ flexDirection: 'row', gap: wide ? 6 : 4, flexWrap: 'wrap', justifyContent: wide ? 'space-between' : 'flex-start' }}>
+        {tiles.map((t) => (
+          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={t.label} style={{ width: tileSize, alignItems: 'center', minHeight: 44 }}>
+            <View style={{ width: tileSize, height: tileSize }}>
+              {t.art(tileSize)}
+              {t.dim ? <LockedWash /> : null}
+            </View>
+            {t.caption ? (
+              <T x size={10}>
+                {t.caption}
+              </T>
+            ) : null}
+          </Pressable>
+        ))}
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 /** Coin balance for a screen header; tap it to buy more Coins. */
 export const CoinsPill: React.FC = () => {
@@ -616,12 +641,13 @@ export const Bar: React.FC<{ pct: number; kind?: 'xp' | 'trust' | 'them'; height
 };
 
 /** Chemistry hearts: five pixel hearts (the cards' own heart suit art),
- *  filled by chemistry points (20 each). Unfilled hearts fade back. */
+ *  filled by chemistry points (20 each). Unfilled hearts fade back but
+ *  stay readable against the cream. */
 export const Hearts: React.FC<{ chemistry: number; size?: number }> = ({ chemistry, size = 15 }) => {
   const filled = Math.max(0, Math.min(5, Math.round(chemistry / 20)));
   return (
     <View
-      style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}
+      style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}
       accessibilityLabel={`Chemistry ${chemistry} of 100`}
     >
       {[0, 1, 2, 3, 4].map((i) => (
@@ -629,7 +655,7 @@ export const Hearts: React.FC<{ chemistry: number; size?: number }> = ({ chemist
           key={i}
           uri={IMAGES['s-H']}
           size={size + 2}
-          style={{ opacity: i < filled ? 1 : 0.18 }}
+          style={{ opacity: i < filled ? 1 : 0.35 }}
         />
       ))}
     </View>
@@ -780,7 +806,7 @@ export const Sheet: React.FC<{
             {
               width: '100%',
               maxWidth: readW,
-              maxHeight: '92%',
+              maxHeight: '88%',
               backgroundColor: COLORS.paper,
               borderWidth: 4,
               borderBottomWidth: 0,
@@ -818,10 +844,15 @@ const CARD_SIZES = {
   lg: { w: 72, h: 104 },
 };
 
-/** Pixel playing card: rank + suit index top-left, big suit bottom-right. */
+/** Pixel playing card: rank + suit index top-left, big suit bottom-right.
+ *  The rank always renders at 16px on the pixel grid (8px for mini cards):
+ *  two-digit ranks ("10") get a wide index box with no letter-spacing
+ *  squeeze, so 10/Q/8/9 stay distinct at every card size. */
 export const PixelCard: React.FC<{
   card: Card;
   size?: 'sm' | 'md' | 'lg';
+  /** Explicit pixel size (the hand layout sizes cards to the screen). */
+  dims?: { w: number; h: number };
   onPress?: () => void;
   dim?: boolean;
   win?: boolean;
@@ -829,10 +860,11 @@ export const PixelCard: React.FC<{
   raised?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({ card, size = 'md', onPress, dim, win, fade, raised, disabled, style }) => {
+}> = ({ card, size = 'md', dims, onPress, dim, win, fade, raised, disabled, style }) => {
   const pal = usePalette();
-  const { w, h } = CARD_SIZES[size];
-  const scale = size === 'lg' ? 1.25 : 1;
+  const { w, h } = dims ?? CARD_SIZES[size];
+  const indexSuit = Math.round(w * 0.38);
+  const bigSuit = Math.round(w * 0.5);
   const label = `${rankLabel(card.rank) === 'A' ? 'Ace' : rankLabel(card.rank) === 'K' ? 'King' : rankLabel(card.rank) === 'Q' ? 'Queen' : rankLabel(card.rank) === 'J' ? 'Jack' : card.rank} of ${SUIT_NAME[card.suit]}`;
   const body = (
     <View
@@ -858,14 +890,14 @@ export const PixelCard: React.FC<{
         style,
       ]}
     >
-      <View style={{ position: 'absolute', left: 3, top: 3, width: 20 * scale, alignItems: 'center', gap: 2 }}>
-        <T px fixed size={11 * scale} color={isRed(card) ? COLORS.cardRed : COLORS.ink} style={{ letterSpacing: -1, lineHeight: 12 * scale }}>
+      <View style={{ position: 'absolute', left: 4, top: 4, width: Math.max(34, Math.round(w * 0.55)), alignItems: 'center', gap: 2 }}>
+        <T px fixed size={16} color={isRed(card) ? COLORS.cardRed : COLORS.ink}>
           {rankLabel(card.rank)}
         </T>
-        <SuitImg suit={card.suit} size={18 * scale} />
+        <SuitImg suit={card.suit} size={indexSuit} />
       </View>
       <View style={{ position: 'absolute', right: 5, bottom: 5 }}>
-        <SuitImg suit={card.suit} size={27 * scale} />
+        <SuitImg suit={card.suit} size={bigSuit} />
       </View>
     </View>
   );
@@ -895,7 +927,7 @@ export const MiniCard: React.FC<{ card: Card; win?: boolean; tiny?: boolean }> =
     }}
     accessibilityLabel={`${rankLabel(card.rank)} of ${SUIT_NAME[card.suit]}`}
   >
-    <T px fixed size={tiny ? 8 : 10} color={isRed(card) ? COLORS.cardRed : COLORS.ink} style={{ letterSpacing: -1 }}>
+    <T px fixed size={tiny ? 8 : 16} color={isRed(card) ? COLORS.cardRed : COLORS.ink}>
       {rankLabel(card.rank)}
     </T>
     <SuitImg suit={card.suit} size={tiny ? 12 : 16} />
@@ -934,7 +966,7 @@ export const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: PHONE_W, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   title: { fontFamily: FONT.px, fontSize: 16, lineHeight: 24, color: COLORS.ink },
   subtitle: { fontFamily: FONT.body, fontSize: 14, color: COLORS.ink, marginTop: 4 },
-  sectionTitle: { fontFamily: FONT.px, fontSize: 11, lineHeight: 16, color: COLORS.ink, marginTop: 20, marginBottom: 8 },
+  sectionTitle: { fontFamily: FONT.px, fontSize: 16, lineHeight: 24, color: COLORS.ink, marginTop: 20, marginBottom: 8 },
   body: { fontFamily: FONT.body, fontSize: 14, lineHeight: 20, color: COLORS.ink },
   card: { backgroundColor: COLORS.paper, borderRadius: 10, borderWidth: 4, borderColor: COLORS.ink, padding: 12 },
   small: { fontFamily: FONT.body, fontSize: 12, lineHeight: 16, color: COLORS.ink },
@@ -951,7 +983,7 @@ export const Btn: React.FC<{ label: string; onPress: () => void; primary?: boole
 }) => (
   <View style={{ marginTop: 12 }}>
     {primary ? (
-      <BtnP label={label.length > 18 ? label : label.toUpperCase()} size={label.length > 18 ? 11 : 13} onPress={onPress} disabled={disabled} testID={testID} />
+      <BtnP label={label.length > 18 ? label : label.toUpperCase()} size={label.length > 18 ? 12 : 13} onPress={onPress} disabled={disabled} testID={testID} />
     ) : (
       <BtnS label={label} onPress={onPress} disabled={disabled} testID={testID} />
     )}
@@ -988,7 +1020,7 @@ export const StatBars: React.FC<{ stats: Stats; base?: Stats; large?: boolean }>
             {STAT_LABELS[key]}
             {stats[key] > b ? ' ▲' : ''}
           </T>
-          <T size={large ? 12 : 9} style={{ letterSpacing: 1 }} accessibilityLabel={`${stats[key]} of 5`}>
+          <T size={large ? 16 : 12} style={{ letterSpacing: 2 }} accessibilityLabel={`${stats[key]} of 5`}>
             {statDots(b, stats[key])}
           </T>
         </View>
