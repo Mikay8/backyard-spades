@@ -104,6 +104,25 @@ export default function Game() {
   const buzz = useHaptics();
   const finishedRef = useRef(false);
   const lastRoundRef = useRef<string | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearBannerTimer = useCallback(() => {
+    if (bannerTimerRef.current) {
+      clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = null;
+    }
+  }, []);
+  const clearBanner = useCallback(() => {
+    clearBannerTimer();
+    setBanner(null);
+  }, [clearBannerTimer]);
+  const scheduleBannerClear = useCallback(() => {
+    clearBannerTimer();
+    bannerTimerRef.current = setTimeout(() => {
+      bannerTimerRef.current = null;
+      setBanner(null);
+    }, 0);
+  }, [clearBannerTimer]);
+  useEffect(() => clearBannerTimer, [clearBannerTimer]);
 
   // Warm this game's portraits (all moods) so mood switches never flash
   // the empty frame while a portrait loads.
@@ -120,11 +139,22 @@ export default function Game() {
     ]);
   }, [game]);
 
-  // Show the won round briefly after each round completes.
+  // Show the won round briefly after each round completes. The timer lives
+  // in a ref (like table talk) so a game-state change cannot cancel it and
+  // strand the banner into the next deal.
   useEffect(() => {
-    if (!game) return undefined;
+    if (!game) {
+      lastRoundRef.current = null;
+      scheduleBannerClear();
+      return;
+    }
     const key = game.lastRoundPlays.length > 0 ? `${game.dealNumber}-${game.wonRounds.join('')}` : null;
-    if (key && key !== lastRoundRef.current) {
+    if (!key) {
+      lastRoundRef.current = null;
+      scheduleBannerClear();
+      return;
+    }
+    if (key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
       if (w === YOU || w === PARTNER) buzz('round');
@@ -135,11 +165,13 @@ export default function Game() {
             ? `${partnerFirstName(game.partnerId)} takes it.`
             : `${castById(game.opponents[w === LEFT ? 0 : 1]).short} took the round.`,
       );
-      const t = setTimeout(() => setBanner(null), settings.reducedMotion ? 600 : 750);
-      return () => clearTimeout(t);
+      clearBannerTimer();
+      bannerTimerRef.current = setTimeout(() => {
+        bannerTimerRef.current = null;
+        setBanner(null);
+      }, settings.reducedMotion ? 600 : 750);
     }
-    return undefined;
-  }, [game, settings.reducedMotion, buzz]);
+  }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
 
   // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
@@ -403,6 +435,11 @@ export default function Game() {
     router.replace('/result');
   };
 
+  const onNextDeal = () => {
+    clearBanner();
+    setGame(nextDeal(game));
+  };
+
   return (
     <Screen
       play
@@ -484,7 +521,7 @@ export default function Game() {
                 {game.phase === 'gameOver' ? (
                   <BtnP label="SEE RESULT" size={13} onPress={seeResult} testID="see-result" />
                 ) : (
-                  <BtnP label="NEXT DEAL" size={13} onPress={() => setGame(nextDeal(game))} testID="next-deal" />
+                  <BtnP label="NEXT DEAL" size={13} onPress={onNextDeal} testID="next-deal" />
                 )}
               </>
             ) : null}
