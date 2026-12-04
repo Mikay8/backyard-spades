@@ -5,11 +5,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
-import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
-import { useColumnWidth, useLayout, wideTableMaxH } from '../components/Scaled';
+import { Coach, Hand, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
+import { useColumnWidth, useLayout } from '../components/Scaled';
+import { playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
@@ -82,20 +84,10 @@ export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
+  const insets = useSafeAreaInsets();
   const { wide, playW } = useLayout();
   const short = winH < 760;
   const tiny = winH < 620;
-  // Height budget for the table: everything else on the play screen gets
-  // its real height first (top bar, partner row, pills, coach line, hand,
-  // your panel, padding), the table takes what is left.
-  const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
-  const tableReserved = 74 + (short ? 84 : 100) + 36 + 64 + handH + (short ? 64 : 86) + 24;
-  // Spare height on tall screens splits evenly above the table and above
-  // the hand. Computed heights (not flex) so the split is exact inside
-  // the scrolling screen shell.
-  const tableH = Math.round(Math.min(playW / 390, wide ? 2.4 : 1.1, wideTableMaxH(winH, tableReserved) / 252) * 252);
-  const playFixed = 74 + (short ? 84 : 100) + tableH + 40 + 68 + handH + (short ? 64 : 86) + 12;
-  const playSpacer = Math.max(0, Math.floor((winH - playFixed) / 2));
   const [hint, setHint] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -392,6 +384,33 @@ export default function Game() {
     </BtnS>
   ) : null;
 
+  // Height budget for the play screen: every bar gets its real height
+  // first (safe-area inset and scroll padding included), the table
+  // takes what is left, and spare height splits above the table and
+  // above the hand. Phones get the compact you-line above the hand so
+  // the whole column fits without scrolling; wide screens keep the
+  // panel below the hand and the exact pre-existing numbers.
+  const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  const pillItems =
+    (profile.gamesPlayed < 3 ? 1 : 0) + (!game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
+  const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
+  const pillsH = pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0);
+  const budget = playBudget({
+    height: winH,
+    playW,
+    handH,
+    wide,
+    insetsTop: insets.top,
+    insetsBottom: insets.bottom,
+    pillsH,
+    narrowTopBar: playW < 390,
+    wideCoachReserved: 64,
+    wideCoachFixed: 68,
+    extra: wide ? 24 : 0,
+    bottomPad: wide ? 12 : undefined,
+  });
+  const playSpacer = budget.spacer;
+
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
     if (!isLegal(card)) {
@@ -454,7 +473,7 @@ export default function Game() {
   return (
     <Screen
       play
-      contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }}
+      contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
       overlay={
         <>
           {/* Deal score */}
@@ -602,7 +621,7 @@ export default function Game() {
         </>
       }
     >
-      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} compact={!wide && (tiny || playW < 390)} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
       {/* During the promise step the picker sheet covers the board at the
           top (it states the partner's promise itself), so the partner row
           steps aside and the hand stays on screen below the sheet. */}
@@ -613,6 +632,7 @@ export default function Game() {
           mood={partnerMood}
           item={profile.equip[partner.id]}
           compact={short}
+          tiny={!wide && tiny}
           speaking={visibleTalk?.seat === PARTNER}
           info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
         />
@@ -710,7 +730,7 @@ export default function Game() {
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={wide ? wideTableMaxH(winH, tableReserved) : short ? 190 : undefined}
+            maxH={budget.tableMaxH}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={
@@ -726,7 +746,7 @@ export default function Game() {
             }
             reducedMotion={settings.reducedMotion}
           />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: 4, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
             {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             {!game.rules.leadSpadesAnytime ? (
               <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
@@ -744,15 +764,24 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
-          <Coach text={status} />
+          <Coach text={status} compact={!wide && tiny} />
           <View style={{ height: playSpacer }} />
-          <View style={{ justifyContent: 'flex-end', paddingBottom: 12, gap: 6 }}>
+          <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
+            {!wide ? (
+              <YouLine
+                info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
+                roundsLeft={Math.max(0, 13 - roundsPlayed)}
+                compact={tiny}
+              />
+            ) : null}
             <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
-            <YouPanel
-              info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
-              roundsLeft={Math.max(0, 13 - roundsPlayed)}
-              compact={short}
-            />
+            {wide ? (
+              <YouPanel
+                info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
+                roundsLeft={Math.max(0, 13 - roundsPlayed)}
+                compact={short}
+              />
+            ) : null}
           </View>
         </>
       )}
