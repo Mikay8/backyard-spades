@@ -16,6 +16,7 @@ export default function Welcome() {
   // Short screens (browser chrome eats height): tighter header, no big top gap.
   const compact = height < 720;
   const tiny = height < 600;
+  const tall = height >= 1000;
   const topPad = height >= 840 ? 96 : height >= 720 ? 44 : 16;
   const [experience, setExperience] = useState<ExperienceLevel>('new');
   const def = experienceDef(experience);
@@ -28,15 +29,18 @@ export default function Welcome() {
   return (
     <Screen contentStyle={{ paddingTop: topPad, paddingBottom: 56, flexGrow: 1, gap: tiny ? 6 : compact ? 8 : 10 }}>
       <View style={{ alignItems: 'center', gap: 2 }}>
-        <T px size={tiny ? 24 : compact ? 28 : 34} center color={pal.tomato}>
+        <T px size={tiny ? 24 : compact ? 28 : tall ? 40 : 34} center color={pal.tomato}>
           WELCOME!
         </T>
-        <Wordmark size={tiny ? 26 : compact ? 30 : 36} />
+        <Wordmark size={tiny ? 26 : compact ? 30 : tall ? 48 : 36} />
       </View>
       <DevBadge />
       <T size={tiny ? 13 : 14} center>
         Spades with the backyard crew.
       </T>
+      {/* Spare height splits above and below the picker so tall screens
+          distribute instead of pooling empty space at the bottom. */}
+      <View style={{ flex: 1 }} />
       <T x size={tiny ? 14 : 15} style={{ marginTop: 4 }}>
         How much Spades have you played?
       </T>
@@ -70,6 +74,7 @@ export default function Welcome() {
         })}
       </View>
 
+      <View style={{ flex: 1 }} />
       <View style={{ gap: 8, marginTop: 6 }}>
         {def.recommendTutorial ? (
           <>

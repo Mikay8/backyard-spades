@@ -16,6 +16,14 @@ import { PARTNERS, partnerById } from '../constants/partners';
 import { useApp } from '../state/store';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 
+/** Chevron drawn with Views — the pixel font's ‹ › glyphs render as specks. */
+const Chevron: React.FC<{ dir: -1 | 1 }> = ({ dir }) => (
+  <View style={{ width: 18, height: 22, transform: [{ scaleX: -dir }] }} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={{ position: 'absolute', left: 3, top: 1, width: 5, height: 12, backgroundColor: COLORS.ink, transform: [{ rotate: '45deg' }] }} />
+    <View style={{ position: 'absolute', left: 3, bottom: 1, width: 5, height: 12, backgroundColor: COLORS.ink, transform: [{ rotate: '-45deg' }] }} />
+  </View>
+);
+
 const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ dir, off, onPress }) => (
   <Pressable
     onPress={onPress}
@@ -23,8 +31,8 @@ const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ d
     accessibilityRole="button"
     accessibilityLabel={dir < 0 ? 'Previous partner' : 'Next partner'}
     style={{
-      width: 48,
-      height: 48,
+      width: 52,
+      height: 52,
       borderWidth: 3,
       borderColor: COLORS.ink,
       borderRadius: 8,
@@ -35,9 +43,7 @@ const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ d
       boxShadow: `0 3px 0 ${COLORS.ink}`,
     }}
   >
-    <T px fixed size={16}>
-      {dir < 0 ? '‹' : '›'}
-    </T>
+    <Chevron dir={dir} />
   </Pressable>
 );
 
@@ -68,12 +74,14 @@ export default function Pick() {
   const pal = usePalette();
   const pageW = useColumnWidth();
   const pager = useRef<ScrollViewInstance>(null);
+  const [pageH, setPageH] = useState(0);
   const [index, setIndex] = useState(() => Math.max(0, PARTNERS.findIndex((p) => p.id === picked.id)));
   const current = PARTNERS[index];
 
   // Open on the picked partner (and stay on it if the screen width changes).
   const placed = useRef(false);
-  const onPagerLayout = () => {
+  const onPagerLayout = (e: { nativeEvent: { layout: { height: number } } }) => {
+    setPageH(e.nativeEvent.layout.height);
     pager.current?.scrollTo({ x: index * pageW, animated: false });
     placed.current = true;
   };
@@ -134,6 +142,7 @@ export default function Pick() {
 
   return (
     <Screen
+      scroll={false}
       header={<Header title="PICK YOUR PARTNER" titleSize={13} subtitle="Who’s sitting across from you?" onBack={() => goBack()} />}
       contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: 10 }}
       footer={
@@ -207,13 +216,13 @@ export default function Pick() {
         onScroll={onScroll}
         onScrollBeginDrag={onDrag}
         scrollEventThrottle={16}
-        style={{ width: pageW }}
+        style={{ width: pageW, flex: 1 }}
       >
         {PARTNERS.map((p) => {
           const owned = profile.owned.includes(p.id);
           const canBuy = rank >= p.unlockRank && profile.coins >= p.price;
           return (
-            <View key={p.id} style={{ width: pageW, paddingHorizontal: 16, paddingBottom: 8 }}>
+            <View key={p.id} style={{ width: pageW, height: pageH || undefined, paddingHorizontal: 16, paddingBottom: 8 }}>
               <PartnerCard
                 wide
                 partner={p}

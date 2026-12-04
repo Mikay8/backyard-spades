@@ -22,7 +22,7 @@ html,body{background:${CREAM};}
 #boot.done{opacity:0;pointer-events:none}
 #boot .spade{width:88px;height:88px;image-rendering:pixelated;animation:bob .9s steps(4) infinite alternate}
 @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-12px)}}
-#boot .word{font-size:18px;line-height:1.5;text-align:center;letter-spacing:1px}
+#boot .word{font-size:16px;line-height:1.5;text-align:center;letter-spacing:1px}
 #boot .table{position:relative;width:220px;height:120px;border:4px solid ${INK};border-radius:10px;background:repeating-conic-gradient(#d9483b 0 25%,#fff4e2 0 50%) 0 0/24px 24px;box-shadow:0 0 0 4px #5a381d,0 0 0 7px ${INK}}
 #boot .card{position:absolute;left:50%;top:50%;width:34px;height:48px;margin:-24px 0 0 -17px;background:${PAPER};border:3px solid ${INK};border-radius:4px;box-shadow:0 3px 0 ${INK};display:flex;align-items:center;justify-content:center;opacity:0;animation:deal 2.4s ease-out infinite}
 #boot .card img{width:18px;height:18px;image-rendering:pixelated}

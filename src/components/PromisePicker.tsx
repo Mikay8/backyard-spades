@@ -10,7 +10,7 @@ import { BtnP, T, usePalette } from './ui';
 import { useHaptics } from '../feedback/haptics';
 import { useApp } from '../state/store';
 
-const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean; pulse?: boolean; size?: number }> = ({ n, on, onPress, hint, pulse, size = 42 }) => {
+const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolean; pulse?: boolean; size?: number }> = ({ n, on, onPress, hint, pulse, size = 48 }) => {
   const pal = usePalette();
   const [scale] = useState(() => new Animated.Value(1));
   const pulsing = !!pulse && !on;
@@ -48,7 +48,7 @@ const Num: React.FC<{ n: number; on: boolean; onPress: () => void; hint?: boolea
         transform: [{ translateY: on ? 3 : 0 }],
       }}
     >
-      <T px size={12} color={on ? '#fff' : COLORS.ink}>
+      <T px size={16} color={on ? '#fff' : COLORS.ink}>
         {n}
       </T>
     </Pressable>
@@ -118,13 +118,13 @@ export const PromisePicker: React.FC<{
       <T x size={compact ? 16 : 18} accessibilityRole="header">
         How many rounds will you win?
       </T>
-      <T size={compact ? 11 : 12}>
+      <T size={compact ? 12 : 13}>
         {partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}
         {'\n'}The other side promised {otherSide} together
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>
         {Array.from({ length: 13 }).map((_, i) => (
-          <Num key={i + 1} n={i + 1} size={compact ? 32 : 42} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
+          <Num key={i + 1} n={i + 1} size={compact ? 40 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
         ))}
       </View>
       <Pressable

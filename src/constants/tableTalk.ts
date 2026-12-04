@@ -11,6 +11,7 @@ export type TalkTrigger =
   | 'stealYou'
   | 'cutAce'
   | 'cutAceYou'
+  | 'cutAcePartner'
   | 'aceSpades'
   | 'aceSpadesYou'
   | 'zeroDanger'
@@ -39,6 +40,7 @@ export const TALK_TRIGGERS: TalkTrigger[] = [
   'stealYou',
   'cutAce',
   'cutAceYou',
+  'cutAcePartner',
   'aceSpades',
   'aceSpadesYou',
   'zeroDanger',
@@ -71,6 +73,7 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   stealYou: ['Hey, that was mine! …Fine, take it.', 'You took my round. I see how it is.'],
   cutAce: ['Cut! That ace is mine.', 'Spade beats ace. Sorry!'],
   cutAceYou: ['You cut my ace!', 'That ace was mine!'],
+  cutAcePartner: ['Hey! That was my ace!', 'My ace! Right out from under me.'],
   aceSpades: ['Ace of spades. Top card, baby.', 'The big one. Mine.'],
   aceSpadesYou: ['Ace of spades! Nothing beats that.', 'The top card — well played.'],
   zeroDanger: ['No no no — don’t make me win!', 'Careful… I’m winning this round.'],
@@ -102,6 +105,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Woof! Good one! Take it, take it!'],
     cutAce: ['Bark! Cut that ace right down!'],
     cutAceYou: ['Woof! You cut my ace! Good play!'],
+    cutAcePartner: ['Woof! They cut my ace! No fair!'],
     aceSpades: ['WOOF! The big one! Did you see?!'],
     aceSpadesYou: ['Bark bark bark! You played the big one!'],
     zeroDanger: ['Whine... careful, careful...'],
@@ -130,6 +134,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Bawk! That was my round! …Respect.'],
     cutAce: ['Cock-a-doodle! Cut that ace!'],
     cutAceYou: ['You cut that ace! That’s my partner! BAWK!'],
+    cutAcePartner: ['BAWK! They cut my ace! Outrageous!'],
     aceSpades: ['Ace of spades. I brought the big one. Doodle-doo.'],
     aceSpadesYou: ['Ace of spades! I taught you well. Bawk!'],
     zeroDanger: ['Bawk bawk — I can’t win this one!'],
@@ -151,6 +156,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['You took mine. Caw. Noted.'],
     cutAce: ['Caw. Ace cut. I counted that spade.'],
     cutAceYou: ['Ace cut. Well counted. Caw.'],
+    cutAcePartner: ['Caw. They cut my ace. I counted wrong.'],
     aceSpades: ['Ace of spades. Caw. Accounted for.'],
     aceSpadesYou: ['Top card. Caw. Well played.'],
     zeroDanger: ['Caw. I am winning this round. That is a problem.'],
@@ -172,6 +178,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['You took my round?! …Okay, nice hop.'],
     cutAce: ['THUMP. Ace cut. My style.'],
     cutAceYou: ['You cut that ace! My ears are up!'],
+    cutAcePartner: ['Thump thump! They cut my ace!'],
     aceSpades: ['ACE OF SPADES. Thump thump THUMP!'],
     aceSpadesYou: ['Ace of spades! Big hop from you!'],
     zeroDanger: ['Eep! No no — I can’t win this!'],
@@ -193,6 +200,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Purr. Take it. I was napping anyway.'],
     cutAce: ['Meow. Ace cut. Back to sleep.'],
     cutAceYou: ['Hiss... my ace. Fine. Nap time.'],
+    cutAcePartner: ['Hiss... they cut my ace. Rude. Nap ruined.'],
     aceSpades: ['Mrrp! The big one. Mine.'],
     aceSpadesYou: ['Purr... you had the big one. Nice.'],
     zeroDanger: ['Hiss... zero. Careful. I’m watching.'],
@@ -221,6 +229,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Take it. I don’t mind. Snuffle.'],
     cutAce: ['Prickles up! Cut that ace.'],
     cutAceYou: ['You cut that ace! Snuffle — I’m proud.'],
+    cutAcePartner: ['Snuffle... they cut my ace. I felt that.'],
     aceSpades: ['Ace of spades. I kept it curled up safe.'],
     aceSpadesYou: ['Ace of spades, sweetheart! Well done.'],
     zeroDanger: ['Huff. Oh no. I’m winning this round.'],
@@ -242,6 +251,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Chitter! Fine. Take it. I counted it anyway.'],
     cutAce: ['Chitter chitter! Ace cut. Noted.'],
     cutAceYou: ['Chitter! My ace! I had plans for that!'],
+    cutAcePartner: ['Chitter! They cut my ace! I had plans!'],
     aceSpades: ['Chitter! The ace of spades. Saved for winter.'],
     aceSpadesYou: ['Chitter chitter! You had it all along?!'],
     zeroDanger: ['Chitter... careful. Zero. Careful.'],
@@ -270,6 +280,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Baa! Fine! Take it! I didn’t want it!'],
     cutAce: ['Baa! Ace cut. Told you.'],
     cutAceYou: ['Maaah! My ace! Unbelievable!'],
+    cutAcePartner: ['Maaah! They cut my ace! The nerve!'],
     aceSpades: ['BAA! The big spade! Mine!'],
     aceSpadesYou: ['Baa! You had the big one?! Fine!'],
     zeroDanger: ['Maaah... zero. Don’t blink.'],
@@ -298,6 +309,7 @@ const VOICES: Record<string, LineBank> = {
     stealYou: ['Hoo. Well taken. Noted.'],
     cutAce: ['Hoot. Ace cut. It was always coming.'],
     cutAceYou: ['Hoo... my ace. Counted. Twice. Still gone.'],
+    cutAcePartner: ['Hoo... they cut my ace. Counted. Still gone.'],
     aceSpades: ['Hoot. The ace of spades. Right on time.'],
     aceSpadesYou: ['Hoo. You held the ace. Wise.'],
     zeroDanger: ['Hoot... zero in danger. Careful now.'],

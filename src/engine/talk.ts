@@ -77,18 +77,19 @@ export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | n
         add(PARTNER, 'save', 70);
         break;
       case 'cutAce': {
-        // The cutter celebrates ('cutAce'); the ace's owner protests
-        // ('cutAceYou', written as "my ace" lines). Who yells:
-        // - you cut: the owner (an opponent) protests;
+        // The cutter celebrates ('cutAce'); the ace's owner protests.
+        // Who yells:
+        // - you cut: the owner (an opponent) protests at you ('cutAceYou');
         // - partner cuts: partner celebrates;
-        // - opponent cuts partner's ace: partner protests, and it
-        //   outranks the cutter's celebration;
+        // - opponent cuts partner's ace: partner protests at the cutter
+        //   ('cutAcePartner' — never "you cut my ace"), and it outranks
+        //   the cutter's celebration;
         // - opponent cuts your ace: the cutter celebrates.
         const cutter = e.seat;
         const victim = e.victimSeat;
         if (cutter === YOU && victim !== undefined) add(victim, 'cutAceYou', 72);
         else if (cutter === PARTNER) add(PARTNER, 'cutAce', 72);
-        else if (victim === PARTNER) add(PARTNER, 'cutAceYou', 73);
+        else if (victim === PARTNER) add(PARTNER, 'cutAcePartner', 73);
         else add(cutter, 'cutAce', 72);
         break;
       }
@@ -183,6 +184,7 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'steal':
     case 'stealYou':
     case 'cutAceYou':
+    case 'cutAcePartner':
     case 'zeroDanger':
     case 'zeroDangerYou':
     case 'zeroBusted':

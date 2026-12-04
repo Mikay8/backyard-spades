@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
-import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
+import { Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useLayout, wideTableMaxH } from '../components/Scaled';
 import { BtnP, BtnS, Panel, Pill, Screen, T, preloadPortraits } from '../components/ui';
 import { COLORS } from '../constants/theme';
@@ -103,8 +103,15 @@ export default function Tutorial() {
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
   const winH = useWindowDimensions().height;
-  const { wide } = useLayout();
+  const { wide, playW } = useLayout();
   const tiny = winH < 620;
+  // Same height budget as the real game, plus room for the coach bubble
+  // floating above the hand.
+  const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  const tableReserved = 74 + (short ? 84 : 100) + 36 + handH + (short ? 64 : 86) + 96;
+  const tableH = Math.round(Math.min(playW / 390, wide ? 2.4 : 1.1, wideTableMaxH(winH, tableReserved) / 252) * 252);
+  const playFixed = 74 + (short ? 84 : 100) + tableH + 40 + handH + (short ? 64 : 86) + 36;
+  const playSpacer = Math.max(0, Math.floor((winH - playFixed) / 2));
   const pauseGameRef = useRef<GameState | null>(null);
 
   /** End the round-recap pause — only when the player taps Continue. */
@@ -288,7 +295,7 @@ export default function Tutorial() {
           boxShadow: `0 4px 0 ${COLORS.ink}`,
         }}
       >
-        <T px size={10}>
+        <T px size={12}>
           MILO
         </T>
         <T x size={tiny ? 13 : 14} accessibilityLiveRegion="polite">
@@ -335,8 +342,9 @@ export default function Tutorial() {
         opacity: bubbleAnim,
         transform: [{ translateY: bubbleAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
         // Float above the hand, but never slide off the top on short screens.
-        // During a recap, sit low so the table's cards stay visible.
-        bottom: Math.min(bottomH + (pausing ? 8 : 100), Math.max(8, winH - bubbleH - 64)),
+        // During a recap, sit low so the table's cards stay visible. In the
+        // intro there is no hand yet, so clear the pills and panel instead.
+        bottom: Math.min(bottomH + (pausing ? 8 : stage === 'intro' ? 190 : 100), Math.max(8, winH - bubbleH - 64)),
       }}
     >
       {bubbleBox}
@@ -356,13 +364,15 @@ export default function Tutorial() {
         />
       ) : null}
       {stage !== 'promise' ? (
-        <TableScene
-          left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, stage === 'play' && game.turnSeat === LEFT && !pausing)}
-          right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
-          plays={displayPlays}
-          winnerSeat={winnerSeat}
-          maxH={wide ? wideTableMaxH(winH, 540) : tiny ? 110 : short ? 150 : undefined}
-        >
+        <>
+          <View style={{ height: playSpacer }} />
+          <TableScene
+            left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, stage === 'play' && game.turnSeat === LEFT && !pausing)}
+            right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
+            plays={displayPlays}
+            winnerSeat={winnerSeat}
+            maxH={wide ? wideTableMaxH(winH, tableReserved) : tiny ? 110 : short ? 150 : undefined}
+          >
           {stage === 'intro' ? (
             <>
               <View style={{ position: 'absolute', left: 0, top: 0, width: 390, height: 252, backgroundColor: 'rgba(29,42,68,0.35)' }} />
@@ -371,9 +381,11 @@ export default function Tutorial() {
               ))}
             </>
           ) : null}
-        </TableScene>
+          </TableScene>
+        </>
       ) : null}
 
+      {stage === 'promise' ? <View style={{ flex: 1 }} /> : null}
       {bubbleInFlow ? (
         <Animated.View
           pointerEvents={bubbleVisible ? 'auto' : 'none'}
@@ -404,7 +416,7 @@ export default function Tutorial() {
           />
         </View>
       ) : null}
-      <View style={{ flex: 1 }} />
+      <View style={{ height: playSpacer }} />
       {stage !== 'promise' ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 4, flexWrap: 'wrap', paddingHorizontal: 12 }}>
           <Pill label={stage === 'play' || stage === 'scoring' ? coachTracker(game) : 'Spades beat everything'} />
