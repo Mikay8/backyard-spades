@@ -29,6 +29,7 @@ import { DEV_UNLOCK_ALL } from '../constants/devmode';
 import { STAT_LABELS, STAT_ORDER, type PartnerDef, type Stats } from '../constants/partners';
 import { isRed, rankLabel, SUIT_NAME, type Card } from '../engine/cards';
 import { useApp } from '../state/store';
+import { ColumnWidthProvider, useLayout } from './Scaled';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
 
@@ -80,7 +81,8 @@ export const T: React.FC<
 
 // ───────────────────────────── Layout
 
-/** Screen shell: cream ground, phone-width column centred on wide screens. */
+/** Screen shell: cream ground, a centred column — phone width on phones,
+ *  wider on tablets / desktop (`play` screens wider still; see Scaled.tsx). */
 export const Screen: React.FC<{
   children: React.ReactNode;
   header?: React.ReactNode;
@@ -88,15 +90,20 @@ export const Screen: React.FC<{
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   overlay?: React.ReactNode;
-}> = ({ children, header, footer, scroll = true, contentStyle, overlay }) => {
+  /** Game / tutorial: the wide play column (bigger table, one-row hand). */
+  play?: boolean;
+}> = ({ children, header, footer, scroll = true, contentStyle, overlay, play }) => {
   const insets = useSafeAreaInsets();
+  const { readW, playW } = useLayout();
+  const colW = play ? playW : readW;
   return (
+    <ColumnWidthProvider value={colW}>
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       <View
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: PHONE_W,
+          maxWidth: colW,
           alignSelf: 'center',
           paddingTop: insets.top,
         }}
@@ -127,6 +134,7 @@ export const Screen: React.FC<{
         {overlay}
       </View>
     </View>
+    </ColumnWidthProvider>
   );
 };
 
@@ -698,7 +706,7 @@ export const Toggle: React.FC<{ label: string; sub?: string; value: boolean; onC
   );
 };
 
-/** Bottom sheet over a dimmed scrim, kept inside the phone column. */
+/** Bottom sheet over a dimmed scrim, kept to the reading column width. */
 export const Sheet: React.FC<{
   visible: boolean;
   onClose?: () => void;
@@ -707,6 +715,7 @@ export const Sheet: React.FC<{
   style?: StyleProp<ViewStyle>;
 }> = ({ visible, onClose, children, scrim = true, style }) => {
   const insets = useSafeAreaInsets();
+  const { readW } = useLayout();
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: scrim ? COLORS.scrim : 'transparent', alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -715,7 +724,7 @@ export const Sheet: React.FC<{
           style={[
             {
               width: '100%',
-              maxWidth: PHONE_W,
+              maxWidth: readW,
               maxHeight: '92%',
               backgroundColor: COLORS.paper,
               borderWidth: 4,

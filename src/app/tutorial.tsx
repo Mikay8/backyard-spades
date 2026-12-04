@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, useWindowDimensions } from 'react-native';
 import { PromisePicker } from '../components/PromisePicker';
 import { Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
+import { useLayout, wideTableMaxH } from '../components/Scaled';
 import { BtnP, BtnS, Panel, Pill, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
@@ -97,6 +98,7 @@ export default function Tutorial() {
   const [bottomH, setBottomH] = useState(280);
   const [bubbleH, setBubbleH] = useState(170);
   const winH = useWindowDimensions().height;
+  const { wide } = useLayout();
   const tiny = winH < 620;
   const pauseGameRef = useRef<GameState | null>(null);
 
@@ -334,7 +336,7 @@ export default function Tutorial() {
   ) : null;
 
   return (
-    <Screen scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
+    <Screen play scroll={stage === 'promise' || stage === 'scoring'} contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }} overlay={coachBubble}>
       <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
       {stage !== 'promise' ? (
         <PartnerRow
@@ -351,7 +353,7 @@ export default function Tutorial() {
           right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, stage === 'play' && game.turnSeat === RIGHT && !pausing)}
           plays={displayPlays}
           winnerSeat={winnerSeat}
-          maxH={tiny ? 110 : short ? 150 : undefined}
+          maxH={wide ? wideTableMaxH(winH, 540) : tiny ? 110 : short ? 150 : undefined}
         >
           {stage === 'intro' ? (
             <>

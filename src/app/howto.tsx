@@ -328,7 +328,7 @@ export default function HowToPlay() {
           ))}
         </Row>
         <HNote>
-          Some items are just silly — a Clown Nose, a Fake Mustache, a Rubber Chicken — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open — and nobody notices. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
+          Some items are just silly — Reading Glasses, a Fake Mustache, a Rolled Newspaper — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open — and nobody notices. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
         </HNote>
       </HP>
 
