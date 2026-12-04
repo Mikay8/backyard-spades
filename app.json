@@ -24,7 +24,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "icon": "./assets/icon.png",
-      "supportsTablet": false
+      "supportsTablet": true
     },
     "name": "Backyard Spades",
     "orientation": "portrait",
