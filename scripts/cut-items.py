@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Cut the item icon sheets into one transparent PNG per item.
+"""Cut the item sheets into one transparent PNG per item.
 
-src/assets/images/icon1.png and icon2.png are grids of item art on a purple
-background with light dividers. For each cell this script:
-  - removes the purple background reachable from the cell's edge (so purple
-    *inside* an item, like tinted lenses or the mirror glass, is kept),
+src/assets/images/items.png and items2.png hold the item art loose on a
+light background (a baked-in "transparent" checkerboard). Each item's box
+below was found from the gaps between items. For each box this script:
+  - removes the light background reachable from the box's edge (so light
+    parts *inside* an item, like lenses or the mirror glass, are kept),
   - softens the cut edge by a pixel, trims to the item, and centres it on a
     transparent square,
   - writes src/assets/items/<item id>.png (256x256),
@@ -37,22 +38,26 @@ TOL = 70        # colour distance from the cell's purple still counted as backgr
 INSET = 8       # skip the divider lines around each cell
 PAD = 0.06      # empty margin around the item, as a share of the square
 
-# (sheet, (x0, y0, x1, y1)) for each item id. Cells come from the divider lines.
+# (sheet, (x0, y0, x1, y1)) for each item id: the item's box on its sheet,
+# with a margin (INSET is taken back off each side before cutting).
+# Dec 2026 item refresh: specs (was the clown nose), tophat (cold lemonade),
+# calculator (score notebook), phone (rubber chicken), carrot (BBQ tongs),
+# newspaper (sun hat); cake, stache, shades, clover, mirror redrawn.
 CELLS = {
-    'nose':     ('icon1.png', (0, 0, 512, 512)),
-    'stache':   ('icon1.png', (1024, 0, 1536, 512)),
-    'lemonade': ('icon1.png', (0, 512, 768, 1024)),
-    'notebook': ('icon1.png', (768, 512, 1536, 1024)),
-    'chicken':  ('icon2.png', (0, 0, 512, 512)),
-    'shades':   ('icon2.png', (512, 0, 1024, 512)),
-    'tongs':    ('icon2.png', (1024, 0, 1536, 512)),
-    # Items with their own picture (the whole image is the item).
-    'cake':     ('cake.png', None),
-    # The sun hat has its own picture (front view, drawn to sit on a head).
-    'sunhat':   ('sunhat.png', None),
-    'clover':   ('icon2.png', (512, 512, 1024, 1024)),
-    'mirror':   ('icon2.png', (1024, 512, 1536, 1024)),
+    'tophat':     ('items.png', (56, 16, 552, 404)),
+    'stache':     ('items.png', (572, 112, 1164, 336)),
+    'specs':      ('items.png', (36, 448, 664, 720)),
+    'calculator': ('items.png', (680, 348, 1108, 812)),
+    'cake':       ('items.png', (16, 788, 452, 1276)),
+    'carrot':     ('items.png', (440, 780, 828, 1280)),
+    'phone':      ('items.png', (812, 808, 1180, 1292)),
+    'shades':     ('items2.png', (124, 112, 792, 412)),
+    'clover':     ('items2.png', (848, 8, 1344, 532)),
+    'mirror':     ('items2.png', (212, 416, 628, 1020)),
+    'newspaper':  ('items2.png', (696, 492, 1404, 996)),
 }
+# Worn versions: the glasses' lenses go see-through so the eyes show.
+SEE_THROUGH = {'specs': 70}
 
 
 def cut(cell: Image.Image) -> Image.Image:
@@ -108,8 +113,16 @@ def main() -> None:
         else:
             x0, y0, x1, y1 = box
             item = cut(im.crop((x0 + INSET, y0 + INSET, x1 - INSET, y1 - INSET)))
-        square(item).save(os.path.join(OUT, f'{item_id}.png'), optimize=True)
+        sq = square(item)
+        sq.save(os.path.join(OUT, f'{item_id}.png'), optimize=True)
         print('wrote', f'{OUT}/{item_id}.png')
+        if item_id in SEE_THROUGH:
+            # Light pixels (lens tint and glare) keep only a little opacity.
+            a = np.array(sq)
+            light = (a[..., :3].min(axis=2) > 150) & (a[..., 3] > 0)
+            a[light, 3] = np.minimum(a[light, 3], SEE_THROUGH[item_id])
+            Image.fromarray(a).save(os.path.join(OUT, f'{item_id}-worn.png'), optimize=True)
+            print('wrote', f'{OUT}/{item_id}-worn.png')
 
     # Index every item image in the folder (art for items cut earlier stays).
     ids = sorted(f[:-4] for f in os.listdir(OUT) if f.endswith('.png') and not f.endswith('-worn.png'))
