@@ -8,8 +8,8 @@ import { View, useWindowDimensions } from 'react-native';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
-import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, seatInfo } from '../components/Table';
-import { useColumnWidth } from '../components/Scaled';
+import { Coach, Hand, PartnerRow, TableScene, TopBar, YouPanel, handLayout, seatInfo } from '../components/Table';
+import { useColumnWidth, useLayout, wideTableMaxH } from '../components/Scaled';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon } from '../components/ui';
 import { partnerById } from '../constants/partners';
@@ -47,32 +47,19 @@ const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
 const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
   const col = useColumnWidth();
-  const cw = large ? 72 : 58;
-  const ch = large ? 104 : 84;
-  const cols = count <= 7 ? count : Math.ceil(count / 2);
-  const avail = col - 32;
-  const step = cols > 1 ? Math.min(52, Math.floor((avail - cw) / (cols - 1))) : 0;
-  const rowW = cw + (cols - 1) * step;
-  const x0 = Math.round((col - rowW) / 2);
-  const rowH = large ? 70 : 58;
-  const rows = count > cols ? 2 : 1;
+  const { wide } = useLayout();
+  const lay = handLayout(count, col, { large, wide });
   return (
-    <View
-      style={{ height: 6 + (rows - 1) * rowH + ch + 14, width: col, alignSelf: 'center' }}
-      accessibilityLabel="Your cards are face down"
-    >
+    <View style={{ height: lay.height, width: col, alignSelf: 'center' }} accessibilityLabel="Your cards are face down">
       {Array.from({ length: count }).map((_, i) => {
-        const row = Math.floor(i / Math.max(cols, 1));
-        const ci = i % Math.max(cols, 1);
         return (
           <View
             key={i}
             style={{
               position: 'absolute',
-              left: x0 + ci * step,
-              top: 6 + row * rowH,
-              width: cw,
-              height: ch,
+              ...lay.pos(i),
+              width: lay.cw,
+              height: lay.ch,
               borderWidth: 3,
               borderColor: COLORS.ink,
               borderRadius: 5,
@@ -95,6 +82,7 @@ export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
+  const { wide } = useLayout();
   const short = winH < 760;
   const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
@@ -402,6 +390,7 @@ export default function Game() {
 
   return (
     <Screen
+      play
       contentStyle={{ paddingHorizontal: 0, paddingBottom: 0, flexGrow: 1 }}
       overlay={
         <>
@@ -647,7 +636,7 @@ export default function Game() {
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={short ? 190 : undefined}
+            maxH={wide ? wideTableMaxH(winH, short ? 450 : 500) : short ? 190 : undefined}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={
