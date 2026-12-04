@@ -76,7 +76,7 @@ export const BuySheet: React.FC<{
   onBought?: (id: string) => void;
 }> = ({ partnerId, onClose, onBought }) => {
   const { profile, rank, buyPartner } = useApp();
-  const p = partnerById(partnerId ?? 'derek');
+  const p = partnerById(partnerId ?? 'rocco');
   const rankShort = rank < p.unlockRank;
   const short = !rankShort && profile.coins < p.price;
   const ok = !rankShort && !short;

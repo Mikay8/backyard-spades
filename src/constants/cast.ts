@@ -10,7 +10,7 @@ import { PARTNERS, type Stats } from './partners';
 export interface CastMember {
   id: string;
   name: string;
-  /** Short name for seat tags and status lines ("Derek", "Biscuit"). */
+  /** Short name for seat tags and status lines ("Rocco", "Biscuit"). */
   short: string;
   /** Portrait file stem (see src/assets/images.ts). */
   portrait: string;

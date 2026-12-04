@@ -104,7 +104,7 @@ export interface Profile {
 export const EMPTY_PROFILE: Profile = {
   xp: 0,
   coins: STARTER_COINS,
-  owned: ['mikayla'],
+  owned: ['clover'],
   favourite: null,
   gamesPlayed: 0,
   wins: 0,
@@ -119,7 +119,7 @@ export const EMPTY_PROFILE: Profile = {
   mirror: 0,
   clover: 0,
   shades: 0,
-  picked: 'mikayla',
+  picked: 'clover',
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
@@ -302,10 +302,10 @@ export const partnerReviewLines = (
     line2 = `Biscuit led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
     line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
-  } else if (g.partnerId === 'mikayla') {
-    line2 = 'Mikayla got the spades out early.';
-  } else if (g.partnerId === 'sandra') {
-    line2 = 'Sandra never wasted a spade.';
+  } else if (g.partnerId === 'clover') {
+    line2 = 'Clover got the spades out early.';
+  } else if (g.partnerId === 'inkwell') {
+    line2 = 'Inkwell never wasted a spade.';
   }
   return { line1, line2 };
 };
