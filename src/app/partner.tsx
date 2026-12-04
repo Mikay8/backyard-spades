@@ -8,6 +8,7 @@ import { Pressable } from '../components/Pressable';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
 import { Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon } from '../components/ui';
+import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
 import { effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead } from '../constants/partners';
@@ -16,6 +17,7 @@ import { useApp } from '../state/store';
 export default function PartnerDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { profile, rank, setPicked, setFavourite } = useApp();
+  const { wide } = useLayout();
   const [buyId, setBuyId] = useState<string | null>(null);
   const p = partnerById(id ?? 'milo');
   const owned = profile.owned.includes(p.id);
@@ -56,8 +58,8 @@ export default function PartnerDetail() {
       overlay={<BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(bid) => setPicked(bid)} />}
     >
       <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
-      <View style={{ alignItems: 'center', paddingTop: 18, paddingBottom: 16 }}>
-        <Frame stem={p.portrait} size={160} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+      <View style={{ alignItems: 'center', paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
+        <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned} label={`${p.name} portrait`} />
       </View>
       {owned ? <ItemChips partnerId={p.id} big /> : null}
       <T x size={24} accessibilityRole="header">
@@ -83,7 +85,7 @@ export default function PartnerDetail() {
       {STAT_ORDER.map((k) => (
         <View key={k}>
           <Divider />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: wide ? 9 : 6 }}>
             <View style={{ flex: 1 }}>
               <T x size={13}>
                 {STAT_LABELS[k]}
@@ -93,7 +95,7 @@ export default function PartnerDetail() {
                 {STAT_TEXT[k][stats[k] - 1]}
               </T>
             </View>
-            <T size={12} style={{ letterSpacing: 1 }} accessibilityLabel={`${stats[k]} of 5`}>
+            <T size={16} style={{ letterSpacing: 2 }} accessibilityLabel={`${stats[k]} of 5`}>
               {statDots(p.stats[k], stats[k])}
             </T>
           </View>
