@@ -61,18 +61,18 @@ export interface PartnerDef {
 
 export const PARTNERS: PartnerDef[] = [
   {
-    id: 'mikayla',
-    name: 'Mikayla',
+    id: 'milo',
+    name: 'Milo',
     role: 'Plays Spades Early',
-    quirk: 'Slaps the spades down fast.',
+    quirk: 'Pounces on the spades the second they hit the table.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
-    watchOut: 'Watch out: Mikayla burns spades you might have needed later.',
+    watchOut: 'Watch out: Milo burns spades you might have needed later.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 0,
     price: 0,
-    portrait: 'mikayla',
+    portrait: 'milo',
     skill: 'normal',
-    icon: 'i-stache',
+    icon: 'i-sunhat',
   },
   {
     id: 'biscuit',
@@ -90,58 +90,58 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-cake',
   },
   {
-    id: 'derek',
-    name: 'Derek',
+    id: 'rocco',
+    name: 'Rocco',
     role: 'Bold and Sure',
-    quirk: 'Promises big and plays bold. Sometimes too bold.',
+    quirk: 'Crows before the sun is up. Promises big — sometimes too big.',
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
     stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
     unlockRank: 3,
     price: 25,
-    portrait: 'derek',
+    portrait: 'rocco',
     skill: 'hard',
     icon: 'i-notebook',
   },
   {
-    id: 'kendall',
-    name: 'Kendall',
+    id: 'pip',
+    name: 'Pip',
     role: 'The Bold Cover',
-    quirk: 'Never steals your win — and starts strong.',
+    quirk: 'Curls up around your win so nobody takes it — and pokes first.',
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: her strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
     unlockRank: 5,
     price: 60,
-    portrait: 'kendall',
+    portrait: 'pip',
     skill: 'normal',
     icon: 'i-tongs',
   },
   {
-    id: 'milo',
-    name: 'Milo',
-    role: 'The Cat Who Goes Zero',
-    quirk: 'Naps through the deal and wants nothing. A zero suits him fine.',
-    goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
+    id: 'clover',
+    name: 'Clover',
+    role: 'The Bunny Who Goes Zero',
+    quirk: 'Freezes stock-still and wants nothing. A zero suits her fine.',
+    goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
     unlockRank: 8,
     price: 60,
-    portrait: 'milo',
+    portrait: 'clover',
     skill: 'normal',
-    icon: 'i-sunhat',
+    icon: 'i-stache',
   },
   {
-    id: 'sandra',
-    name: 'Sandra',
+    id: 'inkwell',
+    name: 'Inkwell',
     role: 'The Calculator',
-    quirk: 'Pushes her glasses up and counts every card.',
+    quirk: 'Tilts her head and counts every card. Twice.',
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade.',
     watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
     stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
     unlockRank: 10,
     price: 120,
-    portrait: 'sandra',
+    portrait: 'inkwell',
     skill: 'hard',
     icon: 'i-lemonade',
   },
@@ -193,10 +193,17 @@ export const PARTNERS: PartnerDef[] = [
 export const freePartnersAtRank = (rank: number): string[] =>
   PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
 
+/** Owned partners your rank allows. Buying already checks rank, so this only
+ *  bites on saves carried over a slot change: the old free starter (Mikayla)
+ *  became Clover, who is locked until rank 8 (Dec 3 2026). They go back on
+ *  sale until then; chemistry and history with them are kept. */
+export const ownedAtRank = (owned: string[], rank: number): string[] =>
+  owned.filter((id) => (PARTNERS.find((p) => p.id === id)?.unlockRank ?? 0) <= rank);
+
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
  *  profiles are moved over on load, so nobody loses a partner or history.
  *  The Dec 3 half-animals swap adds a second hop for some saves
- *  (dad -> carol -> hazel), so currentPartnerId resolves to a fixed point. */
+ *  (dad -> carol -> hazel, dre -> mikayla -> clover), so currentPartnerId resolves to a fixed point. */
 export const LEGACY_PARTNER_IDS: Record<string, string> = {
   dre: 'mikayla',
   marcus: 'derek',
@@ -210,6 +217,11 @@ export const LEGACY_PARTNER_IDS: Record<string, string> = {
   carol: 'hazel',
   mae: 'gertie',
   grandpa: 'hoot',
+  // All-animals cast (Dec 3): the last four people.
+  mikayla: 'clover',
+  derek: 'rocco',
+  kendall: 'pip',
+  sandra: 'inkwell',
 };
 export const currentPartnerId = (id: string): string => {
   let current = id;
@@ -249,10 +261,10 @@ export interface RankAdvantage {
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
   { rank: 2, label: 'Biscuit joins the family (free)' },
-  { rank: 3, label: 'Derek is ready to buy (25 Coins)' },
-  { rank: 5, label: 'Kendall is ready to buy (60 Coins) + See the promise' },
-  { rank: 8, label: 'Milo is ready to buy (60 Coins)' },
-  { rank: 10, label: 'Sandra is ready to buy (120 Coins) + Favourite partner + partner review' },
+  { rank: 3, label: 'Rocco is ready to buy (25 Coins)' },
+  { rank: 5, label: 'Pip is ready to buy (60 Coins) + See the promise' },
+  { rank: 8, label: 'Clover is ready to buy (60 Coins)' },
+  { rank: 10, label: 'Inkwell is ready to buy (120 Coins) + Favourite partner + partner review' },
   { rank: 12, label: 'Hazel is ready to buy (120 Coins)' },
   { rank: 15, label: 'Gertie is ready to buy (120 Coins) + Table themes' },
   { rank: 20, label: 'Hoot is ready to buy (200 Coins)' },
@@ -264,11 +276,11 @@ export const nextUnlockAfter = (rank: number): PartnerDef | null =>
 /** Card header colour per partner — design canvas. */
 export const PARTNER_ACCENT: Record<string, string> = {
   biscuit: '#28857a',
-  mikayla: '#4a8a3a',
-  derek: '#2f6f8a',
-  kendall: '#e8903a',
+  clover: '#4a8a3a',
+  rocco: '#2f6f8a',
+  pip: '#e8903a',
   milo: '#d9631e',
-  sandra: '#2c9c8f',
+  inkwell: '#2c9c8f',
   hazel: '#e3892f',
   gertie: '#eb6054',
   hoot: '#634a92',

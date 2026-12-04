@@ -56,7 +56,7 @@ export default function Pick() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const picked = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'mikayla');
+  const picked = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const view = (id: string) => router.push({ pathname: '/partner', params: { id } });
 
   const pal = usePalette();

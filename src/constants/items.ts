@@ -39,11 +39,11 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 /** Each partner's signature item — half price at Family Favourite chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
   biscuit: 'cake',
-  mikayla: 'chicken',
-  derek: 'stache',
-  kendall: 'lemonade',
+  clover: 'chicken',
+  rocco: 'stache',
+  pip: 'lemonade',
   milo: 'sunhat',
-  sandra: 'notebook',
+  inkwell: 'notebook',
   hazel: 'tongs',
   gertie: 'nose',
   hoot: 'mirror',

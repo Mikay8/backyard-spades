@@ -4,6 +4,11 @@
 Each picture in src/assets/images/ holds four busts of one character:
   - 'strip': four side by side, in the order happy, neutral, sad, angry
   - 'grid':  a 2x2 grid — neutral, happy (top row), sad, angry (bottom row)
+  - 'grid-hn': a 2x2 grid — happy, neutral (top row), sad, angry (bottom row)
+A sheet (SHEETS below) holds many characters, one row each: four framed
+panels, already on their own painted backdrop, in the order neutral, happy,
+sad, angry. Panels are found by the sheet's plain border colour and are only
+cropped and scaled to SIZE (no background removal).
 For each bust this script removes the background (real transparency, or a
 white / checkerboard background), crops all four the same way, and places
 them bottom-aligned on that character's striped backdrop. It writes
@@ -12,7 +17,8 @@ sad face), then regenerates src/assets/portraits.ts from every portrait in
 that folder (so the neighbours' portraits, whose source art is gone, stay).
 
 To add or redraw a character: put the picture in src/assets/images/, add it
-to CAST, then run from the repo root:  python3 scripts/cut-portraits.py
+to CAST (or SHEETS), then run from the repo root:  python3 scripts/cut-portraits.py
+Pictures not in src/assets/images/ are skipped; their portraits stay as cut.
 Needs Pillow and numpy.
 """
 import os
@@ -30,27 +36,27 @@ SIZE = 256
 # colours, (dark, light): each character keeps the colours of the partner slot
 # they took over. A single colour gets a lighter stripe made from it.
 CAST = {
-    'grandma2.png': ('grandma', 'strip', ((59, 122, 106), (72, 131, 116))),
-    'mikayla.png': ('mikayla', 'strip', ((138, 59, 59), (146, 72, 72))),
-    'derek.png': ('derek', 'strip', ((47, 111, 138), (61, 121, 146))),
-    'kendall.png': ('kendall', 'strip', ((106, 122, 47), (116, 131, 61))),
-    'milo.png': ('milo', 'grid', ((90, 59, 138), (101, 72, 146))),
-    'sandra.png': ('sandra', 'strip', ((59, 91, 140), (72, 102, 148))),
-    'carol2.png': ('carol', 'strip', ((122, 59, 92), (131, 72, 103))),
-    'mae.png': ('mae', 'grid', ((176, 112, 47), (181, 122, 61))),
-    'grandpa.png': ('grandpa', 'strip', ((58, 90, 122), (71, 101, 131))),
-    # Neighbours (opponents): Gus, Rita, Bea, Ray. Backdrop given as a colour
-    # (their old painted background), drawn in the same stripes.
-    'gus.png': ('gus', 'strip', (45, 65, 92)),
-    'rita.png': ('rita', 'strip', (94, 65, 97)),
-    'bea.png': ('bea', 'strip', (103, 42, 53)),
-    'ray.png': ('ray', 'strip', (57, 72, 97)),
+    # The all-animals cast (Dec 3 2026): these four took over Mikayla, Derek,
+    # Kendall and Sandra, and keep those partner slots' backdrop colours.
+    'Rabbit.png': ('clover', 'grid-hn', ((138, 59, 59), (146, 72, 72))),
+    'rooster.png': ('rocco', 'grid-hn', ((47, 111, 138), (61, 121, 146))),
+    'Hedgehog.png': ('pip', 'grid-hn', ((106, 122, 47), (116, 131, 61))),
+    'Crow.png': ('inkwell', 'grid-hn', ((59, 91, 140), (72, 102, 148))),
 }
+# Sheets of several characters: file -> portrait stems, one per row, top down.
+# The backyard animals (Dec 3 2026) took over Grandma, Carol, Mae, Grandpa
+# (Biscuit, Hazel, Gertie, Hoot) and the neighbours Gus, Rita, Bea, Ray
+# (Walter, Dottie, Faye, Bandit).
+SHEETS = {
+    'Animals.PNG': ['biscuit', 'hazel', 'gertie', 'hoot', 'faye', 'bandit', 'walter', 'dottie'],
+}
+SHEET_ORDER = ['neutral', 'happy', 'wince', 'angry']
 LAYOUTS = {
     'strip': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((2, 0), 'wince'), ((3, 0), 'angry')],
     'grid': [((0, 0), 'neutral'), ((1, 0), 'happy'), ((0, 1), 'wince'), ((1, 1), 'angry')],
+    'grid-hn': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((0, 1), 'wince'), ((1, 1), 'angry')],
 }
-GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2)}
+GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2), 'grid-hn': (2, 2)}
 
 # Background showing through closed shapes (the fill from the edges can't
 # reach it): points inside each hole, in the source picture's per-bust cell.
@@ -58,11 +64,40 @@ HOLES = {
     'grandma': [(136, 453), (411, 453)],  # inside her hoop earrings
 }
 
-def require_sources(files):
+def present(files):
+    """The files found in SRC; the rest are reported and skipped."""
     missing = [f for f in files if not os.path.exists(os.path.join(SRC, f))]
     if missing:
-        print(f"Source art missing from {SRC}/: {', '.join(missing)}", file=sys.stderr)
-        sys.exit(1)
+        print(f"Skipping (not in {SRC}/): {', '.join(missing)}", file=sys.stderr)
+    return [f for f in files if f not in missing]
+
+
+def runs(flags):
+    """(start, end) of each run of True values."""
+    out, start = [], None
+    for i, f in enumerate(list(flags) + [False]):
+        if f and start is None:
+            start = i
+        elif not f and start is not None:
+            out.append((start, i))
+            start = None
+    return out
+
+
+def cut_sheet(file, stems):
+    """One row of framed panels per character, found against the border colour."""
+    src = Image.open(os.path.join(SRC, file)).convert('RGB')
+    a = np.array(src).astype(int)
+    art = np.abs(a - a[0, 0]).sum(axis=2) > 30  # anything not the border colour
+    cols = runs(art.mean(axis=0) > 0.5)
+    rows = runs(art.mean(axis=1) > 0.5)
+    if len(cols) != len(SHEET_ORDER) or len(rows) != len(stems):
+        sys.exit(f'{file}: found {len(rows)}x{len(cols)} panels, expected {len(stems)}x{len(SHEET_ORDER)}')
+    for stem, (y0, y1) in zip(stems, rows):
+        for mood, (x0, x1) in zip(SHEET_ORDER, cols):
+            panel = src.crop((x0, y0, x1, y1)).resize((SIZE, SIZE), Image.LANCZOS)
+            panel.save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
+        print(f'{stem}: {len(cols)} expressions from {file}')
 
 
 def backdrop(colour):
@@ -128,15 +163,37 @@ def trim_bottom(cell):
     return cell.crop((0, 0, cell.width, int(rows.max()) + 1)) if len(rows) else cell
 
 
+def cell_edges(src, n, axis):
+    """Edges of n equal-ish cells along x (axis 0) or y (axis 1). Each split
+    goes in the middle of the empty band (all background colour) nearest the
+    equal split, so a bust that pokes over the halfway line (ear tips) stays
+    in its own cell. Falls back to the equal split when there is no gap."""
+    a = np.array(src.convert('RGB')).astype(int)
+    bg = np.abs(a - a[2, 2]).max(axis=2) <= 12
+    empty = bg.all(axis=1 - axis) if axis == 0 else bg.all(axis=1)
+    size = len(empty)
+    edges = [0]
+    for k in range(1, n):
+        mid = size * k // n
+        gaps = [(s0, e0) for s0, e0 in runs(empty) if 0 < s0 and e0 < size]
+        if gaps:
+            s0, e0 = min(gaps, key=lambda g: abs((g[0] + g[1]) // 2 - mid))
+            if abs((s0 + e0) // 2 - mid) < size // (2 * n):
+                mid = (s0 + e0) // 2
+        edges.append(mid)
+    return edges + [size]
+
+
 def cut_character(file, stem, layout, colour):
     src = Image.open(os.path.join(SRC, file)).convert('RGBA')
     cols, rows = GRID_SIZE[layout]
     W, H = src.size
-    cw, ch = W // cols, H // rows
+    xs = cell_edges(src, cols, axis=0)
+    ys = cell_edges(src, rows, axis=1)
     figs = []
     for (cx, cy), mood in LAYOUTS[layout]:
         # Each bust on its own: trim the empty bottom, then clear the background.
-        cell = clear_bg(trim_bottom(src.crop((cx * cw, cy * ch, (cx + 1) * cw, (cy + 1) * ch))), HOLES.get(stem, ()))
+        cell = clear_bg(trim_bottom(src.crop((xs[cx], ys[cy], xs[cx + 1], ys[cy + 1]))), HOLES.get(stem, ()))
         box = cell.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
         figs.append((mood, cell.crop(box)))
     fw = max(f.width for _, f in figs)
@@ -168,8 +225,9 @@ def write_index():
 
 
 if __name__ == '__main__':
-    require_sources(list(CAST))
     os.makedirs(OUT, exist_ok=True)
-    for file, (stem, layout, colour) in CAST.items():
-        cut_character(file, stem, layout, colour)
+    for file in present(list(CAST)):
+        cut_character(file, *CAST[file])
+    for file in present(list(SHEETS)):
+        cut_sheet(file, SHEETS[file])
     write_index()

@@ -43,7 +43,7 @@ export default function Result() {
   }, [surveyDue, recordSurveyPromptShown]);
   const showSurveyPrompt = surveyDue && !surveyDismissed && surveyState.doneVersion < SURVEY_VERSION;
 
-  const p = partnerById(res?.partnerId ?? 'mikayla');
+  const p = partnerById(res?.partnerId ?? 'milo');
   const lastDeal = res?.deals[res.deals.length - 1];
   const [shareText, setShareText] = useState(() =>
     res

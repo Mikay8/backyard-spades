@@ -17,7 +17,7 @@ export default function PartnerDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { profile, rank, setPicked, setFavourite } = useApp();
   const [buyId, setBuyId] = useState<string | null>(null);
-  const p = partnerById(id ?? 'mikayla');
+  const p = partnerById(id ?? 'milo');
   const owned = profile.owned.includes(p.id);
   const itemId = profile.equip[p.id] ?? null;
   const item = itemById(itemId);

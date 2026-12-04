@@ -23,7 +23,7 @@ const NOW = new Date('2026-12-02T12:00:00Z');
 const state = (over: Partial<SurveyState>): SurveyState => ({ ...EMPTY_SURVEY_STATE, ...over });
 
 describe('question set', () => {
-  it('has 10 tap questions then the optional text question, keys in order', () => {
+  it('has 9 tap questions then the optional text question, keys in order', () => {
     expect(SURVEY_QUESTIONS.map((q) => q.key)).toEqual([
       'q1_partner_smart',
       'q2_steal_feel',
@@ -34,24 +34,11 @@ describe('question set', () => {
       'q7_build_next',
       'q8_knew_spades',
       'q9_pay_preference',
-      'q11_cast_preference',
       'q10_change_text',
     ]);
-    expect(SURVEY_QUESTIONS).toHaveLength(11);
     const last = SURVEY_QUESTIONS[SURVEY_QUESTIONS.length - 1];
     expect(last.textInput).toBe(true);
     expect(last.options).toBeUndefined();
-  });
-
-  it('asks who should sit at the table next (Q11, v2)', () => {
-    const cast = SURVEY_QUESTIONS.find((q) => q.key === 'q11_cast_preference');
-    expect(cast?.text).toBe('Who should sit at the table next?');
-    expect(cast?.options).toEqual([
-      'More family people',
-      'More backyard animals',
-      'Half and half is perfect',
-      "Don't care — just good partners",
-    ]);
   });
 
   it('every tap question has at least two options and Q7 allows two picks', () => {

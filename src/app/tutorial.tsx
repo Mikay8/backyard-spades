@@ -1,5 +1,5 @@
 // Interactive Tutorial — play a full practice deal on the real engine
-// while Mikayla coaches: walks you through the promise, suggests a card every
+// while Milo coaches: walks you through the promise, suggests a card every
 // round and says why, teaches each term as it first matters, and walks
 // the scoring at the end. Practice only — no Coins or XP are saved.
 import { router } from 'expo-router';
@@ -41,7 +41,7 @@ import {
 
 const AI_DELAY_MS = 1000;
 
-/** Mikayla's Continue button — gently pulses so new players spot it. */
+/** Milo's Continue button — gently pulses so new players spot it. */
 const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }> = ({ onPress, reducedMotion }) => {
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -64,7 +64,7 @@ const AnimatedContinue: React.FC<{ onPress: () => void; reducedMotion: boolean }
 
 const createTutorialGame = (): GameState => {
   const g = createGame({
-    partnerId: 'mikayla',
+    partnerId: 'milo',
     fixedHands: TUTORIAL_HANDS,
     seed: 7,
     target: 250,
@@ -72,7 +72,7 @@ const createTutorialGame = (): GameState => {
     seePartnerPromise: true,
     chemistryLevel: 1,
   });
-  // Fixed teaching promises: Mikayla 4, the other side 2 and 2.
+  // Fixed teaching promises: Milo 4, the other side 2 and 2.
   return { ...g, promises: [null, 2, 4, 2] };
 };
 
@@ -125,7 +125,7 @@ export default function Tutorial() {
     [game, stage, pausing, taught],
   );
 
-  /** Every game change goes through here: Mikayla recaps finished rounds,
+  /** Every game change goes through here: Milo recaps finished rounds,
    *  holds the winning card on screen a moment, then speaks on your turn. */
   const applyGame = (next: GameState, overrideLine?: string, learnTerms: CoachTerm[] = []) => {
     const prev = game;
@@ -167,7 +167,7 @@ export default function Tutorial() {
     setTaught(nextTaught);
   };
 
-  // Mikayla's bubble arrives a beat after the cards do on the player's
+  // Milo's bubble arrives a beat after the cards do on the player's
   // turn and at a recap, so the cards that just landed (or the winning
   // card) get a look first. The welcome and promise-step bubbles show
   // right away — no wait before those.
@@ -217,7 +217,7 @@ export default function Tutorial() {
       } else if (c.suit === 'S' && !game.spadesBroken) {
         setCoachLine('Not yet — no spade has been played, so a spade can’t start the round. Pick another suit.');
       } else {
-        setCoachLine('That one can’t go there. Try the card Mikayla is pointing at.');
+        setCoachLine('That one can’t go there. Try the card Milo is pointing at.');
       }
       return;
     }
@@ -255,7 +255,7 @@ export default function Tutorial() {
   const learnedTerms = [...taught];
 
   const PILL_POS = [
-    { label: 'Mikayla — your partner', left: 120, top: 4, open: false },
+    { label: 'Milo — your partner', left: 120, top: 4, open: false },
     { label: 'First to 250 wins', left: 125, top: 100, open: true },
     { label: 'Left — other side', left: 10, top: 150, open: false },
     { label: 'Right — other side', left: 236, top: 150, open: false },
@@ -279,7 +279,7 @@ export default function Tutorial() {
         }}
       >
         <T px size={10}>
-          MIKAYLA
+          MILO
         </T>
         <T x size={tiny ? 13 : 14} accessibilityLiveRegion="polite">
           {coachLine}
@@ -338,8 +338,8 @@ export default function Tutorial() {
       <TopBar us={game.scores.us} them={game.scores.them} deal={1} target={250} onClose={() => router.replace('/')} />
       {stage !== 'promise' ? (
         <PartnerRow
-          name="Mikayla"
-          stem="mikayla"
+          name="Milo"
+          stem="milo"
           mood={mood}
           compact={short}
           info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, stage === 'play' && game.turnSeat === PARTNER && !pausing)}
@@ -379,7 +379,7 @@ export default function Tutorial() {
           <PromisePicker
             hand={myHand}
             partnerPromise={4}
-            partnerName="Mikayla"
+            partnerName="Milo"
             seePartnerPromise
             opponentPromises={[
               { name: 'Left', promise: 2 },
