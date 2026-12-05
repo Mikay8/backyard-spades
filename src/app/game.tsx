@@ -9,9 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
-import { Coach, Hand, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
+import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useColumnWidth, useLayout } from '../components/Scaled';
-import { playBudget } from '../components/geometry';
+import { largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
@@ -390,7 +390,13 @@ export default function Game() {
   // above the hand. Phones get the compact you-line above the hand so
   // the whole column fits without scrolling; wide screens keep the
   // panel below the hand and the exact pre-existing numbers.
-  const handH = handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  // Phones: "Table A" (slim partner bar, taller board) always; "Table B"
+  // (one scrolling row of large cards, tap-again-to-play) when Large cards
+  // is on. Wide screens keep their own layout.
+  const largePhone = settings.cardSize === 'large' && !wide;
+  const handH = largePhone
+    ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
+    : handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
   const pillItems =
     (profile.gamesPlayed < 3 ? 1 : 0) + (!game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
   const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
@@ -408,6 +414,8 @@ export default function Game() {
     wideCoachFixed: 68,
     extra: wide ? 24 : 0,
     bottomPad: wide ? 12 : undefined,
+    slimPartner: !wide,
+    tallTable: !wide,
   });
   const playSpacer = budget.spacer;
 
@@ -454,7 +462,13 @@ export default function Game() {
   if (game.phase === 'promise') status = game.rules.blindGoZero && !looked ? 'Go zero blind, or look at your cards' : 'Make your promise';
   else if (banner) status = banner;
   else if (dealDone) status = `Deal ${game.dealNumber} done`;
-  else if (game.turnSeat === YOU) status = game.currentPlays.length === 0 ? 'You start the round — play a card' : 'Your turn — play a card';
+  else if (game.turnSeat === YOU)
+    status =
+      game.currentPlays.length === 0
+        ? 'You start the round — play a card'
+        : ledSuit && game.hands[YOU].some((c) => c.suit === ledSuit) && !game.shades
+          ? `Your turn — play a ${SUIT_NAME[ledSuit].slice(0, -1)}`
+          : 'Your turn — play a card';
   else status = `${seatName(game.turnSeat)} is thinking…`;
   if (hint) status = hint;
 
@@ -626,16 +640,29 @@ export default function Game() {
           top (it states the partner's promise itself), so the partner row
           steps aside and the hand stays on screen below the sheet. */}
       {game.phase !== 'promise' ? (
-        <PartnerRow
-          name={partner.name}
-          stem={partner.portrait}
-          mood={partnerMood}
-          item={profile.equip[partner.id]}
-          compact={short}
-          tiny={!wide && tiny}
-          speaking={visibleTalk?.seat === PARTNER}
-          info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
-        />
+        wide ? (
+          <PartnerRow
+            name={partner.name}
+            stem={partner.portrait}
+            mood={partnerMood}
+            item={profile.equip[partner.id]}
+            compact={short}
+            speaking={visibleTalk?.seat === PARTNER}
+            info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+          />
+        ) : (
+          <View style={{ marginTop: 4 }}>
+            <PartnerBar
+              name={partner.name}
+              stem={partner.portrait}
+              mood={partnerMood}
+              item={profile.equip[partner.id]}
+              tiny={tiny}
+              speaking={visibleTalk?.seat === PARTNER}
+              info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+            />
+          </View>
+        )
       ) : null}
 
       {game.phase === 'promise' ? (
@@ -716,7 +743,11 @@ export default function Game() {
               />
               </View>
             </View>
-            <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+            {largePhone ? (
+              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
+            ) : (
+              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+            )}
             <View style={{ height: 14 }} />
           </>
         )
@@ -731,6 +762,7 @@ export default function Game() {
             plays={plays}
             winnerSeat={winnerSeat}
             maxH={budget.tableMaxH}
+            sceneH={wide ? undefined : budget.sceneH}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={
@@ -774,7 +806,11 @@ export default function Game() {
                 compact={tiny}
               />
             ) : null}
-            <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
+            {largePhone ? (
+              <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
+            ) : (
+              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
+            )}
             {wide ? (
               <YouPanel
                 info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
