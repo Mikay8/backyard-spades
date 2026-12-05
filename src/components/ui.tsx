@@ -20,7 +20,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Pressable } from './Pressable';
-import { KeyboardDismiss } from './KeyboardDismiss';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
 import { PORTRAITS } from '../assets/portraits';
@@ -823,9 +822,6 @@ export const Sheet: React.FC<{
         >
           <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 20 + insets.bottom, gap: 12 }}>{children}</ScrollView>
         </View>
-        {/* A native Modal renders above root siblings, so sheets carry
-            their own keyboard ✕ for inputs inside them. */}
-        <KeyboardDismiss />
       </View>
     </Modal>
   );
