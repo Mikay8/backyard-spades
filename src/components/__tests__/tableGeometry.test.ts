@@ -1,7 +1,7 @@
 // Table geometry — speech bubbles must never cover a played card's rank
 // corner, and hand layouts must keep every rank readable with a usable
 // tap pitch at phone and tablet widths.
-import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, PLAY_CHROME, SLOT_POS, SUIT_CLEARANCE, cardFace, handLayout, playBudget, snapPx, youLineParts } from '../geometry';
+import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, CARD_SCROLL_TOLERANCE, PLAY_CHROME, SLOT_POS, SUIT_CLEARANCE, cardCanScroll, cardFace, cardScrollCue, handLayout, playBudget, snapPx, youLineParts } from '../geometry';
 
 describe('speech bubbles vs card ranks', () => {
   // Full index zone of a table card (52×74): border 3 + CARD_INDEX box
@@ -291,5 +291,51 @@ describe('play screen height budget', () => {
     expect(youLineParts('3', 1, '●○○', 9)).toEqual({ left: 'YOU · Promised 3 · Won 1', dots: '●○○', right: '9 rounds left' });
     expect(youLineParts('Zero', 0, '', 13)).toEqual({ left: 'YOU · Promised Zero · Won 0', dots: '', right: '13 rounds left' });
     expect(youLineParts('—', 0, '', 13).left).toContain('Promised —');
+  });
+});
+
+describe('partner card internal scroll (Pick carousel)', () => {
+  // Measured on the build-7 layout: full card content runs 639–756px while
+  // the carousel allocates 575px at 932 tall, 487 at 844, 310 at 667, ~163
+  // at 568. The card body must scroll internally at every phone size, the
+  // cue must show until the bottom is reached, and iPad (content fits)
+  // must show no cue.
+  const PHONE_CASES: [number, number][] = [
+    // [contentH, viewportH] per phone size (viewport = panel minus accent
+    // strip and the pinned action block).
+    [712, 575 - 8 - 72],
+    [734, 487 - 8 - 72],
+    [734, 310 - 8 - 72],
+    [756, 163 - 8 - 72],
+  ];
+
+  it('every phone size needs the internal scroll (content taller than allocation)', () => {
+    for (const [contentH, viewportH] of PHONE_CASES) {
+      expect(cardCanScroll(contentH, viewportH)).toBe(true);
+    }
+  });
+
+  it('cue shows at the top and mid-scroll, hides at the bottom', () => {
+    for (const [contentH, viewportH] of PHONE_CASES) {
+      const maxY = contentH - viewportH;
+      expect(cardScrollCue(contentH, viewportH, 0)).toBe(true);
+      expect(cardScrollCue(contentH, viewportH, maxY / 2)).toBe(true);
+      expect(cardScrollCue(contentH, viewportH, maxY)).toBe(false);
+      expect(cardScrollCue(contentH, viewportH, maxY - CARD_SCROLL_TOLERANCE)).toBe(false);
+      expect(cardScrollCue(contentH, viewportH, maxY - CARD_SCROLL_TOLERANCE - 1)).toBe(true);
+    }
+  });
+
+  it('no cue and no scroll need when content fits (iPad)', () => {
+    expect(cardCanScroll(1019, 1019)).toBe(false);
+    expect(cardScrollCue(1019, 1019, 0)).toBe(false);
+    expect(cardCanScroll(800, 823)).toBe(false);
+    expect(cardScrollCue(800, 823, 0)).toBe(false);
+  });
+
+  it('sub-pixel overflow within tolerance does not flicker the cue', () => {
+    expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE, 500)).toBe(false);
+    expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE + 1, 500)).toBe(true);
+    expect(cardScrollCue(0, 0, 0)).toBe(false);
   });
 });

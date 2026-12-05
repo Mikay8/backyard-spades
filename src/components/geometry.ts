@@ -339,3 +339,17 @@ export const youLineParts = (promise: string, won: number, dots: string, roundsL
   dots,
   right: `${roundsLeft} rounds left`,
 });
+
+/**
+ * Partner-card scroll contract (Pick carousel): the card body scrolls
+ * internally when its content is taller than the card's allocated height
+ * (on phones the card gets 575px at 932 tall, 487 at 844, 310 at 667,
+ * while full card content runs 639–756px), and a "more below" cue shows
+ * until the player reaches the bottom. The tolerance absorbs sub-pixel
+ * rounding so the cue never flickers at rest.
+ */
+export const CARD_SCROLL_TOLERANCE = 4;
+export const cardCanScroll = (contentH: number, viewportH: number): boolean =>
+  contentH > viewportH + CARD_SCROLL_TOLERANCE;
+export const cardScrollCue = (contentH: number, viewportH: number, scrollY: number): boolean =>
+  cardCanScroll(contentH, viewportH) && scrollY < contentH - viewportH - CARD_SCROLL_TOLERANCE;
