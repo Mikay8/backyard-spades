@@ -11,6 +11,7 @@ import { COLORS } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { EXPERIENCE_LEVELS } from '../constants/experience';
 import { type ExtrasMode } from '../constants/houseRules';
+import { SURVEY_REWARD_COINS, surveyCompleted, surveyRewardAvailable } from '../constants/survey';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
@@ -54,6 +55,48 @@ const LinkRow: React.FC<{ t: string; onPress: () => void }> = ({ t, onPress }) =
     </T>
   </Pressable>
 );
+
+/** Completed survey row: check + muted-but-legible text (same treatment as
+ *  the Coin Shop done rows). Tapping opens the survey thank-you state; the
+ *  survey screen no longer offers questions once completed, so there is no
+ *  path from here to a second submission. */
+const SurveyDoneRow: React.FC<{ onPress: () => void }> = ({ onPress }) => {
+  const pal = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel="Survey done"
+      testID="settings-survey-done"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 2, borderColor: COLORS.line, minHeight: 48 }}
+    >
+      <View
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 13,
+          backgroundColor: pal.ok,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <T x size={12} color="#fff" aria-hidden>
+          ✓
+        </T>
+      </View>
+      <T x size={15} color="#556070" style={{ flex: 1 }}>
+        Survey done
+      </T>
+      <T x size={15} color="#556070" aria-hidden>
+        ›
+      </T>
+    </Pressable>
+  );
+};
 
 const LockedRow: React.FC<{ t: string; sub: string }> = ({ t, sub }) => (
   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, minHeight: 52, opacity: 0.75 }}>
@@ -282,7 +325,7 @@ const DifficultyPicker: React.FC = () => {
 };
 
 export default function Settings() {
-  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank } = useApp();
+  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank, profile, surveyState } = useApp();
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -452,10 +495,23 @@ export default function Settings() {
       <LinkRow t="How to Play" onPress={() => router.push('/howto')} />
 
       <H t="Your say" />
-      <T size={13} style={{ paddingVertical: 6 }}>
-        A few quick questions about playing with the crew. Anonymous: your answers help decide what to build next.
-      </T>
-      <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
+      {surveyCompleted(surveyState) ? (
+        <>
+          <T size={13} style={{ paddingVertical: 6 }}>
+            Thanks, your answers help decide what to build next.
+          </T>
+          <SurveyDoneRow onPress={() => router.push('/survey')} />
+        </>
+      ) : (
+        <>
+          <T size={13} style={{ paddingVertical: 6 }}>
+            {surveyRewardAvailable(surveyState, profile.surveyRewardVersion ?? 0)
+              ? `A few quick questions about playing with the crew. Finish and get ${SURVEY_REWARD_COINS} Coins. Anonymous: your answers help decide what to build next.`
+              : 'A few quick questions about playing with the crew. Anonymous: your answers help decide what to build next.'}
+          </T>
+          <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
+        </>
+      )}
 
       <H t="Your data" />
       <T size={13} style={{ paddingVertical: 6 }}>

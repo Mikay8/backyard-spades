@@ -151,12 +151,24 @@ export const toggleSurveyPick = (picked: string[], option: string, max: number):
 
 // ───────────────────────────── Prompt timing
 
-/** The prompt pop-up first appears after this many finished games. */
-export const SURVEY_PROMPT_AFTER_GAMES = 2;
+/** The prompt pop-up first appears once the player reaches this rank.
+ *  Rank 3 (250 XP on the Steady curve) means they have enough games,
+ *  partners, and difficulty changes behind them to answer with context. */
+export const SURVEY_PROMPT_MIN_RANK = 3;
+/** Coins granted once when this survey version is completed. */
+export const SURVEY_REWARD_COINS = 50;
 /** First ask + one more after the snooze, then never again. */
 export const SURVEY_MAX_ASKS = 2;
 /** "Not now" snoozes the prompt for a week. */
 export const SURVEY_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Result-screen pop-up copy. The reward is named up front. */
+export const SURVEY_PROMPT_BODY =
+  `Tell us how it's going and get ${SURVEY_REWARD_COINS} Coins. ` +
+  'A few quick taps, totally anonymous: it helps us decide what to build next.';
+
+/** Survey intro / Settings reward line for a player who can still earn it. */
+export const SURVEY_REWARD_LINE = `Finish the survey and get ${SURVEY_REWARD_COINS} Coins.`;
 
 export interface SurveyState {
   /** Survey version the ask/snooze counters below belong to. */
@@ -167,6 +179,10 @@ export interface SurveyState {
   snoozeUntil: string | null;
   /** Highest survey version completed or skipped — prompts end for it. */
   doneVersion: number;
+  /** Highest survey version actually finished (skipping does not set this). */
+  completedVersion: number;
+  /** Highest survey version whose completion Coins have been granted. */
+  rewardGrantedVersion: number;
 }
 
 export const EMPTY_SURVEY_STATE: SurveyState = {
@@ -174,18 +190,33 @@ export const EMPTY_SURVEY_STATE: SurveyState = {
   asks: 0,
   snoozeUntil: null,
   doneVersion: 0,
+  completedVersion: 0,
+  rewardGrantedVersion: 0,
 };
 
 /** Ask/snooze counters reset when the survey version moves on, so a bump
- *  re-asks once under the same rules. */
+ *  re-asks once under the same rules. Completion/reward history carries
+ *  over: a new version can earn its own one-time reward, an old one cannot
+ *  be paid twice. */
 export const currentSurveyState = (s: SurveyState): SurveyState =>
-  s.version === SURVEY_VERSION ? s : { version: SURVEY_VERSION, asks: 0, snoozeUntil: null, doneVersion: s.doneVersion };
+  s.version === SURVEY_VERSION
+    ? s
+    : {
+        version: SURVEY_VERSION,
+        asks: 0,
+        snoozeUntil: null,
+        doneVersion: s.doneVersion,
+        completedVersion: s.completedVersion ?? 0,
+        rewardGrantedVersion: s.rewardGrantedVersion ?? 0,
+      };
 
-/** Should the result screen show the "Got 30 seconds?" prompt pop-up? */
-export const shouldShowSurveyPrompt = (s: SurveyState, gamesPlayed: number, now: Date): boolean => {
+/** Should the result screen show the "Got 30 seconds?" prompt pop-up?
+ *  `rank` is the player's rank after the finished game (result.rankAfter),
+ *  so the game that reaches Rank 3 can prompt immediately. */
+export const shouldShowSurveyPrompt = (s: SurveyState, rank: number, now: Date): boolean => {
   const cur = currentSurveyState(s);
   if (cur.doneVersion >= SURVEY_VERSION) return false;
-  if (gamesPlayed < SURVEY_PROMPT_AFTER_GAMES) return false;
+  if (rank < SURVEY_PROMPT_MIN_RANK) return false;
   if (cur.asks >= SURVEY_MAX_ASKS) return false;
   if (cur.snoozeUntil && now.getTime() < Date.parse(cur.snoozeUntil)) return false;
   return true;
@@ -198,11 +229,82 @@ export const recordSurveyAsk = (s: SurveyState, now: Date): SurveyState => {
   return { ...cur, asks: cur.asks + 1, snoozeUntil: new Date(now.getTime() + SURVEY_SNOOZE_MS).toISOString() };
 };
 
-/** Completed or skipped: no more prompts for this survey version. */
-export const recordSurveyDone = (s: SurveyState): SurveyState => {
+/** Survey closed without finishing: prompts end for this version, but no
+ *  completion is recorded and no Coins are due. */
+export const recordSurveySkipped = (s: SurveyState): SurveyState => {
   const cur = currentSurveyState(s);
   return { ...cur, doneVersion: SURVEY_VERSION };
 };
+
+/** Survey finished and its response queued on-device: prompts end and the
+ *  one-time Coin reward becomes claimable. The reward is granted against
+ *  this persisted completion record, never on network delivery. */
+export const recordSurveyCompleted = (s: SurveyState): SurveyState => {
+  const cur = currentSurveyState(s);
+  return { ...cur, doneVersion: SURVEY_VERSION, completedVersion: SURVEY_VERSION };
+};
+
+export interface SurveyRewardClaim {
+  /** Survey state to persist after the claim is applied. */
+  state: SurveyState;
+  /** Coins to add to the profile now (0 when nothing is due). */
+  coins: number;
+  /** Profile reward marker to persist with the Coins. */
+  profileRewardVersion: number;
+  /** True only when this claim pays the Coins. */
+  grantedNow: boolean;
+  /** True when this version's reward was already paid (or pre-dates it). */
+  alreadyGranted: boolean;
+}
+
+/** Claim the completion reward exactly once per survey version.
+ *
+ *  The profile carries its own reward marker, saved in the same profile
+ *  record as the Coins. If the app dies after the profile save but before
+ *  the survey flag save, the profile marker still blocks a second grant;
+ *  this claim then only repairs the survey flag. Legacy completions are
+ *  migrated to rewardGrantedVersion = doneVersion at load (no retro-grant),
+ *  so they read as already granted here. */
+export const claimSurveyReward = (s: SurveyState, profileRewardVersion: number): SurveyRewardClaim => {
+  const cur = currentSurveyState(s);
+  const profileVersion = Math.max(0, profileRewardVersion || 0);
+  if (cur.completedVersion < SURVEY_VERSION) {
+    return {
+      state: cur,
+      coins: 0,
+      profileRewardVersion: profileVersion,
+      grantedNow: false,
+      alreadyGranted: cur.rewardGrantedVersion >= SURVEY_VERSION || profileVersion >= SURVEY_VERSION,
+    };
+  }
+  if (cur.rewardGrantedVersion >= SURVEY_VERSION || profileVersion >= SURVEY_VERSION) {
+    return {
+      state: { ...cur, rewardGrantedVersion: Math.max(cur.rewardGrantedVersion, SURVEY_VERSION) },
+      coins: 0,
+      profileRewardVersion: Math.max(profileVersion, SURVEY_VERSION),
+      grantedNow: false,
+      alreadyGranted: true,
+    };
+  }
+  return {
+    state: { ...cur, rewardGrantedVersion: SURVEY_VERSION },
+    coins: SURVEY_REWARD_COINS,
+    profileRewardVersion: SURVEY_VERSION,
+    grantedNow: true,
+    alreadyGranted: false,
+  };
+};
+
+/** Can this player still earn the completion Coins for the current survey? */
+export const surveyRewardAvailable = (s: SurveyState, profileRewardVersion: number): boolean => {
+  const cur = currentSurveyState(s);
+  return cur.rewardGrantedVersion < SURVEY_VERSION && Math.max(0, profileRewardVersion || 0) < SURVEY_VERSION;
+};
+
+/** Has this survey version actually been finished (not merely skipped)?
+ *  Drives the done states in Settings and the Coin Shop. */
+export const surveyCompleted = (s: SurveyState): boolean =>
+  currentSurveyState(s).completedVersion >= SURVEY_VERSION;
 
 // ───────────────────────────── Anonymous context helpers
 

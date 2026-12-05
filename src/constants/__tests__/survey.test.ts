@@ -4,16 +4,21 @@ import { DEFAULT_HOUSE_RULES } from '../houseRules';
 import {
   EMPTY_SURVEY_STATE,
   SURVEY_MAX_ASKS,
-  SURVEY_PROMPT_AFTER_GAMES,
+  SURVEY_PROMPT_BODY,
+  SURVEY_PROMPT_MIN_RANK,
   SURVEY_QUESTIONS,
+  SURVEY_REWARD_COINS,
   SURVEY_SNOOZE_MS,
   SURVEY_TEXT_MAX,
   SURVEY_VERSION,
+  claimSurveyReward,
   currentSurveyState,
   recordSurveyAsk,
-  recordSurveyDone,
+  recordSurveyCompleted,
+  recordSurveySkipped,
   shouldShowSurveyPrompt,
   surveyHouseRulesSummary,
+  surveyRewardAvailable,
   toggleSurveyPick,
   winRateBucket,
   type SurveyState,
@@ -81,10 +86,15 @@ describe('question set', () => {
 });
 
 describe('prompt timing', () => {
-  it('waits for the 2nd finished game', () => {
-    expect(SURVEY_PROMPT_AFTER_GAMES).toBe(2);
+  it('waits for Rank 3: no prompt at Rank 2, prompt when Rank 3 is reached', () => {
+    expect(SURVEY_PROMPT_MIN_RANK).toBe(3);
     expect(shouldShowSurveyPrompt(state({}), 1, NOW)).toBe(false);
-    expect(shouldShowSurveyPrompt(state({}), 2, NOW)).toBe(true);
+    expect(shouldShowSurveyPrompt(state({}), 2, NOW)).toBe(false);
+    expect(shouldShowSurveyPrompt(state({}), 3, NOW)).toBe(true);
+  });
+
+  it('prompts a Rank 5 player who has never been asked', () => {
+    expect(shouldShowSurveyPrompt(state({}), 5, NOW)).toBe(true);
     expect(shouldShowSurveyPrompt(state({}), 40, NOW)).toBe(true);
   });
 
@@ -93,33 +103,87 @@ describe('prompt timing', () => {
     expect(asked.asks).toBe(1);
     expect(Date.parse(asked.snoozeUntil ?? '') - NOW.getTime()).toBe(SURVEY_SNOOZE_MS);
     // During the snooze: hidden. After it: the second (last) ask.
-    expect(shouldShowSurveyPrompt(asked, 2, new Date(NOW.getTime() + SURVEY_SNOOZE_MS - 1))).toBe(false);
+    expect(shouldShowSurveyPrompt(asked, 3, new Date(NOW.getTime() + SURVEY_SNOOZE_MS - 1))).toBe(false);
     const afterSnooze = new Date(NOW.getTime() + SURVEY_SNOOZE_MS);
-    expect(shouldShowSurveyPrompt(asked, 2, afterSnooze)).toBe(true);
+    expect(shouldShowSurveyPrompt(asked, 3, afterSnooze)).toBe(true);
     const askedTwice = recordSurveyAsk(asked, afterSnooze);
     expect(askedTwice.asks).toBe(SURVEY_MAX_ASKS);
     const muchLater = new Date(NOW.getTime() + 90 * 24 * 60 * 60 * 1000);
-    expect(shouldShowSurveyPrompt(askedTwice, 2, muchLater)).toBe(false);
+    expect(shouldShowSurveyPrompt(askedTwice, 5, muchLater)).toBe(false);
   });
 
   it('completing or skipping ends prompts for this version', () => {
-    const done = recordSurveyDone(state({}));
-    expect(done.doneVersion).toBe(SURVEY_VERSION);
-    expect(shouldShowSurveyPrompt(done, 99, NOW)).toBe(false);
+    const completed = recordSurveyCompleted(state({}));
+    expect(completed.doneVersion).toBe(SURVEY_VERSION);
+    expect(completed.completedVersion).toBe(SURVEY_VERSION);
+    expect(shouldShowSurveyPrompt(completed, 99, NOW)).toBe(false);
+    const skipped = recordSurveySkipped(state({}));
+    expect(skipped.doneVersion).toBe(SURVEY_VERSION);
+    expect(skipped.completedVersion).toBe(0);
+    expect(shouldShowSurveyPrompt(skipped, 99, NOW)).toBe(false);
   });
 
-  it('a version bump re-asks: old counters reset', () => {
+  it('a version bump re-asks: old counters reset, history kept', () => {
     const old: SurveyState = {
       version: SURVEY_VERSION - 1,
       asks: SURVEY_MAX_ASKS,
       snoozeUntil: new Date(NOW.getTime() + SURVEY_SNOOZE_MS).toISOString(),
       doneVersion: SURVEY_VERSION - 1,
+      completedVersion: SURVEY_VERSION - 1,
+      rewardGrantedVersion: SURVEY_VERSION - 1,
     };
     const cur = currentSurveyState(old);
     expect(cur.version).toBe(SURVEY_VERSION);
     expect(cur.asks).toBe(0);
     expect(cur.snoozeUntil).toBeNull();
-    expect(shouldShowSurveyPrompt(old, 2, NOW)).toBe(true);
+    expect(cur.doneVersion).toBe(SURVEY_VERSION - 1);
+    expect(cur.completedVersion).toBe(SURVEY_VERSION - 1);
+    expect(cur.rewardGrantedVersion).toBe(SURVEY_VERSION - 1);
+    expect(shouldShowSurveyPrompt(old, 3, NOW)).toBe(true);
+    expect(shouldShowSurveyPrompt(old, 2, NOW)).toBe(false);
+  });
+});
+
+describe('completion reward', () => {
+  it('grants exactly 50 Coins once on completion', () => {
+    expect(SURVEY_REWARD_COINS).toBe(50);
+    const claim = claimSurveyReward(recordSurveyCompleted(state({})), 0);
+    expect(claim.grantedNow).toBe(true);
+    expect(claim.coins).toBe(50);
+    expect(claim.state.rewardGrantedVersion).toBe(SURVEY_VERSION);
+    expect(claim.profileRewardVersion).toBe(SURVEY_VERSION);
+    expect(340 + claim.coins).toBe(390);
+  });
+
+  it('never grants twice across remounts/restarts (persisted flags)', () => {
+    const first = claimSurveyReward(recordSurveyCompleted(state({})), 0);
+    const second = claimSurveyReward(first.state, first.profileRewardVersion);
+    expect(second.grantedNow).toBe(false);
+    expect(second.coins).toBe(0);
+    expect(second.alreadyGranted).toBe(true);
+    // Profile marker saved but survey flag lost: still no second grant,
+    // the claim only repairs the survey flag.
+    const repaired = claimSurveyReward(recordSurveyCompleted(state({})), SURVEY_VERSION);
+    expect(repaired.coins).toBe(0);
+    expect(repaired.state.rewardGrantedVersion).toBe(SURVEY_VERSION);
+  });
+
+  it('grants nothing for a skip, a snooze, or an unanswered ask', () => {
+    expect(claimSurveyReward(recordSurveySkipped(state({})), 0).coins).toBe(0);
+    expect(claimSurveyReward(recordSurveyAsk(state({}), NOW), 0).coins).toBe(0);
+    expect(claimSurveyReward(state({}), 0).coins).toBe(0);
+  });
+
+  it('a persisted completion stays claimable after a restart', () => {
+    const pending = recordSurveyCompleted(state({}));
+    expect(pending.rewardGrantedVersion).toBe(0);
+    expect(surveyRewardAvailable(pending, 0)).toBe(true);
+    expect(claimSurveyReward(pending, 0).coins).toBe(SURVEY_REWARD_COINS);
+  });
+
+  it('prompt copy names the reward from the single constant', () => {
+    expect(SURVEY_PROMPT_BODY).toContain(`${SURVEY_REWARD_COINS} Coins`);
+    expect(SURVEY_PROMPT_BODY).toContain('50 Coins');
   });
 });
 
