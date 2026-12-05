@@ -2,7 +2,7 @@
 // POST, and the on-device queue (enqueue, flush, retry).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_HOUSE_RULES } from '../../constants/houseRules';
-import { SURVEY_TOKEN, SURVEY_VERSION, type SurveyAnswers } from '../../constants/survey';
+import { SURVEY_TOKEN, SURVEY_VERSION, claimSurveyReward, type SurveyAnswers } from '../../constants/survey';
 import {
   buildSurveyContext,
   buildSurveyPayload,
@@ -12,6 +12,7 @@ import {
   mostPlayedPartnerId,
   platformName,
   postSurveyPayload,
+  queueSurveyCompletion,
   submitSurvey,
   type SurveyContextInput,
   type SurveyPayload,
@@ -193,17 +194,47 @@ describe('submit + storage', () => {
     await AsyncStorage.clear();
   });
 
-  it('queues the response, marks prompts done, and generates a stable install id', async () => {
+  it('queues the response, records completion, and generates a stable install id', async () => {
     const store = await submitSurvey(ANSWERS, input(), async () => false);
     expect(store.queue).toHaveLength(1);
     expect(store.queue[0].answers).toEqual(ANSWERS);
     expect(store.state.doneVersion).toBe(SURVEY_VERSION);
+    expect(store.state.completedVersion).toBe(SURVEY_VERSION);
+    expect(store.state.rewardGrantedVersion).toBe(0);
     expect(store.installId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(store.queue[0].context.install_id).toBe(store.installId);
 
     const again = await submitSurvey({ q5_challenge: 'Too hard' }, input(), async () => false);
     expect(again.installId).toBe(store.installId);
     expect(again.queue).toHaveLength(2);
+  });
+
+  it('records completion when queued offline, before any delivery', async () => {
+    const queued = await queueSurveyCompletion(ANSWERS, input());
+    expect(queued).not.toBeNull();
+    expect(queued?.queue).toHaveLength(1);
+    expect(queued?.state.completedVersion).toBe(SURVEY_VERSION);
+    const reloaded = await loadSurveyStore();
+    expect(reloaded.state.completedVersion).toBe(SURVEY_VERSION);
+    expect(reloaded.state.rewardGrantedVersion).toBe(0);
+    // The persisted completion is exactly what the reward claim pays on.
+    expect(claimSurveyReward(reloaded.state, 0).coins).toBe(50);
+  });
+
+  it('migrates a pre-reward completion to no retro-grant', async () => {
+    await AsyncStorage.setItem(
+      'backyard:survey-v1',
+      JSON.stringify({
+        state: { version: 1, asks: 1, snoozeUntil: null, doneVersion: 1 },
+        queue: [],
+        installId: 'legacy-install',
+      }),
+    );
+    const store = await loadSurveyStore();
+    expect(store.state.doneVersion).toBe(1);
+    expect(store.state.completedVersion).toBe(1);
+    expect(store.state.rewardGrantedVersion).toBe(1);
+    expect(claimSurveyReward(store.state, 0).coins).toBe(0);
   });
 
   it('a later flush delivers the queue and empties it', async () => {

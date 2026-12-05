@@ -15,7 +15,7 @@ import {
   SURVEY_ENDPOINT,
   SURVEY_TOKEN,
   SURVEY_VERSION,
-  recordSurveyDone,
+  recordSurveyCompleted,
   surveyHouseRulesSummary,
   winRateBucket,
   type SurveyAnswers,
@@ -170,8 +170,18 @@ export async function loadSurveyStore(): Promise<SurveyStore> {
     const raw = await AsyncStorage.getItem(SURVEY_KEY);
     if (!raw) return EMPTY_SURVEY_STORE;
     const parsed = JSON.parse(raw) as Partial<SurveyStore>;
+    const rawState = (parsed.state ?? {}) as Partial<SurveyState>;
+    const state: SurveyState = { ...EMPTY_SURVEY_STATE, ...rawState };
+    // Pre-reward saves have doneVersion but no completed/reward fields.
+    // The old code could not tell a completion from a skip, so treat that
+    // version's reward as already handled: no retro-grant, prompts stay
+    // ended. New completions always write both fields.
+    if (rawState.completedVersion === undefined && rawState.rewardGrantedVersion === undefined && state.doneVersion > 0) {
+      state.completedVersion = state.doneVersion;
+      state.rewardGrantedVersion = state.doneVersion;
+    }
     return {
-      state: { ...EMPTY_SURVEY_STATE, ...(parsed.state ?? {}) },
+      state,
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       installId: typeof parsed.installId === 'string' ? parsed.installId : null,
     };
@@ -180,11 +190,14 @@ export async function loadSurveyStore(): Promise<SurveyStore> {
   }
 }
 
-export async function saveSurveyStore(store: SurveyStore): Promise<void> {
+/** Persist the survey store. Returns false when storage refused the write,
+ *  so callers that pay Coins never claim a completion that did not stick. */
+export async function saveSurveyStore(store: SurveyStore): Promise<boolean> {
   try {
     await AsyncStorage.setItem(SURVEY_KEY, JSON.stringify(store));
+    return true;
   } catch {
-    // Storage unavailable — the game still plays.
+    return false;
   }
 }
 
@@ -201,6 +214,23 @@ export async function flushSurveyQueue(
   return next;
 }
 
+/** Queue a finished survey and record the completion on-device. This is
+ *  the completion moment: prompts end and the Coin reward becomes
+ *  claimable here, whether or not the network can deliver right now.
+ *  Returns null when the queue write did not stick, so no reward is paid
+ *  for a completion that was not persisted. */
+export async function queueSurveyCompletion(
+  answers: SurveyAnswers,
+  input: SurveyContextInput,
+): Promise<SurveyStore | null> {
+  let store = await loadSurveyStore();
+  const installId = store.installId ?? newInstallId();
+  const payload = buildSurveyPayload(answers, buildSurveyContext(input, installId));
+  store = { ...store, installId, queue: enqueueSurvey(store.queue, payload), state: recordSurveyCompleted(store.state) };
+  const saved = await saveSurveyStore(store);
+  return saved ? store : null;
+}
+
 /** Finish a survey: queue the response, end prompts for this version, and
  *  try to deliver right away. The response is safely queued either way. */
 export async function submitSurvey(
@@ -208,10 +238,7 @@ export async function submitSurvey(
   input: SurveyContextInput,
   send: (p: SurveyPayload) => Promise<boolean> = (p) => postSurveyPayload(p),
 ): Promise<SurveyStore> {
-  let store = await loadSurveyStore();
-  const installId = store.installId ?? newInstallId();
-  const payload = buildSurveyPayload(answers, buildSurveyContext(input, installId));
-  store = { ...store, installId, queue: enqueueSurvey(store.queue, payload), state: recordSurveyDone(store.state) };
-  await saveSurveyStore(store);
+  const queued = await queueSurveyCompletion(answers, input);
+  if (!queued) return loadSurveyStore();
   return flushSurveyQueue(send);
 }
