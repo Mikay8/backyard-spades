@@ -9,7 +9,7 @@ import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
 import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT, PHONE_W } from '../constants/theme';
-import { partnerById, xpIntoRank } from '../constants/partners';
+import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, partnerById, xpProgressPct } from '../constants/partners';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
@@ -263,7 +263,7 @@ export default function Result() {
           </T>
           {levelUp ? (
             <T size={14} style={{ marginTop: 4 }}>
-              The other side gets tougher: you now play at {difficultyDef(levelUp).name} or harder — wins pay {difficultyDef(levelUp).winCoins} Coins.
+              The other side gets tougher: you now play at {difficultyDef(levelUp).name} or harder — wins pay {difficultyDef(levelUp).winCoins} Coins and {difficultyDef(levelUp).winXp} XP.
             </T>
           ) : null}
         </View>
@@ -280,7 +280,7 @@ export default function Result() {
       </View>
       {res.difficulty ? (
         <T size={13} style={{ marginTop: -8 }}>
-          {difficultyDef(res.difficulty).name} game — {res.won ? `a win at this level pays ${difficultyDef(res.difficulty).winCoins}` : 'a loss pays 5 at any level'}.
+          {difficultyDef(res.difficulty).name} game — {res.won ? `a win at this level pays ${difficultyDef(res.difficulty).winCoins} Coins and ${difficultyDef(res.difficulty).winXp} XP` : `a loss at this level pays 5 Coins and ${difficultyDef(res.difficulty).lossXp} XP`}.
         </T>
       ) : null}
       <View>
@@ -292,9 +292,9 @@ export default function Result() {
             {rankLine(res.rankAfter, profile.xp)}
           </T>
         </View>
-        <Bar pct={xpIntoRank(profile.xp)} style={{ marginTop: 6 }} />
+        <Bar pct={xpProgressPct(profile.xp)} style={{ marginTop: 6 }} />
       </View>
-      {res.playerWentZeroClean ? <T size={13}>Go zero and won none: +50 XP and +10 Coins included.</T> : null}
+      {res.playerWentZeroClean ? <T size={13}>Go zero and won none: +{GO_ZERO_WIN_XP_BONUS} XP and +{GO_ZERO_WIN_COINS_BONUS} Coins included.</T> : null}
       {res.favouriteBonus > 0 ? <T size={13}>Best Friend bonus: +{res.favouriteBonus} Coins included.</T> : null}
 
       <Panel style={{ padding: 12 }}>

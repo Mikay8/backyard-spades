@@ -9,6 +9,9 @@ export interface DifficultyDef {
   name: string;
   /** Coins for winning a game at this level (losing always pays LOSS_COINS). */
   winCoins: number;
+  /** XP for winning / losing a game at this level. */
+  winXp: number;
+  lossXp: number;
   /** Rank at which this becomes the minimum level. */
   fromRank: number;
   /** One line on how the opponents play. */
@@ -16,10 +19,10 @@ export interface DifficultyDef {
 }
 
 export const DIFFICULTIES: DifficultyDef[] = [
-  { id: 'easy', name: 'Easy', winCoins: 20, fromRank: 1, blurb: 'They misjudge promises and waste their big cards.' },
-  { id: 'normal', name: 'Normal', winCoins: 30, fromRank: 5, blurb: 'Solid play: they win cheaply and cover each other.' },
-  { id: 'hard', name: 'Hard', winCoins: 45, fromRank: 10, blurb: 'They count cards, lead winners and play second-hand low.' },
-  { id: 'expert', name: 'Expert', winCoins: 60, fromRank: 15, blurb: 'Hard, plus they hunt your go-zero and feed you extras.' },
+  { id: 'easy', name: 'Easy', winCoins: 20, winXp: 75, lossXp: 20, fromRank: 1, blurb: 'They misjudge promises and waste their big cards.' },
+  { id: 'normal', name: 'Normal', winCoins: 30, winXp: 100, lossXp: 25, fromRank: 5, blurb: 'Solid play: they win cheaply and cover each other.' },
+  { id: 'hard', name: 'Hard', winCoins: 45, winXp: 125, lossXp: 30, fromRank: 10, blurb: 'They count cards, lead winners and play second-hand low.' },
+  { id: 'expert', name: 'Expert', winCoins: 60, winXp: 150, lossXp: 40, fromRank: 15, blurb: 'Hard, plus they hunt your go-zero and feed you extras.' },
 ];
 
 const ORDER: Difficulty[] = DIFFICULTIES.map((d) => d.id);

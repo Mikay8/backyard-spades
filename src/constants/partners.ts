@@ -1,4 +1,4 @@
-import { type Difficulty } from './difficulty';
+import { difficultyDef, type Difficulty } from './difficulty';
 // Partners, rank, Coins — brief §§9–10 (exact). Every partner totals 18.
 export type StatKey =
   | 'bidsBig'
@@ -193,12 +193,12 @@ export const PARTNERS: PartnerDef[] = [
 export const freePartnersAtRank = (rank: number): string[] =>
   PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
 
-/** Owned partners your rank allows. Buying already checks rank, so this only
- *  bites on saves carried over a slot change: the old free starter (Mikayla)
- *  became Clover, who is locked until rank 8 (Dec 3 2026). They go back on
- *  sale until then; chemistry and history with them are kept. */
-export const ownedAtRank = (owned: string[], rank: number): string[] =>
-  owned.filter((id) => (PARTNERS.find((p) => p.id === id)?.unlockRank ?? 0) <= rank);
+/** Owned partners after adding the free partners your rank has reached.
+ *  Partners you already own stay owned even if your rank drops (buying
+ *  checks rank at purchase time; the Dec 2026 XP curve change re-ranks
+ *  existing saves, and nobody loses a partner they paid for). */
+export const ownedWithFreeAtRank = (owned: string[], rank: number): string[] =>
+  Array.from(new Set([...freePartnersAtRank(rank), ...owned]));
 
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
  *  profiles are moved over on load, so nobody loses a partner or history.
@@ -236,23 +236,54 @@ export const statTotal = (p: PartnerDef): number =>
   STAT_ORDER.reduce((sum, k) => sum + p.stats[k], 0);
 
 
-/** Rank + Coins — brief §10 (exact). */
+/** Rank + Coins. Rank curve (Dec 2026, Mikayla's "Steady" pick): the step
+ *  from rank k to k+1 costs 100 + (k-1)*50 XP, so ranks slow down as you
+ *  climb. XP awards scale with the difficulty actually played. */
 export const STARTER_COINS = 25;
-export const WIN_XP = 100;
-export const LOSS_XP = 25;
 export const GO_ZERO_WIN_XP_BONUS = 50;
 export const WIN_COINS = 20;
 export const LOSS_COINS = 5;
 export const GO_ZERO_WIN_COINS_BONUS = 10;
 
-export const rankForXp = (xp: number): number => 1 + Math.floor(Math.max(0, xp) / 100);
-export const xpIntoRank = (xp: number): number => Math.max(0, xp) % 100;
-export const xpToNextRank = (xp: number): number => 100 - xpIntoRank(xp);
+export const MAX_RANK = 20;
 
-/** XP at the start of a rank (rank 1 → 0, rank 20 → 1900). Used by the
- *  dev-only rank chooser; ranks clamp to 1–20. */
-export const xpForRank = (rank: number): number =>
-  Math.max(0, Math.min(20, Math.max(1, Math.floor(rank))) - 1) * 100;
+/** XP at the start of a rank (rank 1 → 0, rank 20 → 10450). Ranks clamp
+ *  to 1–20. Used by the dev-only rank chooser. */
+export const xpForRank = (rank: number): number => {
+  const r = Math.min(MAX_RANK, Math.max(1, Math.floor(rank)));
+  const n = r - 1;
+  return n * 100 + 25 * n * (n - 1);
+};
+
+export const rankForXp = (xp: number): number => {
+  const total = Math.max(0, xp);
+  let rank = 1;
+  while (rank < MAX_RANK && total >= xpForRank(rank + 1)) rank += 1;
+  return rank;
+};
+
+/** XP earned inside the current rank. */
+export const xpIntoRank = (xp: number): number => Math.max(0, xp) - xpForRank(rankForXp(xp));
+
+/** XP still needed to reach the next rank (0 at the top rank). */
+export const xpToNextRank = (xp: number): number => {
+  const rank = rankForXp(xp);
+  return rank >= MAX_RANK ? 0 : xpForRank(rank + 1) - Math.max(0, xp);
+};
+
+/** Progress through the current rank as a 0–100 percentage (100 at top rank). */
+export const xpProgressPct = (xp: number): number => {
+  const rank = rankForXp(xp);
+  if (rank >= MAX_RANK) return 100;
+  const span = xpForRank(rank + 1) - xpForRank(rank);
+  return Math.min(100, Math.max(0, (xpIntoRank(xp) / span) * 100));
+};
+
+/** XP for one finished game at the difficulty actually played. */
+export const xpForGame = (difficulty: Difficulty, won: boolean, goZeroBonus: boolean): number => {
+  const def = difficultyDef(difficulty);
+  return (won ? def.winXp : def.lossXp) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
+};
 
 export interface RankAdvantage {
   rank: number;
