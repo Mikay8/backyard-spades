@@ -1,7 +1,7 @@
 // Table geometry — speech bubbles must never cover a played card's rank
 // corner, and hand layouts must keep every rank readable with a usable
 // tap pitch at phone and tablet widths.
-import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, CARD_SCROLL_TOLERANCE, PLAY_CHROME, SLOT_POS, SUIT_CLEARANCE, cardCanScroll, cardFace, cardScrollCue, handLayout, playBudget, snapPx, youLineParts } from '../geometry';
+import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, CARD_SCROLL_TOLERANCE, LARGE_HAND, PLAY_CHROME, SLOT_POS, SUIT_CLEARANCE, cardCanScroll, cardFace, cardScrollCue, handLayout, largeHandRow, playBudget, snapPx, youLineParts } from '../geometry';
 
 describe('speech bubbles vs card ranks', () => {
   // Full index zone of a table card (52×74): border 3 + CARD_INDEX box
@@ -337,5 +337,51 @@ describe('partner card internal scroll (Pick carousel)', () => {
     expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE, 500)).toBe(false);
     expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE + 1, 500)).toBe(true);
     expect(cardScrollCue(0, 0, 0)).toBe(false);
+  });
+});
+
+describe('Table A — phone big board', () => {
+  const base = { playW: 390, handH: 220, wide: false, pillsH: 36 };
+  it('the slim partner bar is shorter than the old partner row', () => {
+    const old = playBudget({ ...base, height: 844 });
+    const slim = playBudget({ ...base, height: 844, slimPartner: true });
+    expect(slim.partnerH).toBeLessThan(old.partnerH);
+  });
+  it('the table grows taller into spare height, capped, and still fits', () => {
+    for (const height of [667, 740, 844, 932]) {
+      const b = playBudget({ ...base, height, slimPartner: true, tallTable: true });
+      expect(b.sceneH).toBeGreaterThanOrEqual(252);
+      expect(b.sceneH).toBeLessThanOrEqual(PLAY_CHROME.tableSceneMaxH);
+      expect(b.fits).toBe(true);
+    }
+    const tall = playBudget({ ...base, height: 844, slimPartner: true, tallTable: true });
+    const old = playBudget({ ...base, height: 844 });
+    expect(tall.tableH).toBeGreaterThan(old.tableH);
+  });
+  it('a very short phone keeps the classic scene (no crop) and still fits', () => {
+    const b = playBudget({ ...base, height: 568, slimPartner: true, tallTable: true });
+    expect(b.sceneH).toBe(252);
+  });
+  it('wide screens are unchanged by the phone flags', () => {
+    const a = playBudget({ height: 1024, playW: 700, handH: 200, wide: true });
+    const b = playBudget({ height: 1024, playW: 700, handH: 200, wide: true, slimPartner: true, tallTable: true });
+    expect(b).toEqual(a);
+  });
+});
+
+describe('Table B — large-card row', () => {
+  const suits = ['D', 'D', 'D', 'C', 'C', 'C', 'H', 'H', 'H', 'H', 'S', 'S', 'S'];
+  const row = largeHandRow(suits);
+  it('same-suit cards sit one step apart; a new suit adds a gap', () => {
+    expect(row.xs[1] - row.xs[0]).toBe(LARGE_HAND.step);
+    expect(row.xs[3] - row.xs[2]).toBe(LARGE_HAND.step + LARGE_HAND.suitGap);
+  });
+  it('every card keeps a visible strip at least as wide as a tap target', () => {
+    for (let i = 0; i < suits.length; i++) expect(row.visibleW(i)).toBeGreaterThanOrEqual(44);
+    expect(row.visibleW(suits.length - 1)).toBe(LARGE_HAND.cw);
+  });
+  it('the row is wider than a phone, so it scrolls; lifted cards stay inside the row height', () => {
+    expect(row.width).toBeGreaterThan(390);
+    expect(LARGE_HAND.topOther + LARGE_HAND.ch).toBeLessThanOrEqual(LARGE_HAND.rowH);
   });
 });
