@@ -1,7 +1,7 @@
 // Table geometry — speech bubbles must never cover a played card's rank
 // corner, and hand layouts must keep every rank readable with a usable
 // tap pitch at phone and tablet widths.
-import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, SLOT_POS, SUIT_CLEARANCE, cardFace, handLayout, snapPx } from '../geometry';
+import { BIG_SUIT_INSET, BUBBLE_RECT, CARD_BORDER, CARD_INDEX, CARD_SCROLL_TOLERANCE, PLAY_CHROME, SLOT_POS, SUIT_CLEARANCE, cardCanScroll, cardFace, cardScrollCue, handLayout, playBudget, snapPx, youLineParts } from '../geometry';
 
 describe('speech bubbles vs card ranks', () => {
   // Full index zone of a table card (52×74): border 3 + CARD_INDEX box
@@ -93,7 +93,8 @@ describe('card face geometry (reference look)', () => {
     { w: 48, h: 69 },
     { w: 52, h: 74 },
     { w: 58, h: 84 },
-    { w: 72, h: 104 },
+    { w: 64, h: 104 },
+    { w: 72, h: 117 },
     { w: 96, h: 138 },
     { w: 120, h: 173 },
   ];
@@ -101,9 +102,11 @@ describe('card face geometry (reference look)', () => {
   it('the index suit is medium: 24–28px on real cards, always under the big suit', () => {
     // Rank glyphs ink at ~12px inside the 16px font, so 24–28px is the
     // reference's 1.5–2× rank height. Short cards (table, shrink floor)
-    // trade a few px to keep both suits clear.
+    // trade a few px to keep both suits clear. Phone large cards reach
+    // 26px so large mode reads bigger than normal.
     expect(cardFace(58, 84).indexSuit).toBe(25);
-    expect(cardFace(72, 104).indexSuit).toBe(24);
+    expect(cardFace(64, 104).indexSuit).toBe(24);
+    expect(cardFace(72, 117).indexSuit).toBe(26);
     expect(cardFace(96, 138).indexSuit).toBe(28);
     expect(cardFace(120, 173).indexSuit).toBe(28);
     for (const { w, h } of SIZES) {
@@ -195,5 +198,144 @@ describe('pixel font snapping', () => {
     expect(snapPx(28)).toBe(32);
     expect(snapPx(34)).toBe(32);
     expect(snapPx(40)).toBe(40);
+  });
+});
+
+describe('phone large cards are visibly larger', () => {
+  // Mikayla's build-7 smoke test: on iPhone the large toggle changed
+  // nothing she could see. The visible strip was the same in both modes
+  // (narrower in large at 390/375, identical 48px cards at 320), and
+  // the face is fitted to the strip, so the suits matched too.
+  it('13 cards: large beats normal on card size, suits, and hand height at every phone width', () => {
+    for (const col of [430, 390, 375, 320]) {
+      const normal = handLayout(13, col, {});
+      const large = handLayout(13, col, { large: true });
+      expect(large.cw).toBeGreaterThan(normal.cw);
+      expect(large.ch).toBeGreaterThan(normal.ch);
+      expect(large.height).toBeGreaterThan(normal.height);
+      // The visible strip never narrows in large mode.
+      expect(large.step).toBeGreaterThanOrEqual(normal.step);
+      expect(large.step).toBeGreaterThanOrEqual(40);
+      const nv = normal.visible(0);
+      const lv = large.visible(0);
+      const nf = cardFace(normal.cw, normal.ch, nv.w, nv.h, nv.stripW);
+      const lf = cardFace(large.cw, large.ch, lv.w, lv.h, lv.stripW);
+      expect(lf.bigSuit).toBeGreaterThan(nf.bigSuit);
+      expect(lf.indexSuit).toBeGreaterThanOrEqual(nf.indexSuit);
+    }
+  });
+
+  it('tablet sizing is unchanged', () => {
+    expect(handLayout(13, 860, { wide: true }).cw).toBe(96);
+    expect(handLayout(13, 860, { wide: true }).ch).toBe(138);
+    expect(handLayout(13, 860, { wide: true, large: true }).cw).toBe(120);
+    expect(handLayout(13, 860, { wide: true, large: true }).ch).toBe(173);
+  });
+});
+
+describe('play screen height budget', () => {
+  const SIZES = [
+    { w: 430, h: 932 },
+    { w: 390, h: 844 },
+    { w: 375, h: 667 },
+    { w: 320, h: 568 },
+  ];
+
+  it('phone play column fits without scrolling at every size, both card modes', () => {
+    for (const { w, h } of SIZES) {
+      for (const large of [false, true]) {
+        const handH = handLayout(13, w, { large }).height;
+        const b = playBudget({ height: h, playW: w, handH, wide: false, narrowTopBar: w < 390 });
+        expect({ w, h, large, fits: b.fits }).toEqual({ w, h, large, fits: true });
+        expect(b.total).toBeLessThanOrEqual(h);
+        expect(b.tableH).toBeGreaterThanOrEqual(PLAY_CHROME.phoneTableMin);
+        expect(b.youH).toBeLessThanOrEqual(PLAY_CHROME.youLine);
+      }
+    }
+  });
+
+  it('phone play column still fits with iPhone safe-area insets', () => {
+    for (const { w, h } of SIZES.slice(0, 2)) {
+      for (const large of [false, true]) {
+        const handH = handLayout(13, w, { large }).height;
+        const b = playBudget({ height: h, playW: w, handH, wide: false, insetsTop: 59, insetsBottom: 34 });
+        expect(b.fits).toBe(true);
+        expect(b.total).toBeLessThanOrEqual(h);
+      }
+    }
+  });
+
+  it('the table takes the spare height on tall phones instead of scrolling', () => {
+    const handH = handLayout(13, 430, {}).height;
+    const b = playBudget({ height: 932, playW: 430, handH, wide: false });
+    // Width-capped table (430/390 capped at 1.1) with breathing room.
+    expect(b.tableH).toBe(277);
+    expect(b.spacer).toBeGreaterThan(0);
+    const small = playBudget({ height: 568, playW: 320, handH: handLayout(13, 320, { large: true }).height, wide: false });
+    expect(small.spacer).toBe(0);
+    expect(small.fits).toBe(true);
+  });
+
+  it('wide screens keep the pre-existing numbers (iPad unchanged)', () => {
+    const handH = handLayout(13, 860, { wide: true }).height;
+    const b = playBudget({ height: 1180, playW: 860, handH, wide: true, wideCoachReserved: 64, wideCoachFixed: 68, extra: 24, bottomPad: 12 });
+    // Old inline math: reserved 74+100+36+64+handH+86+24.
+    const oldTableH = Math.round(Math.min(860 / 390, 2.4, Math.max(160, 1180 - (74 + 100 + 36 + 64 + handH + 86 + 24)) / 252) * 252);
+    const oldFixed = 74 + 100 + oldTableH + 40 + 68 + handH + 86 + 12;
+    expect(b.tableH).toBe(oldTableH);
+    expect(b.spacer).toBe(Math.max(0, Math.floor((1180 - oldFixed) / 2)));
+    expect(b.youH).toBe(86);
+  });
+
+  it('the you-line carries promise, won, dots, and rounds left', () => {
+    expect(youLineParts('3', 1, '●○○', 9)).toEqual({ left: 'YOU · Promised 3 · Won 1', dots: '●○○', right: '9 rounds left' });
+    expect(youLineParts('Zero', 0, '', 13)).toEqual({ left: 'YOU · Promised Zero · Won 0', dots: '', right: '13 rounds left' });
+    expect(youLineParts('—', 0, '', 13).left).toContain('Promised —');
+  });
+});
+
+describe('partner card internal scroll (Pick carousel)', () => {
+  // Measured on the build-7 layout: full card content runs 639–756px while
+  // the carousel allocates 575px at 932 tall, 487 at 844, 310 at 667, ~163
+  // at 568. The card body must scroll internally at every phone size, the
+  // cue must show until the bottom is reached, and iPad (content fits)
+  // must show no cue.
+  const PHONE_CASES: [number, number][] = [
+    // [contentH, viewportH] per phone size (viewport = panel minus accent
+    // strip and the pinned action block).
+    [712, 575 - 8 - 72],
+    [734, 487 - 8 - 72],
+    [734, 310 - 8 - 72],
+    [756, 163 - 8 - 72],
+  ];
+
+  it('every phone size needs the internal scroll (content taller than allocation)', () => {
+    for (const [contentH, viewportH] of PHONE_CASES) {
+      expect(cardCanScroll(contentH, viewportH)).toBe(true);
+    }
+  });
+
+  it('cue shows at the top and mid-scroll, hides at the bottom', () => {
+    for (const [contentH, viewportH] of PHONE_CASES) {
+      const maxY = contentH - viewportH;
+      expect(cardScrollCue(contentH, viewportH, 0)).toBe(true);
+      expect(cardScrollCue(contentH, viewportH, maxY / 2)).toBe(true);
+      expect(cardScrollCue(contentH, viewportH, maxY)).toBe(false);
+      expect(cardScrollCue(contentH, viewportH, maxY - CARD_SCROLL_TOLERANCE)).toBe(false);
+      expect(cardScrollCue(contentH, viewportH, maxY - CARD_SCROLL_TOLERANCE - 1)).toBe(true);
+    }
+  });
+
+  it('no cue and no scroll need when content fits (iPad)', () => {
+    expect(cardCanScroll(1019, 1019)).toBe(false);
+    expect(cardScrollCue(1019, 1019, 0)).toBe(false);
+    expect(cardCanScroll(800, 823)).toBe(false);
+    expect(cardScrollCue(800, 823, 0)).toBe(false);
+  });
+
+  it('sub-pixel overflow within tolerance does not flicker the cue', () => {
+    expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE, 500)).toBe(false);
+    expect(cardCanScroll(500 + CARD_SCROLL_TOLERANCE + 1, 500)).toBe(true);
+    expect(cardScrollCue(0, 0, 0)).toBe(false);
   });
 });

@@ -124,7 +124,7 @@ export const PromisePicker: React.FC<{
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>
         {Array.from({ length: 13 }).map((_, i) => (
-          <Num key={i + 1} n={i + 1} size={compact ? 40 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
+          <Num key={i + 1} n={i + 1} size={compact ? 32 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
         ))}
       </View>
       <Pressable

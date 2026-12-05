@@ -8,7 +8,7 @@ import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth, useLayout } from './Scaled';
-import { SLOT_POS, handLayout } from './geometry';
+import { SLOT_POS, handLayout, youLineParts } from './geometry';
 import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
 
 export const TopBar: React.FC<{
@@ -19,23 +19,39 @@ export const TopBar: React.FC<{
   onPause?: () => void;
   onClose?: () => void;
   onSettings?: () => void;
-}> = ({ us, them, deal, target, onPause, onClose, onSettings }) => (
-  <View style={{ height: 74, paddingHorizontal: 12, paddingTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+  /** Short phone screens: same bar, less air (58px instead of 74). */
+  compact?: boolean;
+}> = ({ us, them, deal, target, onPause, onClose, onSettings, compact }) => (
+  <View style={{ height: compact ? 58 : 74, paddingHorizontal: 12, paddingTop: compact ? 2 : 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
       {/* Two stacks, one per side: the score reads at pixel size 16 with
-          its own progress bar, instead of one squeezed line. */}
+          its own progress bar, instead of one squeezed line. On narrow
+          phones the pixel score wraps ("THEM 500" is wider than half
+          the bar), so the compact bar sets scores in the body face. */}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1, gap: 3 }}>
-          <T px size={16}>
-            YOU {us}
-          </T>
+          {compact ? (
+            <T x size={15} numberOfLines={1}>
+              YOU {us}
+            </T>
+          ) : (
+            <T px size={16} numberOfLines={1}>
+              YOU {us}
+            </T>
+          )}
           <Bar pct={(100 * us) / target} height={8} label={`You, toward ${target}`} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <T px size={16}>
-            THEM {them}
-          </T>
+          {compact ? (
+            <T x size={15} numberOfLines={1}>
+              THEM {them}
+            </T>
+          ) : (
+            <T px size={16} numberOfLines={1}>
+              THEM {them}
+            </T>
+          )}
           <Bar pct={(100 * them) / target} kind="them" height={8} label={`Them, toward ${target}`} />
         </View>
       </View>
@@ -70,11 +86,13 @@ export const PartnerRow: React.FC<{
   item?: string | null;
   info: SeatInfo;
   compact?: boolean;
+  /** Shortest phone screens: 64px row, smaller portrait. */
+  tiny?: boolean;
   /** Table talk: the partner is yelling right now (portrait pops). */
   speaking?: boolean;
-}> = ({ name, stem, mood, item, info, compact, speaking }) => (
-  <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center', alignItems: 'center', height: compact ? 84 : 100 }}>
-    <Frame stem={stem} size={compact ? 56 : 80} mood={mood} item={item} label={name} style={speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
+}> = ({ name, stem, mood, item, info, compact, tiny, speaking }) => (
+  <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'center', alignItems: 'center', height: tiny ? 64 : compact ? 84 : 100 }}>
+    <Frame stem={stem} size={tiny ? 44 : compact ? 56 : 80} mood={mood} item={item} label={name} style={speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
     <View style={{ width: 190 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <T x size={16}>
@@ -293,20 +311,61 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
   </View>
 );
 
-export const Coach: React.FC<{ text: string; tut?: boolean; action?: React.ReactNode }> = ({ text, tut, action }) => (
-  <View style={{ marginHorizontal: 12, minHeight: 64 }}>
+/**
+ * Phone version of your info: one slim line above the hand instead of
+ * the panel below it, so the play screen fits without scrolling. Same
+ * facts and words as YouPanel (promise, won, dots, rounds left); the
+ * dots are the only part allowed to squeeze on the narrowest screens,
+ * since the numbers beside them carry the same information.
+ */
+export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean }> = ({ info, roundsLeft, compact }) => {
+  const parts = youLineParts(info.promise, info.won, info.dots, roundsLeft);
+  return (
+    <View
+      style={{
+        marginHorizontal: 12,
+        minHeight: compact ? 32 : 34,
+        backgroundColor: COLORS.paper,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 8,
+        paddingVertical: compact ? 3 : 4,
+        paddingHorizontal: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <T x size={11} numberOfLines={1} style={{ flexShrink: 0 }}>
+        {parts.left}
+      </T>
+      {parts.dots ? (
+        <T fixed size={9} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {parts.dots}
+        </T>
+      ) : null}
+      <View style={{ flex: 1 }} />
+      <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
+        {parts.right}
+      </T>
+    </View>
+  );
+};
+
+export const Coach: React.FC<{ text: string; tut?: boolean; action?: React.ReactNode; compact?: boolean }> = ({ text, tut, action, compact }) => (
+  <View style={{ marginHorizontal: 12, minHeight: compact ? 56 : 64 }}>
     <View
       style={{
         backgroundColor: tut ? COLORS.note : COLORS.paper,
         borderWidth: 4,
         borderColor: COLORS.ink,
         borderRadius: 10,
-        paddingVertical: 8,
+        paddingVertical: compact ? 6 : 8,
         paddingHorizontal: 12,
         flexDirection: 'row',
         gap: 10,
         alignItems: 'center',
-        minHeight: 56,
+        minHeight: compact ? 48 : 56,
       }}
     >
       <T x size={15} style={{ flex: 1 }} accessibilityLiveRegion="polite">
