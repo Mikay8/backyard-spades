@@ -6,7 +6,7 @@ import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { useColumnWidth } from '../components/Scaled';
+import { useColumnWidth, useLayout } from '../components/Scaled';
 import { PartnerCard } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
 import { Avatar, BtnP, DevBadge, Header, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
@@ -24,15 +24,15 @@ const Chevron: React.FC<{ dir: -1 | 1 }> = ({ dir }) => (
   </View>
 );
 
-const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void }> = ({ dir, off, onPress }) => (
+const Arrow: React.FC<{ dir: -1 | 1; off: boolean; onPress: () => void; size?: number }> = ({ dir, off, onPress, size = 52 }) => (
   <Pressable
     onPress={onPress}
     disabled={off}
     accessibilityRole="button"
     accessibilityLabel={dir < 0 ? 'Previous partner' : 'Next partner'}
     style={{
-      width: 52,
-      height: 52,
+      width: size,
+      height: size,
       borderWidth: 3,
       borderColor: COLORS.ink,
       borderRadius: 8,
@@ -73,6 +73,9 @@ export default function Pick() {
 
   const pal = usePalette();
   const pageW = useColumnWidth();
+  // Short screens (same threshold as the game screen): tighten the chrome
+  // so the card's scroll window keeps usable height.
+  const short = useLayout().height < 760;
   const pager = useRef<ScrollViewInstance>(null);
   const [pageH, setPageH] = useState(0);
   const [index, setIndex] = useState(() => Math.max(0, PARTNERS.findIndex((p) => p.id === picked.id)));
@@ -143,12 +146,12 @@ export default function Pick() {
   return (
     <Screen
       scroll={false}
-      header={<Header title="PICK YOUR PARTNER" titleSize={13} subtitle="Who’s sitting across from you?" onBack={() => goBack()} />}
-      contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: 10 }}
+      header={<Header title="PICK YOUR PARTNER" titleSize={13} subtitle="Who’s sitting across from you?" onBack={() => goBack()} compact={short} />}
+      contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: short ? 6 : 10 }}
       footer={
         <>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Avatar stem={picked.portrait} size={40} item={profile.equip[picked.id]} />
+            <Avatar stem={picked.portrait} size={short ? 32 : 40} item={profile.equip[picked.id]} />
             <T x size={13} style={{ flex: 1 }}>
               {picked.name} — {picked.quirk}
             </T>
@@ -177,7 +180,7 @@ export default function Pick() {
         <DevBadge />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
-        <Arrow dir={-1} off={index === 0} onPress={() => goTo(index - 1)} />
+        <Arrow dir={-1} off={index === 0} onPress={() => goTo(index - 1)} size={short ? 44 : 52} />
         <View style={{ flex: 1, alignItems: 'center' }}>
           <T x size={15} center numberOfLines={1}>
             {current.name}
@@ -187,7 +190,7 @@ export default function Pick() {
             {profile.owned.includes(current.id) ? '' : ' • locked'}
           </T>
         </View>
-        <Arrow dir={1} off={index === PARTNERS.length - 1} onPress={() => goTo(index + 1)} />
+        <Arrow dir={1} off={index === PARTNERS.length - 1} onPress={() => goTo(index + 1)} size={short ? 44 : 52} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {PARTNERS.map((p, i) => (
@@ -222,7 +225,7 @@ export default function Pick() {
           const owned = profile.owned.includes(p.id);
           const canBuy = rank >= p.unlockRank && profile.coins >= p.price;
           return (
-            <View key={p.id} style={{ width: pageW, height: pageH || undefined, paddingHorizontal: 16, paddingBottom: 8 }}>
+            <View key={p.id} style={{ width: pageW, height: pageH || undefined, paddingHorizontal: 16, paddingBottom: short ? 4 : 8 }}>
               <PartnerCard
                 wide
                 partner={p}

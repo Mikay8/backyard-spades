@@ -1,9 +1,10 @@
 // Partner card — design canvas "Pick Your Partner" grid card. Accent strip,
 // framed portrait, name/role/quirk, item chips, stat dots, good-if / watch-out,
 // and Pick / Buy / View action.
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Pressable } from './Pressable';
+import { cardScrollCue } from './geometry';
 import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
@@ -63,6 +64,14 @@ export const ItemChips: React.FC<{ partnerId: string; big?: boolean }> = ({ part
   );
 };
 
+/** Down chevron drawn with Views (matches the carousel arrows' style). */
+const DownChevron: React.FC = () => (
+  <View style={{ width: 16, height: 10 }} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={{ position: 'absolute', left: 1, top: 2, width: 9, height: 4, backgroundColor: COLORS.ink, transform: [{ rotate: '45deg' }] }} />
+    <View style={{ position: 'absolute', right: 1, top: 2, width: 9, height: 4, backgroundColor: COLORS.ink, transform: [{ rotate: '-45deg' }] }} />
+  </View>
+);
+
 export const PartnerCard: React.FC<{
   partner: PartnerDef;
   picked: boolean;
@@ -72,73 +81,130 @@ export const PartnerCard: React.FC<{
   /** Full-width single card (Pick carousel): bigger portrait and type. */
   wide?: boolean;
 }> = ({ partner: p, picked, onTap, onAction, onView, wide }) => {
-  const { wide: screenWide } = useLayout();
+  const { wide: screenWide, height: winH } = useLayout();
+  const short = winH < 760;
   const z = wide ? 1.3 : 1; // type scale for the wide card
-  const portraitSize = screenWide ? 200 : wide ? 128 : 80;
+  const portraitSize = screenWide ? 200 : wide ? (short ? 88 : 112) : 80;
   const { profile, rank } = useApp();
   const owned = profile.owned.includes(p.id);
   const itemId = profile.equip[p.id] ?? null;
   const item = itemById(itemId);
   const stats = effectiveStats(p, item);
+  // The carousel card gets a fixed slice of the screen (575px at 932 tall,
+  // 310 at 667) while full card content runs 639–756px, so the body scrolls
+  // inside the card and the action stays pinned at the card's bottom edge.
+  const [contentH, setContentH] = useState(0);
+  const [viewportH, setViewportH] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
+  const showCue = wide === true && cardScrollCue(contentH, viewportH, scrollY);
+  const onCardScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrollY(e.nativeEvent.contentOffset.y);
+
+  const body = (
+    <View style={owned ? undefined : { opacity: 0.8 }}>
+      <Pressable onPress={onTap} accessibilityRole="button" accessibilityLabel={p.name} style={{ paddingHorizontal: wide ? 14 : 8, paddingTop: 8 }}>
+        <View style={{ alignItems: 'center', paddingTop: screenWide ? 14 : 4, paddingBottom: screenWide ? 12 : 6 }}>
+          <Frame stem={p.portrait} size={portraitSize} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+        </View>
+        <T x size={15 * z} center={wide}>
+          {p.name}
+        </T>
+        <T size={12 * z} center={wide} style={{ opacity: 0.85 }}>
+          {p.role}
+        </T>
+        <T size={12 * z} center={wide} style={{ marginTop: 4, marginBottom: 6, minHeight: wide ? 0 : 48 }}>
+          {p.quirk}
+        </T>
+        {owned ? (
+          <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: 6 }}>
+            <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={13 * z} />
+            <T size={11 * z} style={{ marginTop: 2 }}>
+              {(profile.partnerStats[p.id]?.games ?? 0) > 0
+                ? `${profile.partnerStats[p.id].games} games together • ${Math.round((100 * profile.partnerStats[p.id].wins) / profile.partnerStats[p.id].games)}% wins • ${chemistryLevelName(profile.partnerStats[p.id].chemistry)}`
+                : 'New at the table — play together to build chemistry'}
+            </T>
+          </View>
+        ) : null}
+      </Pressable>
+      <View style={{ paddingHorizontal: wide ? 14 : 8, width: '100%', maxWidth: screenWide ? 460 : undefined, alignSelf: 'center' }}>
+        {item ? (
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+            <ItemIcon id={item.id} size={20} />
+            <T x size={11}>
+              {item.name}
+            </T>
+          </View>
+        ) : null}
+        {STAT_ORDER.map((k) => (
+          <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: screenWide ? 6 : wide ? (short ? 1 : 2) : 0 }}>
+            <T size={11 * z} style={{ flex: 1 }}>
+              {STAT_LABELS[k]}
+              {stats[k] > p.stats[k] ? ' ▲' : ''}
+            </T>
+            <T size={13 * z} style={{ letterSpacing: 2 }} accessibilityLabel={`${stats[k]} of 5`}>
+              {statDots(p.stats[k], stats[k])}
+            </T>
+          </View>
+        ))}
+        <T size={11 * z} style={{ marginTop: 6 }}>
+          <T x size={11 * z}>Good with you if… </T>
+          {stripLead(p.goodWith)}
+        </T>
+        <T size={11 * z} style={{ marginTop: 4 }}>
+          <T x size={11 * z}>Watch out… </T>
+          {stripLead(p.watchOut)}
+        </T>
+      </View>
+    </View>
+  );
+
   return (
     <Panel picked={picked} style={{ flex: 1 }}>
       <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
-      <View style={owned ? undefined : { opacity: 0.8 }}>
-        <Pressable onPress={onTap} accessibilityRole="button" accessibilityLabel={p.name} style={{ paddingHorizontal: wide ? 14 : 8, paddingTop: 8 }}>
-          <View style={{ alignItems: 'center', paddingTop: screenWide ? 14 : 4, paddingBottom: screenWide ? 12 : 6 }}>
-            <Frame stem={p.portrait} size={portraitSize} item={itemId} grey={!owned} label={`${p.name} portrait`} />
-          </View>
-          <T x size={15 * z} center={wide}>
-            {p.name}
-          </T>
-          <T size={12 * z} center={wide} style={{ opacity: 0.85 }}>
-            {p.role}
-          </T>
-          <T size={12 * z} center={wide} style={{ marginTop: 4, marginBottom: 6, minHeight: wide ? 0 : 48 }}>
-            {p.quirk}
-          </T>
-          {owned ? (
-            <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: 6 }}>
-              <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={13 * z} />
-              <T size={11 * z} style={{ marginTop: 2 }}>
-                {(profile.partnerStats[p.id]?.games ?? 0) > 0
-                  ? `${profile.partnerStats[p.id].games} games together • ${Math.round((100 * profile.partnerStats[p.id].wins) / profile.partnerStats[p.id].games)}% wins • ${chemistryLevelName(profile.partnerStats[p.id].chemistry)}`
-                  : 'New at the table — play together to build chemistry'}
-              </T>
+      {wide ? (
+        <View style={{ flex: 1, position: 'relative' }}>
+          <ScrollView
+            testID="partner-card-scroll"
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: 10 }}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            scrollEventThrottle={16}
+            onScroll={onCardScroll}
+            onContentSizeChange={(_w, h) => setContentH(h)}
+            onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+          >
+            {body}
+          </ScrollView>
+          {showCue ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{
+                position: 'absolute',
+                bottom: 8,
+                alignSelf: 'center',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: COLORS.paper,
+                borderWidth: 3,
+                borderColor: COLORS.ink,
+                borderRadius: 999,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                boxShadow: `0 2px 0 ${COLORS.ink}`,
+              }}
+            >
+              <T x size={11}>More below</T>
+              <DownChevron />
             </View>
           ) : null}
-        </Pressable>
-        <View style={{ paddingHorizontal: wide ? 14 : 8, width: '100%', maxWidth: screenWide ? 460 : undefined, alignSelf: 'center' }}>
-          {item ? (
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-              <ItemIcon id={item.id} size={20} />
-              <T x size={11}>
-                {item.name}
-              </T>
-            </View>
-          ) : null}
-          {STAT_ORDER.map((k) => (
-            <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: screenWide ? 6 : wide ? 2 : 0 }}>
-              <T size={11 * z} style={{ flex: 1 }}>
-                {STAT_LABELS[k]}
-                {stats[k] > p.stats[k] ? ' ▲' : ''}
-              </T>
-              <T size={13 * z} style={{ letterSpacing: 2 }} accessibilityLabel={`${stats[k]} of 5`}>
-                {statDots(p.stats[k], stats[k])}
-              </T>
-            </View>
-          ))}
-          <T size={11 * z} style={{ marginTop: 6 }}>
-            <T x size={11 * z}>Good with you if… </T>
-            {stripLead(p.goodWith)}
-          </T>
-          <T size={11 * z} style={{ marginTop: 4 }}>
-            <T x size={11 * z}>Watch out… </T>
-            {stripLead(p.watchOut)}
-          </T>
         </View>
-      </View>
-      <View style={{ padding: wide ? 14 : 8, marginTop: 'auto' }}>
+      ) : (
+        body
+      )}
+      <View style={{ padding: wide ? (short ? 10 : 14) : 8, marginTop: wide ? 0 : 'auto' }}>
         {owned ? (
           <BtnS label={partnerButtonLabel(p, owned, picked, rank, profile.coins)} size={14} onPress={onAction} style={{ minHeight: 44 }} />
         ) : (

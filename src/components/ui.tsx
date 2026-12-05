@@ -168,8 +168,10 @@ export const Header: React.FC<{
   right?: React.ReactNode;
   titleSize?: number;
   iconRight?: boolean;
-}> = ({ title, subtitle, onBack, icon = 'back', right, titleSize = 14, iconRight }) => (
-  <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+  /** Short screens: tighter vertical padding so content keeps the height. */
+  compact?: boolean;
+}> = ({ title, subtitle, onBack, icon = 'back', right, titleSize = 14, iconRight, compact }) => (
+  <View style={{ paddingHorizontal: 16, paddingTop: compact ? 8 : 16, paddingBottom: compact ? 4 : 8, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
     {onBack && !iconRight ? <IconBtn icon={icon} onPress={onBack} label={icon === 'close' ? 'Close' : 'Back'} /> : null}
     <View style={{ flex: 1 }}>
       <T px size={titleSize} accessibilityRole="header">
