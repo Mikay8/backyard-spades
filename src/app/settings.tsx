@@ -3,15 +3,24 @@
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
-import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
-import { COLORS } from '../constants/theme';
+import { BtnP, BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { COLORS, FONT } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { EXPERIENCE_LEVELS } from '../constants/experience';
 import { type ExtrasMode } from '../constants/houseRules';
 import { SURVEY_REWARD_COINS, surveyCompleted, surveyRewardAvailable } from '../constants/survey';
+import {
+  SUGGESTION_ERROR_LINE,
+  SUGGESTION_HEADING,
+  SUGGESTION_LINE,
+  SUGGESTION_MAX,
+  SUGGESTION_PLACEHOLDER,
+  SUGGESTION_SENT_LINE,
+} from '../constants/suggestion';
+import { submitSuggestion } from '../services/suggestionSubmit';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
@@ -329,6 +338,19 @@ export default function Settings() {
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [suggestionText, setSuggestionText] = useState('');
+  const [suggestionStatus, setSuggestionStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const sendSuggestion = async () => {
+    if (!suggestionText.trim() || suggestionStatus === 'sending') return;
+    setSuggestionStatus('sending');
+    const ok = await submitSuggestion(suggestionText, { rank, gamesPlayed: profile.gamesPlayed });
+    if (ok) {
+      setSuggestionText('');
+      setSuggestionStatus('sent');
+    } else {
+      setSuggestionStatus('error');
+    }
+  };
   const unlocked = rank >= 15;
 
   return (
@@ -513,9 +535,60 @@ export default function Settings() {
         </>
       )}
 
+      <H t={SUGGESTION_HEADING} />
+      <T size={13} style={{ paddingVertical: 6 }}>
+        {SUGGESTION_LINE}
+      </T>
+      <TextInput
+        multiline
+        value={suggestionText}
+        onChangeText={(t) => {
+          setSuggestionText(t);
+          if (suggestionStatus === 'sent' || suggestionStatus === 'error') setSuggestionStatus('idle');
+        }}
+        maxLength={SUGGESTION_MAX}
+        placeholder={SUGGESTION_PLACEHOLDER}
+        accessibilityLabel="Your suggestion"
+        testID="suggestion-input"
+        style={{
+          minHeight: 96,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 12,
+          backgroundColor: COLORS.paper,
+          boxShadow: `0 3px 0 ${COLORS.ink}`,
+          padding: 12,
+          fontFamily: FONT.body,
+          fontSize: 15,
+          lineHeight: 20,
+          color: COLORS.ink,
+          textAlignVertical: 'top',
+        }}
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+        <T size={12}>
+          {suggestionStatus === 'sent'
+            ? SUGGESTION_SENT_LINE
+            : suggestionStatus === 'error'
+              ? SUGGESTION_ERROR_LINE
+              : ''}
+        </T>
+        <T size={12}>
+          {suggestionText.length}/{SUGGESTION_MAX}
+        </T>
+      </View>
+      <BtnP
+        label={suggestionStatus === 'sending' ? 'SENDING…' : 'SEND'}
+        size={12}
+        disabled={!suggestionText.trim() || suggestionStatus === 'sending'}
+        onPress={() => void sendSuggestion()}
+        testID="suggestion-send"
+        style={{ marginTop: 8 }}
+      />
+
       <H t="Your data" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers are the one thing that leaves the device: they are sent anonymously, with no name and no account.
+        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers and suggestions you send are the only things that leave the device: they are sent anonymously, with no name and no account.
       </T>
       <LinkRow t="Privacy Policy" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/privacy.html')} />
       <LinkRow t="Support & contact" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/support.html')} />

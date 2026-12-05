@@ -72,7 +72,7 @@ export const earnCoinRows = (input: {
       : {
           id: 'share',
           title: 'Share a result',
-          reward: `+${SHARE_REWARD_COINS} Coins, once a day`,
+      reward: `+${SHARE_REWARD_COINS} Coins daily`,
           done: false,
           action: 'share',
         },

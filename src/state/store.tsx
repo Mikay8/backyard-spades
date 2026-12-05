@@ -56,6 +56,7 @@ import {
   saveSurveyStore,
   type SurveyStore,
 } from '../services/surveySubmit';
+import { flushSuggestionQueue } from '../services/suggestionSubmit';
 import { claimShareReward, shareRewardDay, type ShareOutcome } from '../services/shareResult';
 import { requestStoreReview, reviewPromptDecision } from '../services/reviewPrompt';
 import { createGame, type DealResult, type GameState } from '../engine/game';
@@ -469,6 +470,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       surveyRef.current = claimed.store;
       setSurveyStore(claimed.store);
       setLoaded(true);
+      // Deliver any suggestions queued on a previous launch.
+      void flushSuggestionQueue().catch(() => undefined);
       // Deliver any survey responses queued on a previous launch.
       void flushSurveyQueue()
         .then(async (flushed) => {

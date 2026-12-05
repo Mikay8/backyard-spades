@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { AudioProvider } from '../audio/AudioProvider';
+import { KeyboardDismiss } from '../components/KeyboardDismiss';
 import { Splash } from '../components/Splash';
 import { COLORS } from '../constants/theme';
 import { AppProvider, useApp } from '../state/store';
@@ -74,6 +75,9 @@ export default function RootLayout() {
           <Stack.Screen name="survey" />
           <Stack.Screen name="+not-found" />
         </Stack>
+        {/* Keyboard ✕ over every screen; the Sheet mounts its own copy
+            so modal inputs are covered too. */}
+        <KeyboardDismiss />
         </AudioProvider>
       </BootGate>
     </AppProvider>
