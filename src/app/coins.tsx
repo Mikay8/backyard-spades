@@ -4,13 +4,93 @@
 // the production web it explains that the shop opens in the phone app.
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { router } from 'expo-router';
 import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
 import { BtnP, BtnS, Coin, Header, Note, Panel, Screen, Sheet, T, Toast, coinsText, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { COIN_PACKS, formatUsd, packCoins, type CoinPack } from '../constants/shop';
+import { earnCoinRows, type EarnRow } from '../constants/earnCoins';
+import { surveyCompleted } from '../constants/survey';
+import { shareRewardDay } from '../services/shareResult';
 import { getPurchases } from '../services/purchases';
 import { useApp } from '../state/store';
+
+/** Completed-row colours: muted but legible (muted ink on warm paper,
+ *  AA contrast without leaning on opacity). */
+const DONE_BG = '#f3ecdc';
+const MUTED_TEXT = '#556070';
+
+const DoneCheck: React.FC = () => {
+  const pal = usePalette();
+  return (
+    <View
+      style={{
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: pal.ok,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <T x size={14} color="#fff" aria-hidden>
+        ✓
+      </T>
+    </View>
+  );
+};
+
+const EarnRowView: React.FC<{ row: EarnRow; onPress?: () => void }> = ({ row, onPress }) => {
+  const body = (
+    <Panel
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        padding: 12,
+        ...(row.done ? { backgroundColor: DONE_BG } : null),
+      }}
+    >
+      {row.done ? <DoneCheck /> : <Coin size={30} />}
+      {/* Label and reward split the row by flex share with minWidth 0,
+          so the pixel-font reward wraps inside its own column instead
+          of squeezing the label to one letter per line (RN Text does
+          not shrink by default, so an unbounded reward takes its full
+          intrinsic width first). */}
+      <View style={{ flex: 1.15, minWidth: 0 }}>
+        <T x size={15} color={row.done ? MUTED_TEXT : undefined}>
+          {row.title}
+        </T>
+        {row.note ? (
+          <T size={12} color={MUTED_TEXT} style={{ marginTop: 2 }}>
+            {row.note}
+          </T>
+        ) : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+        <T px size={10} color={row.done ? MUTED_TEXT : undefined} style={{ textAlign: 'right' }}>
+          {row.reward}
+        </T>
+      </View>
+    </Panel>
+  );
+  if (!onPress) return body;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${row.title}, ${row.reward}${row.done ? ', done' : ''}`}
+      testID={`earn-${row.id}`}
+    >
+      {body}
+    </Pressable>
+  );
+};
 
 const CoinStack: React.FC<{ n: number }> = ({ n }) => (
   <View style={{ width: 56, height: 44, alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -23,7 +103,7 @@ const CoinStack: React.FC<{ n: number }> = ({ n }) => (
 );
 
 export default function CoinShop() {
-  const { profile, addCoins } = useApp();
+  const { profile, addCoins, surveyState, result, lastResult } = useApp();
   const pal = usePalette();
   const purchases = getPurchases();
   const mode = purchases.mode();
@@ -183,6 +263,26 @@ export default function CoinShop() {
             </View>
           </Panel>
         </Pressable>
+      ))}
+      <T x size={16} style={{ marginTop: 6 }}>
+        Ways to earn Coins
+      </T>
+      {earnCoinRows({
+        surveyCompleted: surveyCompleted(surveyState),
+        lastShareRewardDate: profile.lastShareRewardDate ?? null,
+        today: shareRewardDay(new Date()),
+      }).map((row) => (
+        <EarnRowView
+          key={row.id}
+          row={row}
+          onPress={
+            row.action === 'survey'
+              ? () => router.push('/survey')
+              : row.action === 'share' && !row.done
+                ? () => router.push(result ?? lastResult ? '/result' : '/')
+                : undefined
+          }
+        />
       ))}
       <T size={12} center style={{ opacity: 0.85 }}>
         {mode === 'preview'

@@ -3,14 +3,24 @@
 import { router } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
-import { BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
-import { COLORS } from '../constants/theme';
+import { BtnP, BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { COLORS, FONT } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { EXPERIENCE_LEVELS } from '../constants/experience';
 import { type ExtrasMode } from '../constants/houseRules';
+import { SURVEY_REWARD_COINS, surveyCompleted, surveyRewardAvailable } from '../constants/survey';
+import {
+  SUGGESTION_ERROR_LINE,
+  SUGGESTION_HEADING,
+  SUGGESTION_LINE,
+  SUGGESTION_MAX,
+  SUGGESTION_PLACEHOLDER,
+  SUGGESTION_SENT_LINE,
+} from '../constants/suggestion';
+import { submitSuggestion } from '../services/suggestionSubmit';
 import { useApp } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
@@ -54,6 +64,48 @@ const LinkRow: React.FC<{ t: string; onPress: () => void }> = ({ t, onPress }) =
     </T>
   </Pressable>
 );
+
+/** Completed survey row: check + muted-but-legible text (same treatment as
+ *  the Coin Shop done rows). Tapping opens the survey thank-you state; the
+ *  survey screen no longer offers questions once completed, so there is no
+ *  path from here to a second submission. */
+const SurveyDoneRow: React.FC<{ onPress: () => void }> = ({ onPress }) => {
+  const pal = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel="Survey done"
+      testID="settings-survey-done"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 2, borderColor: COLORS.line, minHeight: 48 }}
+    >
+      <View
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 13,
+          backgroundColor: pal.ok,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <T x size={12} color="#fff" aria-hidden>
+          ✓
+        </T>
+      </View>
+      <T x size={15} color="#556070" style={{ flex: 1 }}>
+        Survey done
+      </T>
+      <T x size={15} color="#556070" aria-hidden>
+        ›
+      </T>
+    </Pressable>
+  );
+};
 
 const LockedRow: React.FC<{ t: string; sub: string }> = ({ t, sub }) => (
   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, minHeight: 52, opacity: 0.75 }}>
@@ -242,7 +294,7 @@ const DifficultyPicker: React.FC = () => {
             disabled={locked}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, disabled: locked }}
-            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins${locked ? ', below your rank' : ''}`}
+            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins and ${d.winXp} XP${locked ? ', below your rank' : ''}`}
             style={{
               borderWidth: 3,
               borderColor: COLORS.ink,
@@ -264,25 +316,41 @@ const DifficultyPicker: React.FC = () => {
               </T>
               <T size={12}>{locked ? `Below your rank — you're past ${d.name}.` : d.blurb}</T>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Coin size={16} />
-              <T x size={13}>
-                +{d.winCoins}
-              </T>
+            <View style={{ alignItems: 'flex-end', gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Coin size={16} />
+                <T x size={13}>
+                  +{d.winCoins}
+                </T>
+              </View>
+              <T size={11}>+{d.winXp} XP</T>
             </View>
           </Pressable>
         );
       })}
-      <T size={12}>Coins shown are for a win. A loss pays 5 at any level.</T>
+      <T size={12}>Coins and XP shown are for a win. A loss pays 5 Coins and less XP.</T>
     </View>
   );
 };
 
 export default function Settings() {
-  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank } = useApp();
+  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank, profile, surveyState } = useApp();
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [suggestionText, setSuggestionText] = useState('');
+  const [suggestionStatus, setSuggestionStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const sendSuggestion = async () => {
+    if (!suggestionText.trim() || suggestionStatus === 'sending') return;
+    setSuggestionStatus('sending');
+    const ok = await submitSuggestion(suggestionText, { rank, gamesPlayed: profile.gamesPlayed });
+    if (ok) {
+      setSuggestionText('');
+      setSuggestionStatus('sent');
+    } else {
+      setSuggestionStatus('error');
+    }
+  };
   const unlocked = rank >= 15;
 
   return (
@@ -449,14 +517,78 @@ export default function Settings() {
       <LinkRow t="How to Play" onPress={() => router.push('/howto')} />
 
       <H t="Your say" />
+      {surveyCompleted(surveyState) ? (
+        <>
+          <T size={13} style={{ paddingVertical: 6 }}>
+            Thanks, your answers help decide what to build next.
+          </T>
+          <SurveyDoneRow onPress={() => router.push('/survey')} />
+        </>
+      ) : (
+        <>
+          <T size={13} style={{ paddingVertical: 6 }}>
+            {surveyRewardAvailable(surveyState, profile.surveyRewardVersion ?? 0)
+              ? `A few quick questions about playing with the crew. Finish and get ${SURVEY_REWARD_COINS} Coins. Anonymous: your answers help decide what to build next.`
+              : 'A few quick questions about playing with the crew. Anonymous: your answers help decide what to build next.'}
+          </T>
+          <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
+        </>
+      )}
+
+      <H t={SUGGESTION_HEADING} />
       <T size={13} style={{ paddingVertical: 6 }}>
-        A few quick questions about playing with the crew. Anonymous: your answers help decide what to build next.
+        {SUGGESTION_LINE}
       </T>
-      <LinkRow t="Tell us what you think" onPress={() => router.push('/survey')} />
+      <TextInput
+        multiline
+        value={suggestionText}
+        onChangeText={(t) => {
+          setSuggestionText(t);
+          if (suggestionStatus === 'sent' || suggestionStatus === 'error') setSuggestionStatus('idle');
+        }}
+        maxLength={SUGGESTION_MAX}
+        placeholder={SUGGESTION_PLACEHOLDER}
+        accessibilityLabel="Your suggestion"
+        testID="suggestion-input"
+        style={{
+          minHeight: 96,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 12,
+          backgroundColor: COLORS.paper,
+          boxShadow: `0 3px 0 ${COLORS.ink}`,
+          padding: 12,
+          fontFamily: FONT.body,
+          fontSize: 15,
+          lineHeight: 20,
+          color: COLORS.ink,
+          textAlignVertical: 'top',
+        }}
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+        <T size={12}>
+          {suggestionStatus === 'sent'
+            ? SUGGESTION_SENT_LINE
+            : suggestionStatus === 'error'
+              ? SUGGESTION_ERROR_LINE
+              : ''}
+        </T>
+        <T size={12}>
+          {suggestionText.length}/{SUGGESTION_MAX}
+        </T>
+      </View>
+      <BtnP
+        label={suggestionStatus === 'sending' ? 'SENDING…' : 'SEND'}
+        size={12}
+        disabled={!suggestionText.trim() || suggestionStatus === 'sending'}
+        onPress={() => void sendSuggestion()}
+        testID="suggestion-send"
+        style={{ marginTop: 8 }}
+      />
 
       <H t="Your data" />
       <T size={13} style={{ paddingVertical: 6 }}>
-        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers are the one thing that leaves the device: they are sent anonymously, with no name and no account.
+        Your rank, Coins, and partners live on this device. If the app closes mid-game, that game is forfeited — there is no resume. Survey answers and suggestions you send are the only things that leave the device: they are sent anonymously, with no name and no account.
       </T>
       <LinkRow t="Privacy Policy" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/privacy.html')} />
       <LinkRow t="Support & contact" onPress={() => Linking.openURL('https://backyard-spades-production.up.railway.app/support.html')} />

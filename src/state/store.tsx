@@ -14,19 +14,16 @@ import React, {
 import { DEV_COINS, DEV_UNLOCK_ALL } from '../constants/devmode';
 import {
   GO_ZERO_WIN_COINS_BONUS,
-  GO_ZERO_WIN_XP_BONUS,
   LOSS_COINS,
-  LOSS_XP,
   PARTNERS,
   STARTER_COINS,
-  WIN_XP,
   partnerById,
   rankForXp,
   type PartnerDef,
+  xpForGame,
   xpForRank,
   currentPartnerId,
-  freePartnersAtRank,
-  ownedAtRank,
+  ownedWithFreeAtRank,
 } from '../constants/partners';
 import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
@@ -45,8 +42,9 @@ import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constant
 import { DEFAULT_HOUSE_RULES, mergeHouseRules, type HouseRules } from '../constants/houseRules';
 import { difficultyForExperience, type ExperienceLevel } from '../constants/experience';
 import {
+  claimSurveyReward,
   recordSurveyAsk,
-  recordSurveyDone,
+  recordSurveySkipped,
   type SurveyAnswers,
   type SurveyState,
 } from '../constants/survey';
@@ -54,10 +52,13 @@ import {
   EMPTY_SURVEY_STORE,
   flushSurveyQueue,
   loadSurveyStore,
+  queueSurveyCompletion,
   saveSurveyStore,
-  submitSurvey,
   type SurveyStore,
 } from '../services/surveySubmit';
+import { flushSuggestionQueue } from '../services/suggestionSubmit';
+import { claimShareReward, shareRewardDay, type ShareOutcome } from '../services/shareResult';
+import { requestStoreReview, reviewPromptDecision } from '../services/reviewPrompt';
 import { createGame, type DealResult, type GameState } from '../engine/game';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -100,6 +101,18 @@ export interface Profile {
   shades: number;
   /** Partner currently picked (Home, Pick, Shed equip target). */
   picked: string;
+  /** Highest survey version whose completion Coins are in this balance.
+   *  Saved in the same profile record as the Coins, so the grant and its
+   *  marker can never split across a restart. */
+  surveyRewardVersion: number;
+  /** Local day (YYYY-MM-DD) the daily share Coins were last granted. */
+  lastShareRewardDate: string | null;
+  /** The one native store-review request has been made on this install. */
+  reviewPrompted: boolean;
+  /** A review request is owed but was deferred (survey prompt shared the
+   *  result screen, or the platform was unavailable). Retried after the
+   *  next finished game. */
+  reviewPending: boolean;
 }
 
 export const EMPTY_PROFILE: Profile = {
@@ -121,6 +134,10 @@ export const EMPTY_PROFILE: Profile = {
   clover: 0,
   shades: 0,
   picked: 'milo',
+  surveyRewardVersion: 0,
+  lastShareRewardDate: null,
+  reviewPrompted: false,
+  reviewPending: false,
 };
 
 /** Dev-only (Railway development env): every partner owned from the start
@@ -263,6 +280,15 @@ interface AppContextValue {
   spendShades: () => void;
   /** Add Coins (Coin Shop — mock purchases for now, no payment taken). */
   addCoins: (n: number) => void;
+  /** Pay today's share Coins after a completed share. Resolves to the
+   *  Coins actually granted (0 when cancelled, failed, or already paid
+   *  today); the balance and date stamp persist together. */
+  grantShareReward: (status: ShareOutcome) => Promise<number>;
+  /** After a finished game: request the native store-review sheet when
+   *  Rank 5 has been reached and this install has not been asked yet.
+   *  Defers (persisting reviewPending) when the survey prompt shared the
+   *  result screen. Never offers anything for reviewing. */
+  maybeRequestReview: (input: { rankBefore: number; rankAfter: number; surveyPromptShown: boolean }) => Promise<void>;
   /** Dev-only: jump to a rank for testing (Settings → Development).
    *  No-op in production. Sets XP to the start of that rank. */
   setRank: (rank: number) => void;
@@ -273,8 +299,10 @@ interface AppContextValue {
   recordSurveyPromptShown: () => void;
   /** Survey closed without finishing: prompts end for this version. */
   skipSurvey: () => void;
-  /** Survey finished: queue the response for delivery and end prompts. */
-  finishSurvey: (answers: SurveyAnswers) => void;
+  /** Survey finished: queue the response for delivery, end prompts, and
+   *  grant the one-time completion Coins. Resolves ok=false when the
+   *  on-device queue write did not stick (nothing was recorded or paid). */
+  finishSurvey: (answers: SurveyAnswers) => Promise<{ ok: boolean; rewardGranted: boolean; coins: number }>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -328,6 +356,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     surveyRef.current = surveyStore;
   });
 
+  /** Persist a profile and only then show it: reward grants use this so a
+   *  "+Coins" claim is never made for a balance that did not stick. */
+  const persistProfileStrict = useCallback(async (p: Profile): Promise<boolean> => {
+    try {
+      await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+    } catch {
+      return false;
+    }
+    profileRef.current = p;
+    setProfile(p);
+    return true;
+  }, []);
+
+  /** Pay the survey completion Coins if this survey store is due them.
+   *  Coins and the profile reward marker persist in one profile write;
+   *  the survey flag is repaired afterwards, so a crash between the two
+   *  writes can neither double-pay nor lose a due reward. */
+  const applySurveyReward = useCallback(
+    async (storeIn: SurveyStore): Promise<{ store: SurveyStore; grantedNow: boolean; coins: number }> => {
+      const p = profileRef.current;
+      const claim = claimSurveyReward(storeIn.state, p.surveyRewardVersion ?? 0);
+      if (claim.coins > 0) {
+        const ok = await persistProfileStrict({
+          ...p,
+          coins: p.coins + claim.coins,
+          surveyRewardVersion: claim.profileRewardVersion,
+        });
+        if (!ok) return { store: storeIn, grantedNow: false, coins: 0 };
+      }
+      const nextStore: SurveyStore = { ...storeIn, state: claim.state };
+      if (claim.state !== storeIn.state) {
+        await saveSurveyStore(nextStore);
+        surveyRef.current = nextStore;
+        setSurveyStore(nextStore);
+      }
+      return { store: nextStore, grantedNow: claim.grantedNow, coins: claim.grantedNow ? claim.coins : 0 };
+    },
+    [persistProfileStrict],
+  );
+
   useEffect(() => {
     (async () => {
       const [p, s, sv] = await Promise.all([
@@ -335,6 +403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getJSON<Settings>(SETTINGS_KEY),
         loadSurveyStore(),
       ]);
+      let loadedProfile: Profile = INITIAL_PROFILE;
       if (p) {
         // New cast (Dec 2026): move anything saved under an old partner id
         // (Uncle Dre, Marcus, ...) over to the character who took that slot.
@@ -363,15 +432,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         for (const [id, t] of Object.entries(p.gamesWithPartner ?? {})) {
           if (!partnerStats[id]) partnerStats[id] = seedPartnerStats(t.played, t.won);
         }
-        // Owned partners must fit your rank (Clover, the old starter's slot,
-        // is rank-locked). Anything pointing at a partner you no longer have
-        // falls back: picked -> the starter, favourite cleared, their
-        // equipped item back in the Shed.
+        // Free partners join at their rank; partners already owned stay
+        // owned even if a curve change drops the rank (buying checks rank
+        // at purchase time). Anything pointing at a partner you do not
+        // have falls back: picked -> the starter, favourite cleared,
+        // their equipped item back in the Shed.
         const owned = DEV_UNLOCK_ALL
           ? ALL_PARTNER_IDS
-          : ownedAtRank(Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])), rankForXp(p.xp ?? 0));
+          : ownedWithFreeAtRank(p.owned ?? [], rankForXp(p.xp ?? 0));
         const equipOwned = Object.fromEntries(Object.entries(equip).filter(([id]) => owned.includes(id)));
-        setProfile({
+        loadedProfile = {
           ...EMPTY_PROFILE,
           ...p,
           items,
@@ -387,17 +457,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // plus the bottomless balance.
           owned,
           coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
-        });
+        };
       }
       if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
+      setProfile(loadedProfile);
+      profileRef.current = loadedProfile;
+      surveyRef.current = sv;
       setSurveyStore(sv);
+      // Pay a survey reward left pending by a previous launch (survey
+      // finished and queued, app closed before the grant landed).
+      const claimed = await applySurveyReward(sv);
+      surveyRef.current = claimed.store;
+      setSurveyStore(claimed.store);
       setLoaded(true);
+      // Deliver any suggestions queued on a previous launch.
+      void flushSuggestionQueue().catch(() => undefined);
       // Deliver any survey responses queued on a previous launch.
       void flushSurveyQueue()
-        .then(setSurveyStore)
+        .then(async (flushed) => {
+          const final = await applySurveyReward(flushed);
+          surveyRef.current = final.store;
+          setSurveyStore(final.store);
+        })
         .catch(() => undefined);
     })();
-  }, []);
+  }, [applySurveyReward]);
 
   const saveProfile = useCallback((p: Profile) => {
     setProfile(p);
@@ -447,7 +531,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rankBefore = rankForXp(p.xp);
       const won = g.winner === 'us';
       const goZeroBonus = won && g.playerWentZeroClean;
-      const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
+      const xpEarned = xpForGame(g.difficulty, won, goZeroBonus);
       const winCoins = difficultyDef(g.difficulty).winCoins;
       // Chemistry: fold the game into this partner's record. The Best
       // Friend bonus uses the level the game started at.
@@ -639,6 +723,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [saveProfile],
   );
 
+  const grantShareReward = useCallback(
+    async (status: ShareOutcome): Promise<number> => {
+      const p = profileRef.current;
+      const claim = claimShareReward(status, p.lastShareRewardDate ?? null, shareRewardDay(new Date()));
+      if (!claim.granted) return 0;
+      const ok = await persistProfileStrict({
+        ...p,
+        coins: p.coins + claim.coins,
+        lastShareRewardDate: claim.lastShareRewardDate,
+      });
+      return ok ? claim.coins : 0;
+    },
+    [persistProfileStrict],
+  );
+
+  const maybeRequestReview = useCallback(
+    async (input: { rankBefore: number; rankAfter: number; surveyPromptShown: boolean }): Promise<void> => {
+      const p = profileRef.current;
+      const decision = reviewPromptDecision({
+        rankBefore: input.rankBefore,
+        rankAfter: input.rankAfter,
+        reviewPrompted: p.reviewPrompted ?? false,
+        surveyPromptShown: input.surveyPromptShown,
+      });
+      if (decision === 'none') return;
+      if (decision === 'defer') {
+        if (!p.reviewPending) saveProfile({ ...p, reviewPending: true });
+        return;
+      }
+      const outcome = await requestStoreReview();
+      const cur = profileRef.current;
+      if (outcome.markPrompted) {
+        // The one request is spent, whether or not the platform chose to
+        // display its sheet under its own quotas.
+        await persistProfileStrict({ ...cur, reviewPrompted: true, reviewPending: false });
+      } else if (!cur.reviewPending) {
+        // Platform unavailable (or web): stay pending, retry next game.
+        saveProfile({ ...cur, reviewPending: true });
+      }
+    },
+    [persistProfileStrict, saveProfile],
+  );
+
   const spendMirror = useCallback(() => {
     const p = profileRef.current;
     if (p.mirror > 0) saveProfile({ ...p, mirror: p.mirror - 1 });
@@ -685,28 +812,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const skipSurvey = useCallback(() => {
     const cur = surveyRef.current;
-    saveSurvey({ ...cur, state: recordSurveyDone(cur.state) });
+    saveSurvey({ ...cur, state: recordSurveySkipped(cur.state) });
   }, [saveSurvey]);
 
-  const finishSurvey = useCallback((answers: SurveyAnswers) => {
-    const p = profileRef.current;
-    const s = settingsRef.current;
-    void submitSurvey(answers, {
-      rank: rankForXp(p.xp),
-      gamesPlayed: p.gamesPlayed,
-      wins: p.wins,
-      gamesWithPartner: p.gamesWithPartner,
-      chemistryByPartner: Object.fromEntries(Object.entries(p.partnerStats).map(([id, r]) => [id, r.chemistry])),
-      difficulty: s.difficulty,
-      gameLength: s.gameLength,
-      houseRules: s.houseRules,
-    })
-      .then((next) => {
-        surveyRef.current = next;
-        setSurveyStore(next);
-      })
-      .catch(() => undefined);
-  }, []);
+  const finishSurvey = useCallback(
+    async (answers: SurveyAnswers): Promise<{ ok: boolean; rewardGranted: boolean; coins: number }> => {
+      const p = profileRef.current;
+      const s = settingsRef.current;
+      const queued = await queueSurveyCompletion(answers, {
+        rank: rankForXp(p.xp),
+        gamesPlayed: p.gamesPlayed,
+        wins: p.wins,
+        gamesWithPartner: p.gamesWithPartner,
+        chemistryByPartner: Object.fromEntries(Object.entries(p.partnerStats).map(([id, r]) => [id, r.chemistry])),
+        difficulty: s.difficulty,
+        gameLength: s.gameLength,
+        houseRules: s.houseRules,
+      });
+      if (!queued) return { ok: false, rewardGranted: false, coins: 0 };
+      surveyRef.current = queued;
+      setSurveyStore(queued);
+      // The reward pays on the queued completion, matching how completion
+      // itself is recorded; network delivery happens after and cannot
+      // change the grant.
+      const claimed = await applySurveyReward(queued);
+      void flushSurveyQueue()
+        .then(async (flushed) => {
+          const final = await applySurveyReward(flushed);
+          surveyRef.current = final.store;
+          setSurveyStore(final.store);
+        })
+        .catch(() => undefined);
+      return { ok: true, rewardGranted: claimed.grantedNow, coins: claimed.coins };
+    },
+    [applySurveyReward],
+  );
 
   const resetAll = useCallback(() => {
     saveProfile(INITIAL_PROFILE);
@@ -744,6 +884,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       spendClover,
       spendShades,
       addCoins,
+      grantShareReward,
+      maybeRequestReview,
       setRank,
       setPicked,
       surveyState: surveyStore.state,
@@ -751,7 +893,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, setRank, setPicked, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -11,7 +11,7 @@ import {
   setPlayerPromise,
   YOU,
 } from '../game';
-import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, LOSS_COINS, LOSS_XP, WIN_XP, rankForXp } from '../../constants/partners';
+import { GO_ZERO_WIN_COINS_BONUS, LOSS_COINS, rankForXp, xpForGame } from '../../constants/partners';
 import { difficultyDef } from '../../constants/difficulty';
 
 describe('scripted playthrough with Biscuit', () => {
@@ -49,7 +49,7 @@ describe('scripted playthrough with Biscuit', () => {
 
     const won = g.winner === 'us';
     const goZeroBonus = won && g.playerWentZeroClean;
-    const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
+    const xpEarned = xpForGame(g.difficulty, won, goZeroBonus);
     const WIN_COINS = difficultyDef(g.difficulty).winCoins; // Normal: 30
     const coinsEarned = (won ? WIN_COINS : LOSS_COINS) + (goZeroBonus ? GO_ZERO_WIN_COINS_BONUS : 0);
     // A fresh player starts at Rank 1; one win takes them to Rank 2.

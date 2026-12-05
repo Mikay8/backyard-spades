@@ -59,7 +59,7 @@ const HRow: React.FC<{ l: string; r: string; ok?: boolean }> = ({ l, r, ok }) =>
         <T size={12} style={{ flex: 1 }}>
           {l}
         </T>
-        <T x size={14} color={ok ? pal.ok : pal.bad}>
+        <T x size={14} color={ok ? pal.ok : pal.bad} style={{ flexShrink: 1, maxWidth: '45%', textAlign: 'right' }}>
           {r}
         </T>
       </View>
@@ -335,8 +335,8 @@ export default function HowToPlay() {
       <HP n={9} title="Rank and Coins" color="#8a6a1a">
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[
-            ['Win', '+100 XP', '+20 to +60', pal.ok],
-            ['Lose', '+25 XP', '+5', pal.bad],
+            ['Win', '+75 to +150 XP', '+20 to +60', pal.ok],
+            ['Lose', '+20 to +40 XP', '+5', pal.bad],
             ['Zero, won none', '+50 XP', '+10', COLORS.ink],
           ].map(([h, xp, coins, col]) => (
             <View key={h} style={{ flex: 1, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, padding: 6, backgroundColor: '#fffdf5', alignItems: 'center' }}>
@@ -351,12 +351,12 @@ export default function HowToPlay() {
             </View>
           ))}
         </View>
-        <T size={12}>Every 100 XP is a new rank. Coins buy partners and items. You earn them by playing, or tap your Coins on Home to visit the Coin Shop.</T>
+        <T size={12}>XP raises your rank, and each rank takes more XP than the last. Harder games pay more XP and more Coins. Coins buy partners and items: you earn them by playing, or tap your Coins on Home to visit the Coin Shop.</T>
         <T x size={13}>Difficulty</T>
         <T size={12}>The other side plays better as you rank up, and harder wins pay more. You can choose a harder level in Settings, never an easier one.</T>
         <View>
           {DIFFICULTIES.map((d) => (
-            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank}) — ${d.blurb}`} r={`+${d.winCoins}`} ok />
+            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank}) — ${d.blurb}`} r={`Win +${d.winCoins} Coins · +${d.winXp} XP`} ok />
           ))}
         </View>
       </HP>

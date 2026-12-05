@@ -11,7 +11,7 @@ import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
-import { PARTNERS, partnerById, xpIntoRank } from '../constants/partners';
+import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
 import { ITEMS } from '../constants/items';
 import { useApp } from '../state/store';
 
@@ -53,7 +53,7 @@ export default function Home() {
           <T x size={13}>
             {rankLine(rank, profile.xp)}
           </T>
-          <Bar pct={xpIntoRank(profile.xp)} style={{ marginTop: 6 }} />
+          <Bar pct={xpProgressPct(profile.xp)} style={{ marginTop: 6 }} />
         </Pressable>
         <Pressable
           onPress={() => router.push('/coins')}

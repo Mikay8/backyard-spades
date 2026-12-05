@@ -6,10 +6,14 @@
 import React, { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { BtnP, Header, LinkBtn, Panel, Screen, SuitImg, T, usePalette } from '../components/ui';
+import { BtnP, Header, LinkBtn, Panel, Screen, SuitImg, T, Toast, coinsText, usePalette } from '../components/ui';
 import {
   SURVEY_QUESTIONS,
+  SURVEY_REWARD_COINS,
+  SURVEY_REWARD_LINE,
   SURVEY_TEXT_MAX,
+  surveyCompleted,
+  surveyRewardAvailable,
   toggleSurveyPick,
   type SurveyAnswers,
   type SurveyQuestion,
@@ -84,11 +88,20 @@ const OptionCard: React.FC<{ label: string; selected: boolean; multi?: boolean; 
 );
 
 export default function Survey() {
-  const { finishSurvey, skipSurvey } = useApp();
+  const { profile, surveyState, finishSurvey, skipSurvey } = useApp();
   // -1 = intro, 0..TOTAL-1 = questions, TOTAL = thanks.
   const [step, setStep] = useState(-1);
   const [answers, setAnswers] = useState<SurveyAnswers>({});
   const [text, setText] = useState('');
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState(false);
+  const [rewardCoins, setRewardCoins] = useState(0);
+  const rewardAvailable = surveyRewardAvailable(surveyState, profile.surveyRewardVersion ?? 0);
+  // Arriving with this survey version already finished (Settings/Coin Shop
+  // done rows): show the thank-you state, never the questions again, so a
+  // second submission cannot happen. Finishing during this visit is not
+  // affected: completedAtEntry is settled once on mount.
+  const [completedAtEntry] = useState(() => surveyCompleted(surveyState));
 
   const question: SurveyQuestion | undefined = SURVEY_QUESTIONS[step];
   const isText = !!question?.textInput;
@@ -106,8 +119,17 @@ export default function Survey() {
     goBack('/');
   };
 
-  const finish = (final: SurveyAnswers) => {
-    finishSurvey(final);
+  const finish = async (final: SurveyAnswers) => {
+    if (finishing) return;
+    setFinishing(true);
+    setFinishError(false);
+    const res = await finishSurvey(final);
+    setFinishing(false);
+    if (!res.ok) {
+      setFinishError(true);
+      return;
+    }
+    setRewardCoins(res.rewardGranted ? res.coins : 0);
     setStep(TOTAL);
   };
 
@@ -120,7 +142,7 @@ export default function Survey() {
     const final: SurveyAnswers = { ...answers };
     const trimmed = text.trim();
     if (trimmed) final.q10_change_text = trimmed;
-    finish(final);
+    void finish(final);
   };
 
   const skipQuestion = () => {
@@ -129,7 +151,7 @@ export default function Survey() {
     delete cleared[question.key];
     setAnswers(cleared);
     if (step < TOTAL - 1) setStep(step + 1);
-    else finish(cleared);
+    else void finish(cleared);
   };
 
   const back = () => {
@@ -137,9 +159,48 @@ export default function Survey() {
     else setStep(step - 1);
   };
 
+  if (completedAtEntry) {
+    return (
+      <Screen scroll={false} header={<Header title="ALL DONE" titleSize={12} onBack={() => goBack('/')} icon="close" iconRight />}>
+        <View style={{ flex: 1, paddingHorizontal: 16, alignItems: 'center', paddingTop: 24 }} testID="survey-done-state">
+          <SuitImg suit="H" size={44} />
+          <T x size={20} center style={{ marginTop: 14 }}>
+            Survey done ✓
+          </T>
+          <T size={14} center style={{ marginTop: 8 }}>
+            Thanks, your answers help decide what the crew learns next.
+          </T>
+          {rewardAvailable ? (
+            <Panel style={{ padding: 14, marginTop: 18, alignSelf: 'stretch' }}>
+              <T size={14} center>
+                Thanks for answering. Back to the table?
+              </T>
+            </Panel>
+          ) : (
+            <Panel style={{ padding: 14, marginTop: 18, alignSelf: 'stretch', backgroundColor: COLORS.sun }}>
+              <T x size={14} center>
+                Your {SURVEY_REWARD_COINS} Coins are already added.
+              </T>
+              <T size={13} center style={{ marginTop: 4 }}>
+                You have {coinsText(profile.coins)} Coins.
+              </T>
+            </Panel>
+          )}
+          <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
+            <BtnP label="BACK TO THE GAME" onPress={() => goBack('/')} testID="survey-back-to-game" />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   if (step >= TOTAL) {
     return (
-      <Screen scroll={false} header={<Header title="ALL DONE" titleSize={12} />}>
+      <Screen
+        scroll={false}
+        header={<Header title="ALL DONE" titleSize={12} />}
+        overlay={rewardCoins > 0 ? <Toast text={`+${rewardCoins} Coins`} /> : null}
+      >
         <View style={{ flex: 1, paddingHorizontal: 16, alignItems: 'center', paddingTop: 24 }}>
           <SuitImg suit="H" size={44} />
           <T x size={20} center style={{ marginTop: 14 }}>
@@ -148,6 +209,16 @@ export default function Survey() {
           <T size={14} center style={{ marginTop: 8 }}>
             Your answers help decide what the crew learns next. Back to the table?
           </T>
+          {rewardCoins > 0 ? (
+            <Panel style={{ padding: 14, marginTop: 18, alignSelf: 'stretch', backgroundColor: COLORS.sun }}>
+              <T x size={16} center>
+                +{rewardCoins} Coins added
+              </T>
+              <T size={13} center style={{ marginTop: 4 }}>
+                You now have {coinsText(profile.coins)} Coins.
+              </T>
+            </Panel>
+          ) : null}
           <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
             <BtnP label="BACK TO THE GAME" onPress={() => goBack('/')} testID="survey-back-to-game" />
           </View>
@@ -179,6 +250,17 @@ export default function Survey() {
           <Panel style={{ padding: 14, marginTop: 18, alignSelf: 'stretch' }}>
             <T size={14}>Anonymous — we can&apos;t tell who you are, and it never affects your game.</T>
           </Panel>
+          {rewardAvailable ? (
+            <Panel style={{ padding: 14, marginTop: 12, alignSelf: 'stretch', backgroundColor: COLORS.sun }}>
+              <T x size={14} center>
+                {SURVEY_REWARD_LINE}
+              </T>
+            </Panel>
+          ) : (
+            <T size={12} center style={{ marginTop: 12 }}>
+              The {SURVEY_REWARD_COINS}-Coin thank-you is once per survey.
+            </T>
+          )}
         </View>
       </Screen>
     );
@@ -218,7 +300,12 @@ export default function Survey() {
       }
       footer={
         <>
-          <BtnP label={step === TOTAL - 1 ? 'SEND MY ANSWERS' : 'NEXT'} size={12} disabled={!answered} onPress={next} testID="survey-next" />
+          {finishError ? (
+            <T size={13} center>
+              We could not save your answers on this device. Please try sending again.
+            </T>
+          ) : null}
+          <BtnP label={step === TOTAL - 1 ? 'SEND MY ANSWERS' : 'NEXT'} size={12} disabled={!answered || finishing} onPress={next} testID="survey-next" />
           <LinkBtn label={isText ? 'Skip the writing' : 'Skip this one'} onPress={skipQuestion} />
         </>
       }
