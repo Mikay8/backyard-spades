@@ -3,7 +3,7 @@
 // Coins + XP, unlock card, Play Again / Home / Share sheet.
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
@@ -13,6 +13,7 @@ import { partnerById, xpIntoRank } from '../constants/partners';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
+import { shareResultText } from '../services/shareResult';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -79,15 +80,16 @@ export default function Result() {
   const missedBy = lastDeal ? Math.max(0, lastDeal.usPromise - lastDeal.usWon) : 0;
 
   const doShare = async () => {
-    try {
-      const nav = (globalThis as unknown as { navigator?: { share?: (d: { text: string }) => Promise<void>; clipboard?: { writeText: (t: string) => Promise<void> } } }).navigator;
-      if (nav?.share) await nav.share({ text: shareText });
-      else if (nav?.clipboard) await nav.clipboard.writeText(shareText);
-      setToast('Copied');
-    } catch {
-      setToast('Couldn’t share — copy the text instead');
-    }
+    // Close our sheet first: on iOS the system share sheet cannot present
+    // cleanly over a Modal that is still up, so native waits out the
+    // slide-down before presenting. Toasts stay honest: "Copied" only
+    // when text really reached the clipboard, silence when the player
+    // shared or cancelled.
     setShare(false);
+    if (Platform.OS !== 'web') await new Promise((resolve) => setTimeout(resolve, 350));
+    const { status } = await shareResultText(shareText);
+    if (status === 'copied') setToast('Copied');
+    else if (status === 'failed') setToast('Couldn’t share — copy the text instead');
     setTimeout(() => setToast(null), 1600);
   };
 
