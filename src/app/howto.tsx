@@ -59,7 +59,7 @@ const HRow: React.FC<{ l: string; r: string; ok?: boolean }> = ({ l, r, ok }) =>
         <T size={12} style={{ flex: 1 }}>
           {l}
         </T>
-        <T x size={14} color={ok ? pal.ok : pal.bad}>
+        <T x size={14} color={ok ? pal.ok : pal.bad} style={{ flexShrink: 1, maxWidth: '45%', textAlign: 'right' }}>
           {r}
         </T>
       </View>

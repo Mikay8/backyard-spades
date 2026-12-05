@@ -17,7 +17,7 @@ describe('earnCoinRows', () => {
     expect(rows[1].reward).toBe(`+${GO_ZERO_WIN_COINS_BONUS} Coins bonus`);
     expect(rows[2].reward).toBe(`+${SURVEY_REWARD_COINS} Coins`);
     expect(rows[2].action).toBe('survey');
-    expect(rows[3].reward).toBe(`+${SHARE_REWARD_COINS} Coins, once a day`);
+    expect(rows[3].reward).toBe(`+${SHARE_REWARD_COINS} Coins daily`);
     expect(rows[3].action).toBe('share');
   });
 

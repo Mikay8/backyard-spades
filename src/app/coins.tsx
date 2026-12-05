@@ -51,13 +51,18 @@ const EarnRowView: React.FC<{ row: EarnRow; onPress?: () => void }> = ({ row, on
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 8,
         padding: 12,
         ...(row.done ? { backgroundColor: DONE_BG } : null),
       }}
     >
       {row.done ? <DoneCheck /> : <Coin size={30} />}
-      <View style={{ flex: 1 }}>
+      {/* Label and reward split the row by flex share with minWidth 0,
+          so the pixel-font reward wraps inside its own column instead
+          of squeezing the label to one letter per line (RN Text does
+          not shrink by default, so an unbounded reward takes its full
+          intrinsic width first). */}
+      <View style={{ flex: 1.15, minWidth: 0 }}>
         <T x size={15} color={row.done ? MUTED_TEXT : undefined}>
           {row.title}
         </T>
@@ -67,9 +72,11 @@ const EarnRowView: React.FC<{ row: EarnRow; onPress?: () => void }> = ({ row, on
           </T>
         ) : null}
       </View>
-      <T px size={12} color={row.done ? MUTED_TEXT : undefined}>
-        {row.reward}
-      </T>
+      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+        <T px size={10} color={row.done ? MUTED_TEXT : undefined} style={{ textAlign: 'right' }}>
+          {row.reward}
+        </T>
+      </View>
     </Panel>
   );
   if (!onPress) return body;
