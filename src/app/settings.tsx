@@ -242,7 +242,7 @@ const DifficultyPicker: React.FC = () => {
             disabled={locked}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, disabled: locked }}
-            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins${locked ? ', below your rank' : ''}`}
+            accessibilityLabel={`${d.name}, win ${d.winCoins} Coins and ${d.winXp} XP${locked ? ', below your rank' : ''}`}
             style={{
               borderWidth: 3,
               borderColor: COLORS.ink,
@@ -264,16 +264,19 @@ const DifficultyPicker: React.FC = () => {
               </T>
               <T size={12}>{locked ? `Below your rank — you're past ${d.name}.` : d.blurb}</T>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Coin size={16} />
-              <T x size={13}>
-                +{d.winCoins}
-              </T>
+            <View style={{ alignItems: 'flex-end', gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Coin size={16} />
+                <T x size={13}>
+                  +{d.winCoins}
+                </T>
+              </View>
+              <T size={11}>+{d.winXp} XP</T>
             </View>
           </Pressable>
         );
       })}
-      <T size={12}>Coins shown are for a win. A loss pays 5 at any level.</T>
+      <T size={12}>Coins and XP shown are for a win. A loss pays 5 Coins and less XP.</T>
     </View>
   );
 };

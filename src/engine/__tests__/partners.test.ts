@@ -1,5 +1,6 @@
 // Partners + rank + Coins — brief §§9–10 (exact).
-import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForRank, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank, ownedAtRank } from '../../constants/partners';
+import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForGame, xpForRank, xpProgressPct, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank, ownedWithFreeAtRank } from '../../constants/partners';
+import { difficultyDef, minDifficultyForRank } from '../../constants/difficulty';
 import { CAST, pickOpponents } from '../../constants/cast';
 
 describe('partners', () => {
@@ -63,28 +64,87 @@ describe('partner styles — personality stat bars', () => {
   });
 });
 
-describe('rank math — brief §10', () => {
-  it('Rank = 1 + floor(XP / 100)', () => {
+describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
+  it('xpForRank pins the Steady curve (step k→k+1 costs 100 + (k-1)*50)', () => {
+    expect(xpForRank(1)).toBe(0);
+    expect(xpForRank(2)).toBe(100);
+    expect(xpForRank(5)).toBe(700);
+    expect(xpForRank(10)).toBe(2700);
+    expect(xpForRank(15)).toBe(5950);
+    expect(xpForRank(20)).toBe(10450);
+    expect(xpForRank(0)).toBe(0);
+    expect(xpForRank(99)).toBe(10450);
+  });
+  it('rankForXp inverts the curve at the boundaries', () => {
     expect(rankForXp(0)).toBe(1);
     expect(rankForXp(99)).toBe(1);
     expect(rankForXp(100)).toBe(2);
-    expect(rankForXp(199)).toBe(2);
-    expect(rankForXp(200)).toBe(3);
-    expect(rankForXp(1400)).toBe(15);
+    expect(rankForXp(699)).toBe(4);
+    expect(rankForXp(700)).toBe(5);
+    expect(rankForXp(2699)).toBe(9);
+    expect(rankForXp(2700)).toBe(10);
+    expect(rankForXp(10449)).toBe(19);
+    expect(rankForXp(10450)).toBe(20);
+    expect(rankForXp(999999)).toBe(20);
+    expect(rankForXp(xpForRank(10))).toBe(10);
   });
-  it('XP to next rank', () => {
+  it('the curve is monotonic and each step costs more than the last', () => {
+    let prevStep = 0;
+    for (let r = 1; r < 20; r += 1) {
+      const step = xpForRank(r + 1) - xpForRank(r);
+      expect(step).toBe(100 + (r - 1) * 50);
+      expect(step).toBeGreaterThan(prevStep);
+      prevStep = step;
+    }
+  });
+  it('XP to next rank and progress percent follow the curve', () => {
     expect(xpToNextRank(0)).toBe(100);
     expect(xpToNextRank(40)).toBe(60);
-    expect(xpToNextRank(100)).toBe(100);
+    expect(xpToNextRank(100)).toBe(150);
+    expect(xpToNextRank(700)).toBe(300);
+    expect(xpToNextRank(10450)).toBe(0);
+    expect(xpProgressPct(0)).toBe(0);
+    expect(xpProgressPct(50)).toBe(50);
+    expect(xpProgressPct(175)).toBe(50);
+    expect(xpProgressPct(10450)).toBe(100);
   });
-  it('xpForRank is the inverse of rankForXp (dev rank chooser)', () => {
-    expect(xpForRank(1)).toBe(0);
-    expect(xpForRank(5)).toBe(400);
-    expect(xpForRank(15)).toBe(1400);
-    expect(rankForXp(xpForRank(10))).toBe(10);
-    expect(xpForRank(0)).toBe(0);
-    expect(xpForRank(20)).toBe(1900);
-    expect(xpForRank(99)).toBe(1900);
+  it('XP awards scale with the difficulty played', () => {
+    expect(xpForGame('easy', true, false)).toBe(75);
+    expect(xpForGame('normal', true, false)).toBe(100);
+    expect(xpForGame('hard', true, false)).toBe(125);
+    expect(xpForGame('expert', true, false)).toBe(150);
+    expect(xpForGame('easy', false, false)).toBe(20);
+    expect(xpForGame('normal', false, false)).toBe(25);
+    expect(xpForGame('hard', false, false)).toBe(30);
+    expect(xpForGame('expert', false, false)).toBe(40);
+  });
+  it('go-zero win bonus adds 50 on top of the difficulty win value', () => {
+    expect(xpForGame('easy', true, true)).toBe(125);
+    expect(xpForGame('expert', true, true)).toBe(200);
+    expect(xpForGame('hard', false, true)).toBe(80);
+  });
+  it('pacing: games to key ranks at 60% wins on floor difficulty', () => {
+    const avgXp = (rank: number) => {
+      const d = difficultyDef(minDifficultyForRank(rank));
+      return 0.6 * d.winXp + 0.4 * d.lossXp;
+    };
+    const reachedAt: Record<number, number> = {};
+    let xp = 0;
+    let games = 0;
+    while (rankForXp(xp) < 20 && games < 1000) {
+      xp += avgXp(rankForXp(xp));
+      games += 1;
+      const r = rankForXp(xp);
+      if ([5, 10, 15, 20].includes(r) && reachedAt[r] === undefined) reachedAt[r] = games;
+    }
+    expect(reachedAt[5]).toBeGreaterThanOrEqual(12);
+    expect(reachedAt[5]).toBeLessThanOrEqual(15);
+    expect(reachedAt[10]).toBeGreaterThanOrEqual(40);
+    expect(reachedAt[10]).toBeLessThanOrEqual(45);
+    expect(reachedAt[15]).toBeGreaterThanOrEqual(76);
+    expect(reachedAt[15]).toBeLessThanOrEqual(84);
+    expect(reachedAt[20]).toBeGreaterThanOrEqual(118);
+    expect(reachedAt[20]).toBeLessThanOrEqual(126);
   });
   it('starter Coins are exactly enough for the first locked partner', () => {
     expect(STARTER_COINS).toBe(25);
@@ -92,16 +152,18 @@ describe('rank math — brief §10', () => {
   it('rank advantages cover ranks 2/3/5/8/10/12/15/20', () => {
     expect(RANK_ADVANTAGES.map((a) => a.rank)).toEqual([2, 3, 5, 8, 10, 12, 15, 20]);
   });
-  it('brief §10 worked example: win then loss', () => {
-    // Win: +100 XP (Rank 2), +20 Coins (45). Loss: +25 XP (125, still Rank 2), +5 Coins (50).
+  it('worked example: Normal win then loss', () => {
+    // Normal win: +100 XP (Rank 2), +30 Coins (55). Normal loss: +25 XP (125, still Rank 2), +5 Coins (60).
     let xp = 0;
     let coins = STARTER_COINS;
-    xp += 100; coins += 20;
+    xp += xpForGame('normal', true, false); coins += 30;
     expect(rankForXp(xp)).toBe(2);
-    expect(coins).toBe(45);
-    xp += 25; coins += 5;
+    expect(coins).toBe(55);
+    xp += xpForGame('normal', false, false); coins += 5;
     expect(rankForXp(xp)).toBe(2);
-    expect(coins).toBe(50);
+    expect(coins).toBe(60);
+    // One Easy win alone no longer ranks you up.
+    expect(rankForXp(xpForGame('easy', true, false))).toBe(1);
   });
 });
 
@@ -135,14 +197,19 @@ describe('new cast migration', () => {
     expect(stats.hazel).toEqual({ chemistry: 40, games: 5 });
     expect(stats.grandma).toBeUndefined();
   });
-  it('Clover is rank-locked even for saves that owned the old starter (Mikayla)', () => {
+  it('owned partners stay owned when a curve change drops the rank', () => {
+    // Bought at old-curve rank 10 (900 XP); new curve puts 900 XP at rank 5.
+    // Ownership must survive: buying checks rank, owning does not.
+    expect(rankForXp(900)).toBe(5);
+    expect(ownedWithFreeAtRank(['milo', 'inkwell'], rankForXp(900))).toEqual(
+      expect.arrayContaining(['milo', 'biscuit', 'inkwell']),
+    );
+    // Free partners still join at their rank.
+    expect(ownedWithFreeAtRank(['milo'], 1)).toEqual(['milo']);
+    expect(ownedWithFreeAtRank(['milo'], 2)).toEqual(['milo', 'biscuit']);
+    // Legacy-remapped ids are preserved as owned (no revocation path).
     const owned = ['milo', ...['mikayla', 'grandma'].map(currentPartnerId)];
-    expect(owned).toEqual(['milo', 'clover', 'biscuit']);
-    expect(ownedAtRank(owned, 2)).toEqual(['milo', 'biscuit']);
-    expect(ownedAtRank(owned, 7)).toEqual(['milo', 'biscuit']);
-    expect(ownedAtRank(owned, 8)).toEqual(['milo', 'clover', 'biscuit']);
-    // Partners bought at rank are untouched.
-    expect(ownedAtRank(['milo', 'rocco', 'pip'], 5)).toEqual(['milo', 'rocco', 'pip']);
+    expect(ownedWithFreeAtRank(owned, 2)).toEqual(expect.arrayContaining(['milo', 'clover', 'biscuit']));
   });
 });
 

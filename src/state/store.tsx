@@ -14,19 +14,16 @@ import React, {
 import { DEV_COINS, DEV_UNLOCK_ALL } from '../constants/devmode';
 import {
   GO_ZERO_WIN_COINS_BONUS,
-  GO_ZERO_WIN_XP_BONUS,
   LOSS_COINS,
-  LOSS_XP,
   PARTNERS,
   STARTER_COINS,
-  WIN_XP,
   partnerById,
   rankForXp,
   type PartnerDef,
+  xpForGame,
   xpForRank,
   currentPartnerId,
-  freePartnersAtRank,
-  ownedAtRank,
+  ownedWithFreeAtRank,
 } from '../constants/partners';
 import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
 import {
@@ -363,13 +360,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         for (const [id, t] of Object.entries(p.gamesWithPartner ?? {})) {
           if (!partnerStats[id]) partnerStats[id] = seedPartnerStats(t.played, t.won);
         }
-        // Owned partners must fit your rank (Clover, the old starter's slot,
-        // is rank-locked). Anything pointing at a partner you no longer have
-        // falls back: picked -> the starter, favourite cleared, their
-        // equipped item back in the Shed.
+        // Free partners join at their rank; partners already owned stay
+        // owned even if a curve change drops the rank (buying checks rank
+        // at purchase time). Anything pointing at a partner you do not
+        // have falls back: picked -> the starter, favourite cleared,
+        // their equipped item back in the Shed.
         const owned = DEV_UNLOCK_ALL
           ? ALL_PARTNER_IDS
-          : ownedAtRank(Array.from(new Set([...freePartnersAtRank(rankForXp(p.xp ?? 0)), ...(p.owned ?? [])])), rankForXp(p.xp ?? 0));
+          : ownedWithFreeAtRank(p.owned ?? [], rankForXp(p.xp ?? 0));
         const equipOwned = Object.fromEntries(Object.entries(equip).filter(([id]) => owned.includes(id)));
         setProfile({
           ...EMPTY_PROFILE,
@@ -447,7 +445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rankBefore = rankForXp(p.xp);
       const won = g.winner === 'us';
       const goZeroBonus = won && g.playerWentZeroClean;
-      const xpEarned = (won ? WIN_XP : LOSS_XP) + (goZeroBonus ? GO_ZERO_WIN_XP_BONUS : 0);
+      const xpEarned = xpForGame(g.difficulty, won, goZeroBonus);
       const winCoins = difficultyDef(g.difficulty).winCoins;
       // Chemistry: fold the game into this partner's record. The Best
       // Friend bonus uses the level the game started at.

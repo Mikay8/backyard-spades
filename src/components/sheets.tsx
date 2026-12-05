@@ -1,11 +1,12 @@
 // Shared bottom sheets — Rank details and Buy partner.
 import React from 'react';
 import { View } from 'react-native';
-import { PARTNERS, partnerById, xpIntoRank } from '../constants/partners';
+import { PARTNERS, partnerById, xpProgressPct, xpToNextRank } from '../constants/partners';
 import { useApp } from '../state/store';
 import { Avatar, Bar, BtnP, BtnS, Divider, IconBtn, Note, Sheet, T, coinsText } from './ui';
 
-export const rankLine = (rank: number, xp: number) => `Rank ${rank} — ${100 - xpIntoRank(xp)} XP to Rank ${rank + 1}`;
+export const rankLine = (rank: number, xp: number) =>
+  rank >= 20 ? `Rank ${rank} — top rank` : `Rank ${rank} — ${xpToNextRank(xp)} XP to Rank ${rank + 1}`;
 
 export const RankSheet: React.FC<{ visible: boolean; onClose: () => void }> = ({ visible, onClose }) => {
   const { profile, rank } = useApp();
@@ -20,7 +21,7 @@ export const RankSheet: React.FC<{ visible: boolean; onClose: () => void }> = ({
         </T>
         <IconBtn icon="close" label="Close" onPress={onClose} />
       </View>
-      <Bar pct={xpIntoRank(profile.xp)} label="XP toward next rank" />
+      <Bar pct={xpProgressPct(profile.xp)} label="XP toward next rank" />
       <T size={13}>{rankLine(rank, profile.xp)}</T>
       <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
         <T size={13}>
