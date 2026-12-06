@@ -195,6 +195,9 @@ export const PLAY_CHROME = {
   partner: 100,
   partnerShort: 84,
   partnerTiny: 64,
+  /** Phone game table ("Table A"): your partner as one slim bar. */
+  partnerBar: 62,
+  partnerBarTiny: 54,
   pills: 36,
   pillsTiny: 32,
   coach: 64,
@@ -212,6 +215,9 @@ export const PLAY_CHROME = {
   phoneTableMin: 84,
   tableSceneH: 252,
   tableSceneW: 390,
+  /** Tallest the phone table scene may grow (scene units) when it takes
+   *  the spare height ("Table A" big board). */
+  tableSceneMaxH: 340,
 } as const;
 
 export interface PlayBudgetInput {
@@ -237,6 +243,11 @@ export interface PlayBudgetInput {
   wideCoachFixed?: number;
   /** Wide path only: coach height inside the table reserve (game 64). */
   wideCoachReserved?: number;
+  /** Phone game table: your partner is the slim bar, not the tall row. */
+  slimPartner?: boolean;
+  /** Phone game table: the table grows taller (cropped art) to use spare
+   *  height instead of leaving it as beige spacers. */
+  tallTable?: boolean;
 }
 
 export interface PlayBudget {
@@ -248,6 +259,8 @@ export interface PlayBudget {
   tableH: number;
   /** Spare height placed above the table and again above the hand. */
   spacer: number;
+  /** Scene height in scene units (252 unless tallTable grew it). */
+  sceneH: number;
   /** Everything except the table and spacers. */
   chrome: number;
   /** Full column height including table and spacers. */
@@ -286,6 +299,7 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
       tableMaxH,
       tableH,
       spacer,
+      sceneH: PLAY_CHROME.tableSceneH,
       chrome: fixed - tableH,
       total,
       fits: total <= height,
@@ -300,7 +314,13 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
   }
 
   const topBarH = tiny || input.narrowTopBar ? PLAY_CHROME.topBarTiny : PLAY_CHROME.topBar;
-  const phonePartnerH = tiny ? PLAY_CHROME.partnerTiny : partnerH;
+  const phonePartnerH = input.slimPartner
+    ? tiny
+      ? PLAY_CHROME.partnerBarTiny
+      : PLAY_CHROME.partnerBar
+    : tiny
+      ? PLAY_CHROME.partnerTiny
+      : partnerH;
   const pillsH = input.pillsH ?? (tiny ? PLAY_CHROME.pillsTiny : PLAY_CHROME.pills);
   const coachH = input.coachH ?? (tiny ? PLAY_CHROME.coachTiny : PLAY_CHROME.coach);
   const youH = tiny ? PLAY_CHROME.youLineTiny : PLAY_CHROME.youLine;
@@ -308,7 +328,15 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
   const bottomPad = input.bottomPad ?? Math.max(tiny ? PLAY_CHROME.bottomInnerTiny : PLAY_CHROME.bottomInner, insetsBottom + 4);
   const chrome = insetsTop + scrollTopPad + topBarH + phonePartnerH + pillsH + coachH + youH + PLAY_CHROME.gap + handH + bottomPad + (input.extra ?? 0);
   const avail = height - chrome;
-  const tableH = Math.max(PLAY_CHROME.phoneTableMin, Math.round(Math.min(playW / PLAY_CHROME.tableSceneW, 1.1, avail / PLAY_CHROME.tableSceneH) * PLAY_CHROME.tableSceneH));
+  const scale = Math.min(playW / PLAY_CHROME.tableSceneW, 1.1);
+  let tableH = Math.max(PLAY_CHROME.phoneTableMin, Math.round(Math.min(scale, avail / PLAY_CHROME.tableSceneH) * PLAY_CHROME.tableSceneH));
+  let sceneH: number = PLAY_CHROME.tableSceneH;
+  if (input.tallTable && avail > PLAY_CHROME.tableSceneH * scale) {
+    // Big board: keep the scene's width scale and let it grow taller into
+    // the spare height (art crops at the sides), up to tableSceneMaxH.
+    sceneH = Math.min(PLAY_CHROME.tableSceneMaxH, Math.floor(avail / scale));
+    tableH = Math.round(sceneH * scale);
+  }
   const spacer = Math.max(0, Math.floor((avail - tableH) / 2));
   const total = chrome + tableH + 2 * spacer;
   return {
@@ -317,6 +345,7 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
     tableMaxH: tableH,
     tableH,
     spacer,
+    sceneH,
     chrome,
     total,
     fits: total <= height,
@@ -353,3 +382,40 @@ export const cardCanScroll = (contentH: number, viewportH: number): boolean =>
   contentH > viewportH + CARD_SCROLL_TOLERANCE;
 export const cardScrollCue = (contentH: number, viewportH: number, scrollY: number): boolean =>
   cardCanScroll(contentH, viewportH) && scrollY < contentH - viewportH - CARD_SCROLL_TOLERANCE;
+
+/**
+ * Large-card hand on phones ("Table B"): one row that scrolls sideways,
+ * cards grouped by suit with a small gap between suits. Playable cards sit
+ * higher, the card you tapped lifts highest (tap it again to play), the
+ * rest sit low and dim. Pure numbers so a test can pin the row.
+ */
+export const LARGE_HAND = {
+  cw: 76,
+  ch: 110,
+  /** Pitch between cards of the same suit (their visible strip). */
+  step: 46,
+  /** Extra space between the last card of one suit and the next suit. */
+  suitGap: 18,
+  pad: 12,
+  /** Card tops: the tapped card, other playable cards, everything else. */
+  topPicked: 18,
+  topLegal: 30,
+  topOther: 40,
+  /** Row height: lowest card top + card + shadow room. */
+  rowH: 158,
+  /** Suit-jump chips under the row (chips + gap). */
+  chipsH: 50,
+} as const;
+
+export const largeHandRow = (suits: string[]) => {
+  const xs: number[] = [];
+  let x = LARGE_HAND.pad;
+  suits.forEach((s, i) => {
+    if (i > 0) x += LARGE_HAND.step + (s !== suits[i - 1] ? LARGE_HAND.suitGap : 0);
+    xs.push(x);
+  });
+  const width = (xs.length ? xs[xs.length - 1] + LARGE_HAND.cw : 0) + LARGE_HAND.pad;
+  /** Visible width of card i: up to the next card, or the whole card. */
+  const visibleW = (i: number) => (i + 1 < xs.length ? xs[i + 1] - xs[i] : LARGE_HAND.cw);
+  return { xs, width, visibleW, height: LARGE_HAND.rowH + LARGE_HAND.chipsH };
+};
