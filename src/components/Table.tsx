@@ -1,15 +1,17 @@
 // Game-table pieces — design canvas "The Card Table" / prototype table.
 // Shared by the real game and the interactive tutorial.
-import React, { useEffect, useState } from 'react';
-import { Animated, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Image, ScrollView, View, type ImageStyle, type ScrollViewInstance } from 'react-native';
+import { Pressable } from './Pressable';
 import { useApp } from '../state/store';
 import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
 import { IMAGES } from '../assets/images';
 import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth, useLayout } from './Scaled';
-import { SLOT_POS, handLayout, youLineParts } from './geometry';
-import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, T, promiseDots, ItemIcon } from './ui';
+import { LARGE_HAND, SLOT_POS, handLayout, largeHandRow, youLineParts } from './geometry';
+import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, SuitImg, T, promiseDots, ItemIcon, usePalette } from './ui';
+import { SUIT_NAME } from '../engine/cards';
 
 export const TopBar: React.FC<{
   us: number;
@@ -123,6 +125,68 @@ export const PartnerRow: React.FC<{
   </View>
 );
 
+/**
+ * Phone game table ("Table A"): your partner as one slim bar instead of
+ * the tall row, so the table can grow. Same facts as PartnerRow: name,
+ * promise, won, dots, cards left, thinking.
+ */
+export const PartnerBar: React.FC<{
+  name: string;
+  stem: string;
+  mood: 'happy' | 'neutral' | 'wince';
+  item?: string | null;
+  info: SeatInfo;
+  tiny?: boolean;
+  speaking?: boolean;
+}> = ({ name, stem, mood, item, info, tiny, speaking }) => (
+  <View
+    style={{
+      marginHorizontal: 12,
+      height: tiny ? 50 : 58,
+      backgroundColor: COLORS.paper,
+      borderWidth: 3,
+      borderColor: COLORS.ink,
+      borderRadius: 10,
+      paddingHorizontal: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    }}
+  >
+    <Frame
+      stem={stem}
+      size={tiny ? 30 : 38}
+      mood={mood}
+      item={item}
+      label={`${name}, your partner`}
+      style={[{ margin: 4 }, speaking ? { transform: [{ scale: 1.08 }] } : null]}
+    />
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <T x size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {name}
+        </T>
+        {item ? <ItemIcon id={item} size={16} label="Equipped item" /> : null}
+        <T size={11} numberOfLines={1}>
+          · your partner
+        </T>
+      </View>
+      <T size={13} numberOfLines={1}>
+        Promised {info.promise} · Won {info.won}
+        {info.dots ? `  ${info.dots}` : ''}
+      </T>
+    </View>
+    <View style={{ alignItems: 'flex-end' }}>
+      <T size={12}>{info.cards} cards</T>
+      {info.thinking ? (
+        <T x size={12}>
+          thinking…
+        </T>
+      ) : null}
+    </View>
+  </View>
+);
+
 /** Who sits in an opponent seat. */
 export interface SeatWho {
   /** Short name on the seat tag. */
@@ -189,10 +253,24 @@ export const TableScene: React.FC<{
   /** Table talk: the yell on screen right now, if any. */
   talk?: SceneTalk | null;
   reducedMotion?: boolean;
+  /** Scene height in scene units. 252 is the classic table; taller
+   *  ("Table A" big board) crops the art at the sides and centres the
+   *  seats, cards and bubbles — all still in their tested 390×252 layer. */
+  sceneH?: number;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, children }) => (
-  <Scaled w={390} h={252} maxH={maxH}>
-    <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, children }) => (
+  <Scaled w={390} h={sceneH} maxH={maxH}>
+    {sceneH === 252 ? (
+      <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
+    ) : (
+      <Image
+        source={{ uri: IMAGES.scene }}
+        resizeMode="cover"
+        accessibilityLabel="Backyard picnic table"
+        style={[{ position: 'absolute', left: 0, top: 0, width: 390, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
+      />
+    )}
+    <View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252 }}>
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'walter' }} info={left} left={8} />
     <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'dottie' }} info={right} left={298} />
     {plays.map((p) => (
@@ -204,6 +282,7 @@ export const TableScene: React.FC<{
       <SpeechBubble key={talk.id} text={talk.text} speakerName={talk.speakerName} placement={talk.placement} accent={talk.accent} reducedMotion={reducedMotion} />
     ) : null}
     {children}
+    </View>
   </Scaled>
 );
 
@@ -275,6 +354,143 @@ export const Hand: React.FC<{
           </Animated.View>
         );
       })}
+    </View>
+  );
+};
+
+/**
+ * Large cards on phones ("Table B"): one row that scrolls sideways,
+ * grouped by suit. Playable cards sit higher; tapping one lifts it and
+ * "Tap again to play" plays it, so a stray tap can't throw the wrong card.
+ * A card you can't play still reports the tap (the game explains why).
+ * Suit chips underneath jump the row to a suit; when your turn starts the
+ * row scrolls to your first playable card.
+ */
+export const LargeHand: React.FC<{
+  cards: Card[];
+  isLegal: (c: Card) => boolean | null;
+  onPlay: (c: Card) => void;
+  disabled?: boolean;
+}> = ({ cards, isLegal, onPlay, disabled }) => {
+  const pal = usePalette();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const id = (c: Card) => `${c.suit}${c.rank}`;
+  const row = largeHandRow(cards.map((c) => c.suit));
+  const myTurn = !disabled && cards.some((c) => isLegal(c) !== null);
+  // A lifted card only counts while it's still in your hand on your turn.
+  const picked = myTurn && cards.some((c) => id(c) === sel) ? sel : null;
+  const firstLegal = myTurn ? cards.findIndex((c) => isLegal(c) === true) : -1;
+  const handKey = cards.map(id).join(',');
+  useEffect(() => {
+    if (firstLegal >= 0) scroll.current?.scrollTo({ x: Math.max(0, row.xs[firstLegal] - LARGE_HAND.pad), animated: true });
+    // Re-run when your turn starts or the hand changes, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myTurn, handKey]);
+
+  const tap = (c: Card) => {
+    const legal = isLegal(c);
+    if (disabled || legal === null) return;
+    if (legal === false) {
+      onPlay(c); // the game shows why it can't be played
+      return;
+    }
+    if (picked === id(c)) {
+      setSel(null);
+      onPlay(c);
+    } else {
+      setSel(id(c));
+    }
+  };
+
+  const suits = (['S', 'H', 'C', 'D'] as Card['suit'][]).filter((s) => cards.some((c) => c.suit === s));
+  const order = Array.from(new Set(cards.map((c) => c.suit)));
+  const chipSuits = order.length ? order : suits;
+  const pickedIdx = picked ? cards.findIndex((c) => id(c) === picked) : -1;
+
+  return (
+    <View testID="large-hand">
+      <ScrollView
+        ref={scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ height: LARGE_HAND.rowH }}
+        contentContainerStyle={{ width: row.width, height: LARGE_HAND.rowH }}
+      >
+        {cards.map((c, i) => {
+          const legal = isLegal(c);
+          const isPicked = picked === id(c);
+          const top = isPicked ? LARGE_HAND.topPicked : legal === true ? LARGE_HAND.topLegal : LARGE_HAND.topOther;
+          return (
+            // Natural overlap order for every card (later cards on top), so
+            // lifting a card never hides its neighbour; it rises and rings.
+            <View key={id(c)} style={{ position: 'absolute', left: row.xs[i], top, zIndex: 1 }}>
+              <PixelCard
+                card={c}
+                dims={{ w: LARGE_HAND.cw, h: LARGE_HAND.ch }}
+                visibleWidth={row.visibleW(i)}
+                stripWidth={LARGE_HAND.step}
+                dim={legal === false}
+                win={isPicked}
+                onPress={() => tap(c)}
+                disabled={disabled}
+              />
+            </View>
+          );
+        })}
+        {pickedIdx >= 0 ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: Math.max(4, row.xs[pickedIdx] - 10),
+              top: 0,
+              zIndex: 3,
+              backgroundColor: COLORS.ink,
+              borderRadius: 12,
+              paddingHorizontal: 8,
+              paddingVertical: 1,
+            }}
+          >
+            <T x fixed size={11} color={COLORS.paper}>
+              Tap again to play
+            </T>
+          </View>
+        ) : null}
+      </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 6, marginHorizontal: 12, marginTop: 6 }} accessibilityLabel="Jump to a suit">
+        {chipSuits.map((s) => {
+          const first = cards.findIndex((c) => c.suit === s);
+          const n = cards.filter((c) => c.suit === s).length;
+          const playable = myTurn && cards.some((c) => c.suit === s && isLegal(c) === true);
+          return (
+            <Pressable
+              key={s}
+              onPress={() => scroll.current?.scrollTo({ x: Math.max(0, row.xs[first] - LARGE_HAND.pad), animated: true })}
+              accessibilityRole="button"
+              accessibilityLabel={`${SUIT_NAME[s]}, ${n} ${n === 1 ? 'card' : 'cards'}${playable ? ', playable' : ''}`}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                borderWidth: 3,
+                borderColor: COLORS.ink,
+                borderRadius: 8,
+                backgroundColor: playable ? COLORS.sun : COLORS.paper,
+                boxShadow: playable ? `0 0 0 2px ${pal.tomato}` : undefined,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+            >
+              <SuitImg suit={s} size={18} />
+              <T x size={14}>
+                {n}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 };
