@@ -6,7 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Linking, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
-import { BtnP, BtnS, Coin, DevBadge, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { BtnP, BtnS, Coin, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { DevRankSection } from '../components/DevRankSection';
 import { COLORS, FONT } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
 import { EXPERIENCE_LEVELS } from '../constants/experience';
@@ -334,7 +335,7 @@ const DifficultyPicker: React.FC = () => {
 };
 
 export default function Settings() {
-  const { settings, updateSettings, rank, resetAll, devUnlockAll, setRank, profile, surveyState } = useApp();
+  const { settings, updateSettings, rank, resetAll, profile, surveyState } = useApp();
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -381,37 +382,7 @@ export default function Settings() {
         </Sheet>
       }
     >
-      {devUnlockAll ? (
-        <>
-          <DevBadge />
-          <H t="Development" />
-          <T size={13} style={{ paddingBottom: 6 }}>
-            Choose your rank to test what each rank unlocks. Only in the dev build.
-          </T>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 72 }}>
-              <BtnS label="−" size={18} disabled={rank <= 1} onPress={() => setRank(rank - 1)} />
-            </View>
-            <T x size={16} center style={{ minWidth: 72 }}>
-              Rank {rank}
-            </T>
-            <View style={{ width: 72 }}>
-              <BtnS label="+" size={18} disabled={rank >= 20} onPress={() => setRank(rank + 1)} />
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            {[1, 5, 10, 15].map((r) => (
-              <View key={r} style={{ flex: 1 }}>
-                <BtnS label={`Rank ${r}`} size={12} disabled={rank === r} onPress={() => setRank(r)} />
-              </View>
-            ))}
-          </View>
-          <T size={12} style={{ paddingTop: 6 }}>
-            Rank 5: see your partner&apos;s promise. Rank 10: favourite partner + partner review. Rank 15:
-            table themes + card backs.
-          </T>
-        </>
-      ) : null}
+      <DevRankSection />
       <H t="Game" />
       <Choice
         t="Game length"

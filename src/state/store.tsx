@@ -11,7 +11,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { DEV_COINS, DEV_UNLOCK_ALL } from '../constants/devmode';
+import {
+  isPlaytestSeed,
+  seedCanSetRank,
+  seedFreeBuy,
+  seedInitialProfile,
+  seedLoadedCoins,
+  seedLoadedOwned,
+} from './profileSeed';
 import {
   GO_ZERO_WIN_COINS_BONUS,
   LOSS_COINS,
@@ -140,14 +147,14 @@ export const EMPTY_PROFILE: Profile = {
   reviewPending: false,
 };
 
-/** Dev-only (Railway development env): every partner owned from the start
- *  with a bottomless Coin balance, so all 9 partners (and Shed items) can
- *  be play-tested without grinding rank + Coins. Production never sets the
- *  flag, so this is exactly EMPTY_PROFILE there. */
+/** On the Railway development website only, every partner is owned from
+ *  the start with a bottomless Coin balance, so all 9 partners (and Shed
+ *  items) can be play-tested without grinding rank + Coins. Everywhere
+ *  else (and always on native) this is exactly EMPTY_PROFILE. The dev
+ *  behavior lives in profileSeed.ts; the native build resolves
+ *  profileSeed.native.ts, where it does not exist. */
 const ALL_PARTNER_IDS = PARTNERS.map((p) => p.id);
-const INITIAL_PROFILE: Profile = DEV_UNLOCK_ALL
-  ? { ...EMPTY_PROFILE, owned: ALL_PARTNER_IDS, coins: DEV_COINS }
-  : EMPTY_PROFILE;
+const INITIAL_PROFILE: Profile = seedInitialProfile(EMPTY_PROFILE, ALL_PARTNER_IDS);
 
 export interface Settings {
   /** Master switch: off silences music and sound effects. */
@@ -248,8 +255,8 @@ interface AppContextValue {
   settings: Settings;
   loaded: boolean;
   rank: number;
-  /** True only in the dev build (EXPO_PUBLIC_DEV_UNLOCK_ALL=1). */
-  devUnlockAll: boolean;
+  /** True only on the Railway development website; always false on native. */
+  isPlaytestSeed: boolean;
   game: GameState | null;
   result: GameResult | null;
   /** Last finished game, kept after a new game starts so Home's last-game
@@ -437,9 +444,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // at purchase time). Anything pointing at a partner you do not
         // have falls back: picked -> the starter, favourite cleared,
         // their equipped item back in the Shed.
-        const owned = DEV_UNLOCK_ALL
-          ? ALL_PARTNER_IDS
-          : ownedWithFreeAtRank(p.owned ?? [], rankForXp(p.xp ?? 0));
+        const owned = seedLoadedOwned(ownedWithFreeAtRank(p.owned ?? [], rankForXp(p.xp ?? 0)), ALL_PARTNER_IDS);
         const equipOwned = Object.fromEntries(Object.entries(equip).filter(([id]) => owned.includes(id)));
         loadedProfile = {
           ...EMPTY_PROFILE,
@@ -452,11 +457,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Players from before the welcome screen existed skip it.
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
-          // Dev-only: a saved dev profile already owns everyone; a fresh
-          // dev install (or a profile carried over from prod) gets them all
-          // plus the bottomless balance.
+          // On the dev website, a profile carried over from prod gets
+          // everyone plus the bottomless balance (profileSeed.ts).
           owned,
-          coins: DEV_UNLOCK_ALL ? DEV_COINS : p.coins,
+          coins: seedLoadedCoins(p.coins),
         };
       }
       if (s) setSettings({ ...DEFAULT_SETTINGS, ...s, houseRules: mergeHouseRules(s.houseRules) });
@@ -633,8 +637,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const p = profileRef.current;
       const def = partnerById(partnerId);
       if (p.owned.includes(partnerId)) return true;
-      // Dev-only: buying is free and ignores the rank gate.
-      if (DEV_UNLOCK_ALL) {
+      // Dev website only: buying is free and ignores the rank gate.
+      if (seedFreeBuy()) {
         saveProfile({ ...p, owned: [...p.owned, partnerId] });
         return true;
       }
@@ -791,7 +795,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setRank = useCallback(
     (rank: number) => {
-      if (!DEV_UNLOCK_ALL) return;
+      if (!seedCanSetRank()) return;
       const p = profileRef.current;
       const xp = xpForRank(rank);
       if (p.xp !== xp) saveProfile({ ...p, xp });
@@ -864,7 +868,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       settings,
       loaded,
       rank: rankForXp(profile.xp),
-      devUnlockAll: DEV_UNLOCK_ALL,
+      isPlaytestSeed,
       game,
       result,
       lastResult,
