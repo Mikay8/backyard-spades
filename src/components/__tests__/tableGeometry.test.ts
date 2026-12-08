@@ -396,3 +396,27 @@ describe('Hard / Expert — no turn line', () => {
     expect(bare.fits).toBe(true);
   });
 });
+
+describe('Roomy phones — bigger cards and board when there is spare height', () => {
+  it('roomy normal cards are bigger, fit the column and keep a readable strip', () => {
+    for (const col of [375, 390, 430]) {
+      const normal = handLayout(13, col, {});
+      const roomy = handLayout(13, col, { roomy: true });
+      expect(roomy.cw).toBeGreaterThanOrEqual(normal.cw);
+      expect(roomy.ch).toBeGreaterThanOrEqual(normal.ch);
+      const rowW = roomy.pos(6).left + roomy.cw - roomy.pos(0).left;
+      expect(rowW).toBeLessThanOrEqual(col - 16);
+      expect(roomy.step).toBeGreaterThanOrEqual(40);
+    }
+  });
+  it('roomy never changes large cards or wide screens', () => {
+    expect(handLayout(13, 390, { large: true, roomy: true })).toMatchObject({ cw: handLayout(13, 390, { large: true }).cw });
+    expect(handLayout(13, 900, { wide: true, roomy: true }).cw).toBe(handLayout(13, 900, { wide: true }).cw);
+  });
+  it('the board can grow past the old cap on a tall phone, never past the roomy cap, and still fits', () => {
+    const b = playBudget({ height: 932, playW: 430, handH: 240, wide: false, pillsH: 8, coachH: 0, slimPartner: true, tallTable: true, maxSceneH: PLAY_CHROME.tableSceneMaxHRoomy });
+    expect(b.sceneH).toBeGreaterThan(PLAY_CHROME.tableSceneMaxH);
+    expect(b.sceneH).toBeLessThanOrEqual(PLAY_CHROME.tableSceneMaxHRoomy);
+    expect(b.fits).toBe(true);
+  });
+});

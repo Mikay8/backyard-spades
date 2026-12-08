@@ -11,7 +11,7 @@ import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useColumnWidth, useLayout } from '../components/Scaled';
-import { largeHandRow, playBudget } from '../components/geometry';
+import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
 import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
@@ -394,9 +394,10 @@ export default function Game() {
   // (one scrolling row of large cards, tap-again-to-play) when Large cards
   // is on. Wide screens keep their own layout.
   const largePhone = settings.cardSize === 'large' && !wide;
-  const handH = largePhone
-    ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
-    : handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  const handHeight = (roomy: boolean) =>
+    largePhone
+      ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
+      : handLayout(13, playW, { large: settings.cardSize === 'large', wide, roomy }).height;
   // Hard and Expert: no training wheels. The rule pills ("Spades beat
   // everything", "No spade has been played yet") and the turn line
   // ("Your turn — play a club") are hidden, and their height goes to the
@@ -407,7 +408,8 @@ export default function Game() {
     (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
   const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
   const pillsH = pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0);
-  const budget = playBudget({
+  const budgetFor = (handH: number) =>
+    playBudget({
     height: winH,
     playW,
     handH,
@@ -423,7 +425,16 @@ export default function Game() {
     bottomPad: wide ? 12 : undefined,
     slimPartner: !wide,
     tallTable: !wide,
+    // Tall phones: let the board keep growing so no beige band is left.
+    maxSceneH: PLAY_CHROME.tableSceneMaxHRoomy,
   });
+  // Tall phone with spare height: bigger normal cards, as long as the
+  // board still stays big (≥ 330 scene units) and everything fits.
+  // Otherwise the classic card size, and the board takes the spare.
+  const roomyBudget = !wide && !largePhone ? budgetFor(handHeight(true)) : null;
+  const roomyHand = !!roomyBudget && roomyBudget.fits && roomyBudget.sceneH >= 330;
+  const handH = handHeight(roomyHand);
+  const budget = roomyHand && roomyBudget ? roomyBudget : budgetFor(handH);
   const playSpacer = budget.spacer;
   // Spare height normally splits above the table and above the hand. With
   // the guides hidden (Hard / Expert) the table stays snug under your
@@ -762,7 +773,7 @@ export default function Game() {
             {largePhone ? (
               <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
             ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
             )}
             <View style={{ height: 14 }} />
           </>
@@ -825,7 +836,7 @@ export default function Game() {
             {largePhone ? (
               <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
             ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
             )}
             {wide ? (
               <YouPanel
