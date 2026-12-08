@@ -120,7 +120,7 @@ export const faceVisibleHeight = (cardW: number, cardH: number, stripW: number):
  *  genuinely bigger on a tablet. One row whenever every card keeps at
  *  least a 40px visible strip (its rank corner stays readable); otherwise
  *  two overlapping rows. Tap pitch stays ≥40px, ≥44px on wide screens. */
-export const handLayout = (n: number, col: number, opts: { large?: boolean; singleRow?: boolean; wide?: boolean }) => {
+export const handLayout = (n: number, col: number, opts: { large?: boolean; singleRow?: boolean; wide?: boolean; roomy?: boolean }) => {
   // Phone large mode must LOOK larger, not just measure wider: with the
   // normal 32px side margins the visible strip (step) was identical in
   // both modes (52px at 430 wide, narrower in large at 390/375, and the
@@ -130,11 +130,14 @@ export const handLayout = (n: number, col: number, opts: { large?: boolean; sing
   // widens or holds, the suits grow, and the second row runs longer.
   const phoneLarge = !!opts.large && !opts.wide;
   const avail = col - (phoneLarge ? 16 : 32);
-  const baseCw = opts.wide ? (opts.large ? 120 : 96) : opts.large ? 72 : 58;
+  // Roomy: a tall phone with spare height gets bigger normal cards
+  // (66px instead of 58) so the hand fills the space instead of beige.
+  const roomy = !!opts.roomy && !opts.wide && !opts.large;
+  const baseCw = opts.wide ? (opts.large ? 120 : 96) : opts.large ? 72 : roomy ? 66 : 58;
   const MIN_PITCH = 40;
   const oneRow = n <= 4 || avail >= baseCw + (n - 1) * MIN_PITCH;
   const cols = oneRow ? n : Math.ceil(n / 2);
-  const maxStep = opts.wide ? Math.round(baseCw * 0.85) : phoneLarge ? 56 : 52;
+  const maxStep = opts.wide ? Math.round(baseCw * 0.85) : phoneLarge || roomy ? 56 : 52;
   let cw = baseCw;
   let step = cols > 1 ? Math.min(maxStep, Math.floor((avail - cw) / (cols - 1))) : 0;
   if (cols > 1 && step < MIN_PITCH) {
@@ -218,6 +221,9 @@ export const PLAY_CHROME = {
   /** Tallest the phone table scene may grow (scene units) when it takes
    *  the spare height ("Table A" big board). */
   tableSceneMaxH: 340,
+  /** The game screen lets the board grow further on tall phones so no
+   *  beige band is left over (the art crops more at the sides). */
+  tableSceneMaxHRoomy: 420,
 } as const;
 
 export interface PlayBudgetInput {
@@ -248,6 +254,8 @@ export interface PlayBudgetInput {
   /** Phone game table: the table grows taller (cropped art) to use spare
    *  height instead of leaving it as beige spacers. */
   tallTable?: boolean;
+  /** Tallest the tall table may grow (scene units); default tableSceneMaxH. */
+  maxSceneH?: number;
 }
 
 export interface PlayBudget {
@@ -334,7 +342,7 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
   if (input.tallTable && avail > PLAY_CHROME.tableSceneH * scale) {
     // Big board: keep the scene's width scale and let it grow taller into
     // the spare height (art crops at the sides), up to tableSceneMaxH.
-    sceneH = Math.min(PLAY_CHROME.tableSceneMaxH, Math.floor(avail / scale));
+    sceneH = Math.min(input.maxSceneH ?? PLAY_CHROME.tableSceneMaxH, Math.floor(avail / scale));
     tableH = Math.round(sceneH * scale);
   }
   const spacer = Math.max(0, Math.floor((avail - tableH) / 2));

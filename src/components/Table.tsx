@@ -295,11 +295,13 @@ export const Hand: React.FC<{
   large?: boolean;
   /** One overlapped row (short screens, e.g. tutorial promise step). */
   singleRow?: boolean;
+  /** Tall phone with spare height: bigger normal cards. */
+  roomy?: boolean;
   isLegal: (c: Card) => boolean | null;
   pulse?: (c: Card) => boolean;
   onTap: (c: Card) => void;
   disabled?: boolean;
-}> = ({ cards, large, singleRow, isLegal, pulse, onTap, disabled }) => {
+}> = ({ cards, large, singleRow, roomy, isLegal, pulse, onTap, disabled }) => {
   const col = useColumnWidth();
   const { wide } = useLayout();
   const { settings } = useApp();
@@ -320,7 +322,7 @@ export const Hand: React.FC<{
     loop.start();
     return () => loop.stop();
   }, [anyPulse, bounce, settings.reducedMotion]);
-  const lay = handLayout(cards.length, col, { large, singleRow, wide });
+  const lay = handLayout(cards.length, col, { large, singleRow, wide, roomy });
   return (
     <View style={{ height: lay.height, width: col, alignSelf: 'center' }}>
       {cards.map((c, i) => {

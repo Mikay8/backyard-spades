@@ -11,9 +11,9 @@ import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useColumnWidth, useLayout } from '../components/Scaled';
-import { largeHandRow, playBudget } from '../components/geometry';
+import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, ItemIcon, preloadPortraits } from '../components/ui';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
@@ -394,14 +394,22 @@ export default function Game() {
   // (one scrolling row of large cards, tap-again-to-play) when Large cards
   // is on. Wide screens keep their own layout.
   const largePhone = settings.cardSize === 'large' && !wide;
-  const handH = largePhone
-    ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
-    : handLayout(13, playW, { large: settings.cardSize === 'large', wide }).height;
+  const handHeight = (roomy: boolean) =>
+    largePhone
+      ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
+      : handLayout(13, playW, { large: settings.cardSize === 'large', wide, roomy }).height;
+  // Hard and Expert: no training wheels. The rule pills ("Spades beat
+  // everything", "No spade has been played yet") and the turn line
+  // ("Your turn — play a club") are hidden, and their height goes to the
+  // table. Action buttons (Sunglasses, Peek) stay. A refused card still
+  // gets its reason, as a short toast.
+  const hideGuides = game.difficulty === 'hard' || game.difficulty === 'expert';
   const pillItems =
-    (profile.gamesPlayed < 3 ? 1 : 0) + (!game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
+    (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
   const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
   const pillsH = pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0);
-  const budget = playBudget({
+  const budgetFor = (handH: number) =>
+    playBudget({
     height: winH,
     playW,
     handH,
@@ -410,14 +418,30 @@ export default function Game() {
     insetsBottom: insets.bottom,
     pillsH,
     narrowTopBar: playW < 390,
-    wideCoachReserved: 64,
-    wideCoachFixed: 68,
+    wideCoachReserved: hideGuides ? 0 : 64,
+    wideCoachFixed: hideGuides ? 0 : 68,
+    coachH: hideGuides ? 0 : undefined,
     extra: wide ? 24 : 0,
     bottomPad: wide ? 12 : undefined,
     slimPartner: !wide,
     tallTable: !wide,
+    // Tall phones: let the board keep growing so no beige band is left.
+    maxSceneH: PLAY_CHROME.tableSceneMaxHRoomy,
   });
+  // Tall phone with spare height: bigger normal cards, as long as the
+  // board still stays big (≥ 330 scene units) and everything fits.
+  // Otherwise the classic card size, and the board takes the spare.
+  const roomyBudget = !wide && !largePhone ? budgetFor(handHeight(true)) : null;
+  const roomyHand = !!roomyBudget && roomyBudget.fits && roomyBudget.sceneH >= 330;
+  const handH = handHeight(roomyHand);
+  const budget = roomyHand && roomyBudget ? roomyBudget : budgetFor(handH);
   const playSpacer = budget.spacer;
+  // Spare height normally splits above the table and above the hand. With
+  // the guides hidden (Hard / Expert) the table stays snug under your
+  // partner and all the spare goes above the hand, so no empty band opens
+  // over the board.
+  const spacerAboveTable = hideGuides ? Math.min(playSpacer, 6) : playSpacer;
+  const spacerAboveHand = 2 * playSpacer - spacerAboveTable;
 
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
@@ -490,6 +514,8 @@ export default function Game() {
       contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
       overlay={
         <>
+          {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
+          {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
           {/* Deal score */}
           <Sheet visible={dealDone && !!d}>
             {d ? (
@@ -735,6 +761,7 @@ export default function Game() {
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
                 compact={tiny}
+                noHints={hideGuides}
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
@@ -746,7 +773,7 @@ export default function Game() {
             {largePhone ? (
               <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
             ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
             )}
             <View style={{ height: 14 }} />
           </>
@@ -755,7 +782,7 @@ export default function Game() {
         <>
           {/* Spare height splits above the table and above the hand, so a
               tall screen breathes instead of pooling beige in one band. */}
-          <View style={{ height: playSpacer }} />
+          <View style={{ height: spacerAboveTable }} />
           <TableScene
             left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, thinking(LEFT))}
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
@@ -779,8 +806,8 @@ export default function Game() {
             reducedMotion={settings.reducedMotion}
           />
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
-            {profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
-            {!game.rules.leadSpadesAnytime ? (
+            {!hideGuides && profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
+            {!hideGuides && !game.rules.leadSpadesAnytime ? (
               <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
             ) : null}
             {game.shades ? <Pill label="Sunglasses on — play any card" open /> : null}
@@ -796,8 +823,8 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
-          <Coach text={status} compact={!wide && tiny} />
-          <View style={{ height: playSpacer }} />
+          {hideGuides ? null : <Coach text={status} compact={!wide && tiny} />}
+          <View style={{ height: spacerAboveHand }} />
           <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
             {!wide ? (
               <YouLine
@@ -809,7 +836,7 @@ export default function Game() {
             {largePhone ? (
               <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
             ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={isLegal} onTap={onTapCard} />
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
             )}
             {wide ? (
               <YouPanel
