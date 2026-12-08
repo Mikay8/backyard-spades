@@ -72,10 +72,12 @@ export const PromisePicker: React.FC<{
   pulseSuggested?: boolean;
   /** Tutorial coaching line shown in place of the computed help. */
   helpOverride?: string;
+  /** Hard / Expert: no advice on how many rounds your hand will win. */
+  noHints?: boolean;
   /** Tiny screens: smaller numbers and tighter spacing so the confirm
       button stays on screen. */
   compact?: boolean;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, guided, pulseSuggested, compact }) => {
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -148,9 +150,11 @@ export const PromisePicker: React.FC<{
           Go zero — win zero rounds
         </T>
       </Pressable>
-      <T x size={compact ? 12 : 13} style={{ minHeight: compact ? 20 : 34 }}>
-        {help}
-      </T>
+      {noHints && helpOverride === undefined ? null : (
+        <T x size={compact ? 12 : 13} style={{ minHeight: compact ? 20 : 34 }}>
+          {help}
+        </T>
+      )}
       {team !== null ? <T size={compact ? 12 : 13}>Together you promised {team}</T> : null}
       <BtnP
         label={picked === null ? 'Pick a number' : picked === 0 ? 'Go zero' : `Promise ${picked}`}

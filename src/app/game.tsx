@@ -750,6 +750,7 @@ export default function Game() {
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
                 compact={tiny}
+                noHints={hideGuides}
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
