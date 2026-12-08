@@ -385,3 +385,14 @@ describe('Table B — large-card row', () => {
     expect(LARGE_HAND.topOther + LARGE_HAND.ch).toBeLessThanOrEqual(LARGE_HAND.rowH);
   });
 });
+
+describe('Hard / Expert — no turn line', () => {
+  it('dropping the coach line and rule pills gives the table more height', () => {
+    const base = { height: 844, playW: 390, handH: 220, wide: false, slimPartner: true, tallTable: true };
+    const guided = playBudget({ ...base, pillsH: 36 });
+    const bare = playBudget({ ...base, pillsH: 8, coachH: 0 });
+    expect(bare.coachH).toBe(0);
+    expect(bare.tableH).toBeGreaterThanOrEqual(guided.tableH);
+    expect(bare.fits).toBe(true);
+  });
+});
