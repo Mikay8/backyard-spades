@@ -22,7 +22,7 @@ import { coachHint } from '../engine/coach';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, rankLabel, sortHand, type Card } from '../engine/cards';
 import {
@@ -235,6 +235,39 @@ export default function Game() {
     },
     [clearTalkTimer],
   );
+
+  // Opponent-lie moments: the Eye's auto-catch, a retroactive exposure,
+  // and Kay getting caught. Each fires once per id.
+  const lastPeCatchRef = useRef(0);
+  const lastExposedRef = useRef(0);
+  const lastKayCaughtRef = useRef(0);
+  useEffect(() => {
+    if (!game) return;
+    const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
+    const show = (text: string) => {
+      setBanner(text);
+      clearBannerTimer();
+      bannerTimerRef.current = setTimeout(() => {
+        bannerTimerRef.current = null;
+        setBanner(null);
+      }, 2600);
+    };
+    if (game.peCatch && game.peCatch.id !== lastPeCatchRef.current) {
+      lastPeCatchRef.current = game.peCatch.id;
+      const liar = castById(castIdForSeat(game, game.peCatch.seat));
+      buzz('round');
+      show(`The Private Eye caught ${liar.name} lying! Card back, +10.`);
+    } else if (game.exposedLie && game.exposedLie.id !== lastExposedRef.current) {
+      lastExposedRef.current = game.exposedLie.id;
+      const liar = castById(castIdForSeat(game, game.exposedLie.seat));
+      buzz('round');
+      show(`${liar.name} just played ${suitName[game.exposedLie.suit]}... they lied earlier! +10.`);
+    } else if (game.kayCaught && game.kayCaught.id !== lastKayCaughtRef.current) {
+      lastKayCaughtRef.current = game.kayCaught.id;
+      buzz('nope');
+      show('They caught Little Kay cutting! Card back, −10.');
+    }
+  }, [game, clearBannerTimer]);
 
   // Caught-lie sequence: the Eye yells "Caught you!", then "Redraw",
   // then everyone who lost a heart yells back with an angry face.
@@ -1047,6 +1080,36 @@ export default function Game() {
               </View>
             ) : null}
             {shadesBtn}
+            {game.challengeable && !game.challengeClosed && game.phase === 'play' ? (
+              <BtnS
+                onPress={() => {
+                  const ch = game.challengeable;
+                  if (!ch) return;
+                  const next = challengeLie(game);
+                  const liar = castById(castIdForSeat(game, ch.seat));
+                  const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' }[ch.ledSuit];
+                  if (next.challengeBonus.us > game.challengeBonus.us) {
+                    buzz('round');
+                    setBanner(`Caught! ${liar.name} was holding ${suitName}. Card back, +10.`);
+                  } else {
+                    buzz('nope');
+                    setBanner(`Nope, ${liar.name} was really out of ${suitName}. −10.`);
+                  }
+                  clearBannerTimer();
+                  bannerTimerRef.current = setTimeout(() => {
+                    bannerTimerRef.current = null;
+                    setBanner(null);
+                  }, 2600);
+                  setGame(next);
+                }}
+                style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0, backgroundColor: COLORS.sun }}
+                testID="call-it"
+              >
+                <T x size={12}>
+                  Call it!
+                </T>
+              </BtnS>
+            ) : null}
             {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
               <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>

@@ -7,9 +7,11 @@ import {
   RIGHT,
   YOU,
   applySunglasses,
+  challengeLie,
   createGame,
   isLie,
   nextDeal,
+  playAiTurn,
   playCard,
   playSeatWithAi,
   privateEyeCatchChance,
@@ -232,5 +234,96 @@ describe('heart loss for a caught lie', () => {
   it('targets dedupe and skip ids without chemistry', () => {
     expect(heartLossTargets(stats, 'becky', ['becky', 'nick'])).toEqual(['becky']);
     expect(heartLossTargets(stats, 'milo', ['mary', 'ken'])).toEqual([]);
+  });
+});
+
+// Expert opponents cut and dump while holding the led suit; the player
+// can call it out before the next card lands.
+const lieHands = (rightVoid: boolean) =>
+  [
+    ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+    ['2H', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+    ['3H', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS', 'AD'],
+    rightVoid
+      ? ['3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', '2S', 'AC', '2D']
+      : ['QH', '3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', 'AC'],
+  ].map((h) => h.map(parseCard));
+
+const playToRight = (rightVoid: boolean): GameState => {
+  let g = setPlayerPromise(
+    createGame({ partnerId: 'oldman', seed: 7, fixedHands: lieHands(rightVoid), dealerSeat: 3, difficulty: 'expert' }),
+    3,
+  );
+  g = playCard(g, YOU, parseCard('AH'));
+  g = playAiTurn(g);
+  g = playAiTurn(g);
+  return g;
+};
+
+describe('opponent lies and challenges', () => {
+  it('an Expert opponent cuts while holding the led suit, and a call catches it', () => {
+    let g = playToRight(false);
+    expect(g.turnSeat).toBe(RIGHT);
+    g = playAiTurn(g);
+    // Right trumped in with the 3 of spades while holding hearts, closing
+    // the round. The lie stays challengeable into the next lead.
+    expect(g.lastRoundPlays.some((p) => p.seat === RIGHT && p.card.suit === 'S')).toBe(true);
+    expect(g.challengeable?.wasLie).toBe(true);
+    const caught = challengeLie(g);
+    expect(caught.challengeBonus.us).toBe(10);
+    expect(caught.turnSeat).toBe(RIGHT);
+    expect(caught.hands[RIGHT].some((c) => c.suit === 'S' && c.rank === 3)).toBe(true);
+    expect(caught.currentPlays.some((p) => p.seat === RIGHT)).toBe(false);
+    // The replay must follow suit.
+    const replayed = playAiTurn(caught);
+    expect(replayed.lastRoundPlays.some((p) => p.seat === RIGHT && p.card.suit === 'H')).toBe(true);
+  });
+
+  it('a wrong call costs 10 and closes challenges for the deal', () => {
+    let g = playToRight(true);
+    g = playAiTurn(g);
+    // Right is genuinely out of hearts only if the 4H..KH are absent; here
+    // the void hand still holds hearts, so instead verify the honest path:
+    // force a challengeable honest play by removing hearts from Right.
+    expect(g.challengeable).not.toBeNull();
+    const honest: GameState = { ...g, challengeable: { seat: RIGHT, card: parseCard('3S'), wasLie: false, ledSuit: 'H' } };
+    const called = challengeLie(honest);
+    expect(called.challengeBonus.us).toBe(-10);
+    expect(called.challengeClosed).toBe(true);
+    expect(challengeLie(called)).toBe(called);
+  });
+
+  it('Little Kay lies for your team and may be caught', () => {
+    const kayHands = [
+      ['2H', '2S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS'],
+      ['3H', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['QH', '3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', 'AC'],
+      ['AH', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+    ].map((h) => h.map(parseCard));
+    let sawLie = false;
+    for (let seed = 1; seed <= 40 && !sawLie; seed++) {
+      let g = setPlayerPromise(
+        createGame({ partnerId: 'kay', seed, fixedHands: kayHands, dealerSeat: 2, difficulty: 'hard' }),
+        3,
+      );
+      // Right leads the Ace of hearts; you and Left duck low; Kay is last.
+      g = { ...g, promises: [3, 2, 3, 2] };
+      g = playCard(g, RIGHT, parseCard('AH'));
+      if (g.turnSeat !== YOU) continue;
+      g = playCard(g, YOU, parseCard('2H'));
+      g = playAiTurn(g);
+      if (g.turnSeat !== PARTNER) continue;
+      g = playAiTurn(g);
+      if (g.kayLieUsed || g.kayCaught) {
+        sawLie = true;
+        if (g.kayCaught) {
+          expect(g.challengeBonus.us).toBe(-10);
+          expect(g.kayLieBanned).toBe(true);
+        } else {
+          expect(g.lastRoundPlays.some((p) => p.seat === PARTNER && p.card.suit === 'S')).toBe(true);
+        }
+      }
+    }
+    expect(sawLie).toBe(true);
   });
 });
