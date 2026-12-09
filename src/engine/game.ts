@@ -849,7 +849,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     // Never lie while the Monster's own go-zero is still clean: taking the
     // round would bust it.
     const monsterZeroClean = state.promises[PARTNER] === 0 && state.wonRounds[PARTNER] === 0;
-    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins && !monsterZeroClean && (!teamMade || protectsZero)) {
+    if (follows.length > 0 && spades.length > 0 && (TEAM_OF[winnerNow] === 'them' || (winnerNow === YOU && protectsZero)) && !followWins && !monsterZeroClean && (!teamMade || protectsZero)) {
       const card = spades[0];
       // Only lie when the spade cannot be beaten back: last to play, or no
       // higher spade is still out. A low spade trumped in early just gets
@@ -886,7 +886,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const kayZeroClean = state.promises[PARTNER] === 0 && state.wonRounds[PARTNER] === 0;
     const protectsZero = state.promises[YOU] === 0 && state.wonRounds[YOU] === 0;
     const gate = makeRand(state.seed + state.dealNumber * 1009 + 555)() < 0.5;
-    if (gate && follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins && !kayZeroClean && (!teamMade || protectsZero)) {
+    if ((gate || (winnerNow === YOU && protectsZero)) && follows.length > 0 && spades.length > 0 && (TEAM_OF[winnerNow] === 'them' || (winnerNow === YOU && protectsZero)) && !followWins && !kayZeroClean && (!teamMade || protectsZero)) {
       const card = spades[0];
       const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
       const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
@@ -928,7 +928,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const teamMade = usPromise > 0 && usWon >= usPromise;
     const cherylZeroClean = state.promises[PARTNER] === 0 && state.wonRounds[PARTNER] === 0;
     const protectsZero = state.promises[YOU] === 0 && state.wonRounds[YOU] === 0;
-    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins && !cherylZeroClean && (!teamMade || protectsZero)) {
+    if (follows.length > 0 && spades.length > 0 && (TEAM_OF[winnerNow] === 'them' || (winnerNow === YOU && protectsZero)) && !followWins && !cherylZeroClean && (!teamMade || protectsZero)) {
       const card = spades[0];
       const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
       const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));

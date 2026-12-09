@@ -370,4 +370,31 @@ describe('opponent lies and challenges', () => {
     const carried = nextDeal({ ...g, phase: 'dealScore' as const });
     expect(carried.cherylLieUsed).toBe(true);
   });
+
+  it('Kay, Cheryl, and the Monster lie to cover your go-zero', () => {
+    const coverHands = [
+      ['KH', '2S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS'],
+      ['3H', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['QH', '3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'AC', '2D'],
+      ['2H', 'AH', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+    ].map((h) => h.map(parseCard));
+    for (const partnerId of ['kay', 'cheryl', 'monster']) {
+      let g = setPlayerPromise(
+        createGame({ partnerId, seed: 5, fixedHands: coverHands, dealerSeat: 2, difficulty: 'hard' }),
+        0,
+      );
+      g = { ...g, promises: [0, 2, 3, 2] };
+      g = playCard(g, RIGHT, parseCard('2H'));
+      g = playCard(g, YOU, parseCard('KH'));
+      g = playAiTurn(g);
+      expect(g.turnSeat).toBe(PARTNER);
+      g = playAiTurn(g);
+      // The partner trumped in with the 3 of spades to take the round off
+      // your King, covering your zero (or was caught trying).
+      const covered = g.lastRoundPlays.some((p) => p.seat === PARTNER && p.card.suit === 'S');
+      const caught = partnerId === 'kay' ? !!g.kayCaught : partnerId === 'cheryl' ? !!g.cherylCaught : false;
+      expect(covered || caught).toBe(true);
+      if (covered) expect(g.wonRounds[YOU]).toBe(0);
+    }
+  });
 });
