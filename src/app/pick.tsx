@@ -202,9 +202,20 @@ export default function Pick() {
                         { visual: <ItemIcon id="goggles" size={44} />, head: 'Items change play', body: "Boost a partner's weak spots in the Shed." },
                         {
                           visual: (
-                            <T x size={30} center>
-                              ♠
-                            </T>
+                            <View
+                              style={{
+                                backgroundColor: COLORS.sun,
+                                borderWidth: 3,
+                                borderColor: COLORS.ink,
+                                borderRadius: 10,
+                                paddingVertical: 5,
+                                paddingHorizontal: 7,
+                              }}
+                            >
+                              <T x size={11} center>
+                                Call it!
+                              </T>
+                            </View>
                           ),
                           head: 'Call it!',
                           body: 'Opponents may cut or dump while holding the suit. Tap Call it! to catch them: +10 if you are right, −10 if you are wrong.',
