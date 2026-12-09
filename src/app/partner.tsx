@@ -3,15 +3,15 @@
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { PanResponder, ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
+import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, PlayingLevelChip, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
 import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
-import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead, type PartnerDef } from '../constants/partners';
+import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
 
 /** One face in the crew strip, same design as Pick Your Partner. */
@@ -55,6 +55,25 @@ export default function PartnerDetail() {
     const i = PARTNERS.findIndex((x) => x.id === viewId);
     if (i > 0) stripRef.current?.scrollTo({ x: Math.max(0, i * 58 - 120), animated: false });
   }, [viewId]);
+  // Swipe left or right anywhere on the page to browse the crew (wraps
+  // around). Only clearly-horizontal drags count, so vertical scrolling
+  // and taps still work as before.
+  const indexRef = useRef(0);
+  indexRef.current = Math.max(0, PARTNERS.findIndex((x) => x.id === viewId));
+  const stepPartner = (dir: 1 | -1) => {
+    const n = PARTNERS.length;
+    setViewId(PARTNERS[(indexRef.current + dir + n) % n].id);
+  };
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx <= -45) stepPartner(1);
+        else if (g.dx >= 45) stepPartner(-1);
+      },
+    }),
+  ).current;
   const p = partnerById(viewId);
   const owned = profile.owned.includes(p.id);
   const itemId = profile.equip[p.id] ?? null;
@@ -77,7 +96,7 @@ export default function PartnerDetail() {
   return (
     <Screen
       key={p.id}
-      header={<Header title="PARTNER" titleSize={12} subtitle="Tap a face to browse the crew" onBack={() => goBack('/pick')} />}
+      header={<Header title="PARTNER" titleSize={12} subtitle="Swipe, or tap a face, to browse the crew" onBack={() => goBack('/pick')} />}
       contentStyle={{ paddingTop: 8 }}
       footer={
         owned ? (
@@ -106,9 +125,16 @@ export default function PartnerDetail() {
           <CrewFace key={x.id} p={x} selected={x.id === viewId} owned={profile.owned.includes(x.id)} onPress={() => setViewId(x.id)} />
         ))}
       </ScrollView>
+      <View {...swipe.panHandlers} testID="partner-swipe-area" style={{ userSelect: 'none' } as any}>
       <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
-      <View style={{ alignItems: 'center', paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
+        <Pressable onPress={() => stepPartner(-1)} accessibilityRole="button" accessibilityLabel="Previous partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <T x size={22}>‹</T>
+        </Pressable>
         <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+        <Pressable onPress={() => stepPartner(1)} accessibilityRole="button" accessibilityLabel="Next partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <T x size={22}>›</T>
+        </Pressable>
       </View>
       {owned ? <ItemChips partnerId={p.id} big /> : null}
       <T x size={24} accessibilityRole="header">
@@ -117,6 +143,10 @@ export default function PartnerDetail() {
       <T size={14} style={{ opacity: 0.85 }}>
         {p.role}
       </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+        <T size={13}>Playing level:</T>
+        <PlayingLevelChip level={playingLevelLabel(p)} />
+      </View>
       <Panel style={{ marginTop: 10, marginBottom: 14, padding: 12 }}>
         <T x size={11} style={{ letterSpacing: 2, opacity: 0.75 }}>
           BACKSTORY
@@ -165,14 +195,6 @@ export default function PartnerDetail() {
           </View>
         </View>
       ))}
-      <T size={13} style={{ marginTop: 12 }}>
-        <T x size={13}>Good with you if… </T>
-        {stripLead(p.goodWith)}
-      </T>
-      <T size={13} style={{ marginTop: 6 }}>
-        <T x size={13}>Watch out… </T>
-        {stripLead(p.watchOut)}
-      </T>
       <Panel style={{ marginTop: 14, padding: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T x size={13}>Chemistry</T>
@@ -186,7 +208,7 @@ export default function PartnerDetail() {
         </T>
         <T size={12} style={{ marginTop: 6, opacity: 0.9 }}>
           Chemistry grows when you finish games together, make your promises, save each other’s go-zeros, and win
-          close ones. It never goes down.
+          close ones. The only way it drops is getting caught cheating.
         </T>
         {CHEMISTRY_LEVELS.slice(1).map((l) => (
           <T key={l.at} size={12} style={{ marginTop: 4, opacity: rec.chemistry >= l.at ? 1 : 0.55 }}>
@@ -233,6 +255,7 @@ export default function PartnerDetail() {
         </Pressable>
       ) : null}
       {note ? <Note style={{ marginTop: 12 }}>{note}</Note> : null}
+      </View>
     </Screen>
   );
 }

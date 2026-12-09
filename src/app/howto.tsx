@@ -278,7 +278,7 @@ export default function HowToPlay() {
         </HNote>
         <T x size={13}>Chemistry</T>
         <T size={12}>
-          The more you play with one partner, the better you play together. Chemistry grows when you finish games, make your team promise, save each other’s go-zeros, and win close ones — and it never goes down. Watch it on their card and page.
+          The more you play with one partner, the better you play together. Chemistry grows when you finish games, make your team promise, save each other’s go-zeros, and win close ones. The only way it drops is getting caught cheating. Watch it on their card and page.
         </T>
         <View>
           <HRow l="Getting Along (20) — they learn your signals and lead your strong suits" r="♥" ok />
@@ -328,7 +328,7 @@ export default function HowToPlay() {
           ))}
         </Row>
         <HNote>
-          Some items are just silly — Reading Glasses, a Fake Mustache, a Rolled Newspaper — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open. Almost nobody notices. If the Private Eye is at the table, he may catch a sneaky card: it goes back in your hand, you must play a card that follows the rules, and you lose a heart with everyone at the table who has hearts with you. Across the table he catches about 1 sneaky card in 5. As your partner he mostly looks away, but not always. The Monster is the one exception: once a game it sneaks a spade in to take a round, and nobody ever catches it. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
+          Some items are just silly — Reading Glasses, a Fake Mustache, a Rolled Newspaper — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open. Almost nobody notices. If the Private Eye is at the table, he may catch a sneaky card: it goes back in your hand, you must play a card that follows the rules, and you lose a heart with everyone at the table who has hearts with you. Across the table he catches about 1 sneaky card in 5. As your partner he mostly looks away, but not always. The Monster is the one exception: once a deal it sneaks a spade in to take a round, and nobody ever catches it. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
         </HNote>
       </HP>
 

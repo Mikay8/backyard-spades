@@ -127,7 +127,7 @@ export interface GameState {
   cloverUsed: boolean;
   /** Sneaky Sunglasses on: you may play any card this deal (resets on the next). */
   shades: boolean;
-  /** The Monster has used its one lie this game. */
+  /** The Monster has used its one lie this deal. */
   monsterLieUsed: boolean;
   /** The player's latest caught lie: the card was handed back and a legal
    *  card must be played instead. `id` rises per catch so the store applies
@@ -142,8 +142,9 @@ export interface GameState {
   broncoNose: { left: number; right: number } | null;
   /** Second Wind (Sparrow Man's skill) has been used this game. */
   secondWindUsed: boolean;
-  /** Little Kay's luck rubbed off this deal: your low card became a spade. */
-  kayLuck: { gave: Card; got: Card } | null;
+  /** Bad Luck (Little Kay's skill) fired this deal: her danger card
+   *  wandered across the table and a low card came back. */
+  kayBadLuck: { gave: Card; got: Card } | null;
   /** The Gift (Nick's skill) has been used this game. */
   nickGiftUsed: boolean;
   /** Crowd Favorite (the Luchador's skill) fired this deal: his first
@@ -291,24 +292,29 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const deal = opts.dealNumber ?? 1;
   const hands = dealHands(opts.fixedHands);
-  // Lucky (Little Kay's skill): her luck rubs off on you. When your hand
-  // is short on spades (two or fewer), one of your low cards turns into a
-  // spade from across the table before anyone promises.
-  let kayLuck: { gave: Card; got: Card } | null = null;
+  // Bad Luck (Little Kay's skill): her good cards wander off. When her
+  // hand is close to a go-zero hand but one danger card spoils it (Ace or
+  // King of spades, a side Ace, or a fourth spade), that card ends up
+  // across the table and a low card comes back before anyone promises.
+  let kayBadLuck: { gave: Card; got: Card } | null = null;
   if (opts.partnerId === 'kay') {
-    const mine = hands[YOU];
-    const spades = mine.filter((c) => c.suit === 'S').length;
-    const low = mine.filter((c) => c.suit !== 'S').sort((a, b) => a.rank - b.rank)[0];
-    if (spades <= 2 && low) {
-      const rand = makeRand(seed + deal * 1009 + 777);
-      const donors = [LEFT, RIGHT].filter((seat) => hands[seat].some((c) => c.suit === 'S'));
+    const hers = hands[PARTNER];
+    const est = estimateRaw(hers, 'normal');
+    const sp = hers.filter((c) => c.suit === 'S');
+    const danger =
+      sp.filter((c) => c.rank >= 13).sort((a, b) => b.rank - a.rank)[0] ??
+      hers.filter((c) => c.suit !== 'S' && c.rank === 14)[0] ??
+      (sp.length > 3 ? [...sp].sort((a, b) => b.rank - a.rank)[0] : undefined);
+    if (est <= 2.5 && danger) {
+      const rand = makeRand(seed + deal * 1009 + 778);
+      const donors = [LEFT, RIGHT].filter((seat) => hands[seat].some((c) => c.suit !== 'S'));
       if (donors.length > 0) {
         const donor = donors[Math.floor(rand() * donors.length)];
-        const donorSpades = hands[donor].filter((c) => c.suit === 'S');
-        const got = donorSpades[Math.floor(rand() * donorSpades.length)];
-        hands[YOU] = sortHand(mine.map((c) => (c === low ? got : c)));
-        hands[donor] = sortHand(hands[donor].map((c) => (c === got ? low : c)));
-        kayLuck = { gave: low, got };
+        const donorLows = hands[donor].filter((c) => c.suit !== 'S').sort((a, b) => a.rank - b.rank);
+        const got = donorLows[Math.floor(rand() * Math.min(3, donorLows.length))];
+        hands[PARTNER] = sortHand(hers.map((c) => (c === danger ? got : c)));
+        hands[donor] = sortHand(hands[donor].map((c) => (c === got ? danger : c)));
+        kayBadLuck = { gave: danger, got };
       }
     }
   }
@@ -396,7 +402,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     broncoNoseUsed: false,
     broncoNose: null,
     secondWindUsed: false,
-    kayLuck,
+    kayBadLuck,
     nickGiftUsed: false,
     crowdFavoriteThisDeal: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
@@ -632,7 +638,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // A different but reproducible stream for every turn of the game.
   const rand = makeRand(state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + seat * 7);
   const ledSuit = state.currentPlays.length > 0 ? state.currentPlays[0].card.suit : null;
-  // The Monster lies once a game: holding the led suit, it trumps in anyway
+  // The Monster lies once a deal: holding the led suit, it trumps in anyway
   // when following suit would lose a round the other team is winning. The
   // Private Eye never catches it.
   if (
@@ -648,9 +654,23 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const spades = hand.filter((c) => c.suit === 'S').sort((a, b) => a.rank - b.rank);
     const winnerNow = roundWinner(state.currentPlays);
     const followWins = follows.length > 0 && roundWinner([...state.currentPlays, { seat, card: follows[0] }]) === seat;
-    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins) {
+    // No lie once the team has made its promise (the round would only add
+    // an extra), unless the lie protects your clean go-zero.
+    const usPromise = (state.promises[YOU] ?? 0) + (state.promises[PARTNER] ?? 0);
+    const usWon = state.wonRounds[YOU] + state.wonRounds[PARTNER];
+    const protectsZero = state.promises[YOU] === 0 && state.wonRounds[YOU] === 0;
+    const teamMade = usPromise > 0 && usWon >= usPromise;
+    // Never lie while the Monster's own go-zero is still clean: taking the
+    // round would bust it.
+    const monsterZeroClean = state.promises[PARTNER] === 0 && state.wonRounds[PARTNER] === 0;
+    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins && !monsterZeroClean && (!teamMade || protectsZero)) {
       const card = spades[0];
-      if (roundWinner([...state.currentPlays, { seat, card }]) === seat) {
+      // Only lie when the spade cannot be beaten back: last to play, or no
+      // higher spade is still out. A low spade trumped in early just gets
+      // overtrumped by the next seat and the spade is wasted.
+      const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
+      const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
+      if (card.rank <= 10 && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
         return { ...applyPlay(state, seat, card), monsterLieUsed: true };
       }
     }
@@ -764,7 +784,7 @@ const finishDeal = (state: GameState): GameState => {
   // he catches you and the set penalty is halved.
   const secondWind =
     state.partnerId === 'sparrowman' && !state.secondWindUsed && usPromise > 0 && !usScore.madePromise;
-  let usPoints = secondWind ? usScore.points + (usPromise * 10) / 2 : usScore.points;
+  let usPoints = secondWind ? usScore.points + Math.min((usPromise * 10) / 2, 20) : usScore.points;
   if (secondWind) deal.secondWind = true;
   // The Gift (Nick's skill): once a game, one extra round is forgiven. It
   // leaves the extras bank (so it can dodge the every-10 penalty) and its
@@ -831,7 +851,6 @@ export const nextDeal = (state: GameState): GameState => {
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
     partnerStats: carryPartnerCounters(fresh, state.partnerStats),
-    monsterLieUsed: state.monsterLieUsed,
     liesCaught: state.liesCaught,
     broncoNoseUsed: state.broncoNoseUsed,
     secondWindUsed: state.secondWindUsed,

@@ -75,7 +75,7 @@ export const PARTNERS: PartnerDef[] = [
     backstory: 'Milo is a street cat who wanders the whole neighborhood. The mice fear him. The birds fear him. He naps wherever he wants, and lately he spends his nights watching the old laboratory at the end of the street.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
     watchOut: 'Watch out: Milo burns spades you might have needed later.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    stats: { bidsBig: 2, savesSpades: 1, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 3 },
     unlockRank: 0,
     price: 0,
     portrait: 'milo',
@@ -91,7 +91,7 @@ export const PARTNERS: PartnerDef[] = [
     backstory: 'He has lived on this street for 50 years. It used to be quiet. Now it is too loud, especially since that strange laboratory showed up. He dozes off between turns, but he never misses a card.',
     goodWith: "Good with you if you want a partner who always has your back — he covers your zero, even half asleep.",
     watchOut: "Watch out: he won't take a round off you, even when he should.",
-    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 3 },
     // Joins for free once you reach rank 2 (no purchase).
     unlockRank: 2,
     price: 0,
@@ -109,7 +109,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: "Bronco's Nose", text: 'Once a game, Bronco sniffs out how many spades each opponent holds. Ask during your promise.', short: 'Once a game, Bronco sniffs out how many spades each opponent holds.' },
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
     watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
-    stats: { bidsBig: 2, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 2, leadsStrong: 5 },
     unlockRank: 3,
     price: 25,
     portrait: 'becky',
@@ -123,10 +123,10 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Bold Cover',
     quirk: 'A retired hero, still on patrol. Swoops in to guard your win — and strikes first.',
     backstory: 'He used to be a superhero in a big city. He came to this neighborhood for a slower pace. Lately he has been noticing strange happenings after dark. Old habits die hard.',
-    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is halved.', short: 'Once a game, he halves your set penalty.' },
+    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is cut in half, up to 20 points.', short: 'Once a game, he cuts your set penalty in half (up to 20 points).' },
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: his strong leads can cost you extras.',
-    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 4,
     price: 40,
     portrait: 'sparrowman',
@@ -143,7 +143,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'The Tell', text: 'He notices which suits the other side is out of, and marks them for you. Sneak a card with the Sneaky Sunglasses while he is at the table and he may catch you, and it costs hearts. He cannot read The Monster.', short: 'Spots lies, and flags suits the other side is out of.' },
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
-    stats: { bidsBig: 2, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
+    stats: { bidsBig: 4, savesSpades: 5, wontSteal: 3, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
     unlockRank: 5,
     price: 60,
     portrait: 'privateeye',
@@ -160,7 +160,7 @@ export const PARTNERS: PartnerDef[] = [
     goodWith: 'Good with you if you play nice — he’s generous, patient, and somehow always knows what’s in your hand.',
     watchOut: 'Watch out: he plays it safe and almost never goes for zero. Too much of a team player to gamble.',
     // Patient, precise, generous; rarely daring.
-    stats: { bidsBig: 2, savesSpades: 5, wontSteal: 4, avoidsExtras: 4, lovesZero: 1, leadsStrong: 3 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 8,
     price: 60,
     portrait: 'nick',
@@ -177,7 +177,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Crowd Favorite', text: 'The crowd loves a title match. The first round he wins with a spade each deal scores 5 bonus points for your team.', short: 'His first spade win each deal scores 5 bonus points.' },
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
-    stats: { bidsBig: 5, savesSpades: 4, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 5 },
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 4, leadsStrong: 4 },
     unlockRank: 10,
     price: 120,
     portrait: 'luchador',
@@ -190,11 +190,11 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Kay',
     role: 'The Big Swing',
     quirk: "All in, every time. She's five, and she means it.",
-    backstory: 'Kay is five, and she has been playing cards since she was two. She might be a genius. She might just be lucky. Lately she says there is a monster under her bed.',
-    specialSkill: { name: 'Lucky', text: 'Little Kay is lucky, and sometimes it rubs off on you. When your hand is short on spades, one of your low cards turns into a spade before you promise.', short: 'Her luck rubs off: a spade-poor hand finds a spade.' },
-    goodWith: 'Good with you if you like high-risk games.',
-    watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
-    stats: { bidsBig: 5, savesSpades: 3, wontSteal: 4, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
+    backstory: 'Kay is five, and she has been playing cards since she was two. She might be a genius. She has the worst luck in the neighborhood: her good cards keep wandering off. Somehow, that is exactly what she wants. Lately she says there is a monster under her bed.',
+    specialSkill: { name: 'Bad Luck', text: 'Little Kay has terrible luck: her good cards keep wandering off. When her hand is close to a go-zero hand, the card that would spoil it ends up across the table, and a low card comes back. Perfect for going zero.', short: 'Her good cards wander off, which is perfect for going zero.' },
+    goodWith: 'Good with you if you like high-risk games: when her bad luck strikes, she goes zero and you promise big to cover the team.',
+    watchOut: 'Watch out: the most stubborn partner. When she is not going zero, she promises big and means it.',
+    stats: { bidsBig: 5, savesSpades: 4, wontSteal: 5, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
     unlockRank: 15,
     price: 120,
     portrait: 'kay',
@@ -211,7 +211,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Seen It All', text: 'She remembers every card. While you play, she keeps track of which Aces and Kings are still out there. She will sigh, but she will tell you.', short: 'She tracks which Aces and Kings are still out.' },
     goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
     watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
-    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
     unlockRank: 20,
     price: 200,
     portrait: 'cheryl',
@@ -225,7 +225,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Maxed Out',
     quirk: 'Nobody knows where it came from. It never misses, and it never stops grinning.',
     backstory: 'It escaped from a secret facility. Nobody knows how it was made, or where it came from. All anyone knows is that it cannot be beaten. It grins, and it waits at Rank 50.',
-    specialSkill: { name: 'Uncatchable', text: 'Once a game, it breaks the rules: it plays a spade to take a round even while holding the suit that was led. Nobody catches it. Not even the Private Eye.', short: 'Once a game, it breaks the rules and nobody catches it.' },
+    specialSkill: { name: 'Uncatchable', text: 'Once a deal, it breaks the rules: it plays a spade to take a round even while holding the suit that was led. Nobody catches it. Not even the Private Eye.', short: 'Once a deal, it breaks the rules and nobody catches it.' },
     goodWith: 'Good with you if you want everything at once — every style maxed, every card perfect.',
     watchOut: 'Watch out: it only answers to Rank 50, and it costs 1000 Coins. Items can’t make it any stronger.',
     // Every style at its maximum.
@@ -237,6 +237,10 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-clover',
   },
 ];
+
+/** How well a partner plays the cards, in plain words for the screens. */
+export const playingLevelLabel = (p: PartnerDef): string =>
+  p.skill === 'expert' ? 'Expert' : p.skill === 'hard' ? 'Hard' : 'Normal';
 
 /** Free partners join by themselves once your rank reaches theirs (Old Man at 2). */
 export const freePartnersAtRank = (rank: number): string[] =>
