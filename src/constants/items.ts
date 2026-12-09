@@ -14,23 +14,28 @@ export interface ItemDef {
   lucky?: boolean;
   /** One-time use, bought into a stock, never equipped (Mirror, Clover, Sunglasses). */
   once?: boolean;
+  /** Broken Lab Collar: every stat goes to 5 while worn. */
+  maxAll?: boolean;
 }
 
 // Cheapest first; this is also the order the Shed and Pick Items list them.
+// Each signature item boosts its owner's two lowest stats: the item covers
+// the skills that partner lacks (pinned by items.test.ts).
 // Stats: bidsBig = Bold, savesSpades = Patient, wontSteal = Team Player,
 // avoidsExtras = Precise, lovesZero = Daredevil, leadsStrong = Confident.
 export const ITEMS: ItemDef[] = [
-  { id: 'specs', name: 'Reading Glasses', price: 20, boost: { bidsBig: 2, lovesZero: 1 }, note: 'Becky reads her cards up close while Bronco guards the deck. Promises bolder and goes zero more often.' },
-  { id: 'cake', name: 'Slice of Cake', price: 30, boost: { leadsStrong: 2, bidsBig: 1 }, note: 'Old Man saves a slice for after his nap. Sweet enough to play bold.' },
-  { id: 'stache', name: 'Fake Mustache', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'The Private Eye’s best disguise. Looks very trustworthy. More of a team player, more precise.' },
-  { id: 'tophat', name: 'Top Hat', price: 40, boost: { savesSpades: 2, lovesZero: 1 }, note: 'Sparrow Man’s evening wear. Very distinguished. More patient, and a touch more daring.' },
-  { id: 'calculator', name: 'Pocket Calculator', price: 60, boost: { avoidsExtras: 2, bidsBig: 2 }, note: 'Nick’s pocket calculator. He adds everything up twice, like a list. More precise, bolder.' },
-  { id: 'phone', name: 'Smartphone', price: 60, boost: { leadsStrong: 2, savesSpades: 2 }, note: 'The Luchador checks on his fans between turns. More confident, more patient.' },
-  { id: 'carrot', name: 'Crunchy Carrot', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: 'Little Kay’s favourite snack to nibble while waiting — more patient, more of a team player.' },
-  { id: 'newspaper', name: 'Rolled Newspaper', price: 80, boost: { lovesZero: 3, leadsStrong: 2 }, note: 'Milo’s favourite thing to nap on. Swats the table on the big plays. Goes zero more, leads with confidence.' },
-  { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: {}, once: true, note: 'Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
+  { id: 'goggles', name: 'Lab Goggles', price: 20, boost: { lovesZero: 2, bidsBig: 1 }, note: 'From Becky’s scientist days at the laboratory. She sees every card clearly, and Bronco gets a tiny pair too. Goes zero more often, promises bolder.' },
+  { id: 'earplugs', name: 'Earplugs', price: 30, boost: { lovesZero: 2, leadsStrong: 1 }, note: 'Old Man’s earplugs. Finally, quiet: no laboratory hum, no street noise. Daring enough to go zero, and starts stronger.' },
+  { id: 'magnifier', name: 'Magnifying Glass', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'The Private Eye’s magnifying glass, for the investigation nobody can explain. More of a team player, more precise.' },
+  { id: 'mask', name: 'Hero Mask', price: 40, boost: { savesSpades: 2, avoidsExtras: 1 }, note: 'Sparrow Man retired, but the mask still fits. Patrol mode: more patient, and stops on time.' },
+  { id: 'cookietin', name: 'Cookie Tin', price: 60, boost: { lovesZero: 2, bidsBig: 2 }, note: 'Nick’s cookie tin. He counts the cookies twice, like his list. Goes zero more, promises bolder.' },
+  { id: 'belt', name: 'Championship Belt', price: 60, boost: { wontSteal: 2, avoidsExtras: 2 }, note: 'The Luchador’s championship belt, worn at the table. Every deal is a title match, and a champion protects his partner: rarely takes your round, stops on time.' },
+  { id: 'nightlight', name: 'Nightlight', price: 80, boost: { avoidsExtras: 3, leadsStrong: 2 }, note: 'Little Kay’s nightlight, for the monster under the bed. She sleeps sound, stops on time, and starts stronger.' },
+  { id: 'mouse', name: 'Catnip Mouse', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: 'Milo’s catnip mouse: one mouse he is allowed to keep. He holds his spades back and rarely takes your round.' },
+  { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: {}, once: true, note: 'The Private Eye’s spare disguise. Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
   { id: 'clover', name: 'Lucky Clover', price: 200, boost: {}, once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
-  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'Ms. Cheryl’s compact mirror — she’s seen it all already: one look at everyone’s cards, one time. It’s used up when you peek.' },
+  { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'Ms. Cheryl’s compact mirror. She uses it to check who is making noise in the street at night: one look at everyone’s cards, one time. It’s used up when you peek.' },
+  { id: 'collar', name: 'Broken Lab Collar', price: 1500, boost: {}, maxAll: true, note: 'The collar The Monster broke out of. Whoever wears it plays like the Monster: every stat maxed out.' },
 ];
 
 export const itemById = (id: string | null | undefined): ItemDef | null =>
@@ -38,28 +43,37 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 
 /** Each partner's signature item — half price at Best Friend chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
-  oldman: 'cake',
-  luchador: 'phone',
-  sparrowman: 'tophat',
-  privateeye: 'stache',
-  milo: 'newspaper',
-  becky: 'specs',
-  nick: 'calculator',
-  kay: 'carrot',
+  oldman: 'earplugs',
+  luchador: 'belt',
+  sparrowman: 'mask',
+  privateeye: 'magnifier',
+  milo: 'mouse',
+  becky: 'goggles',
+  nick: 'cookietin',
+  kay: 'nightlight',
   cheryl: 'mirror',
+  monster: 'collar',
 };
 
 /** Items replaced over time: old id -> new id. Saves are moved over on load.
  *  ('glasses' was Grandma's Glasses, long since the cake — so the new
  *  glasses are 'specs'.) Dec 2026 refresh: the six below. */
 export const LEGACY_ITEM_IDS: Record<string, string> = {
-  glasses: 'cake',
-  nose: 'specs',
-  lemonade: 'tophat',
-  notebook: 'calculator',
-  chicken: 'phone',
-  tongs: 'carrot',
-  sunhat: 'newspaper',
+  glasses: 'earplugs',
+  nose: 'goggles',
+  lemonade: 'mask',
+  notebook: 'cookietin',
+  chicken: 'belt',
+  tongs: 'nightlight',
+  sunhat: 'mouse',
+  specs: 'goggles',
+  cake: 'earplugs',
+  stache: 'magnifier',
+  tophat: 'mask',
+  calculator: 'cookietin',
+  phone: 'belt',
+  carrot: 'nightlight',
+  newspaper: 'mouse',
 };
 export const currentItemId = (id: string): string => LEGACY_ITEM_IDS[id] ?? id;
 
@@ -80,13 +94,16 @@ export const boostList = (item: ItemDef | null): [StatKey, number][] =>
 
 /** "+2 Bold, +1 Daredevil". */
 export const boostLabel = (item: ItemDef | null, sep = ', '): string =>
-  boostList(item)
+  item?.maxAll
+    ? 'All stats maxed'
+    : boostList(item)
     .map(([k, n]) => `+${n} ${STAT_LABELS[k]}`)
     .join(sep);
 
 export const boostedKeys = (_p: PartnerDef, item: ItemDef | null): StatKey[] => boostList(item).map(([k]) => k);
 
 export const effectiveStats = (p: PartnerDef, item: ItemDef | null): Stats => {
+  if (item?.maxAll) return { bidsBig: 5, savesSpades: 5, wontSteal: 5, avoidsExtras: 5, lovesZero: 5, leadsStrong: 5 };
   const out = { ...p.stats };
   for (const [k, n] of boostList(item)) out[k] = Math.min(5, out[k] + n);
   return out;
