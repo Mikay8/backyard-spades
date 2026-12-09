@@ -12,7 +12,7 @@ import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
-import { ITEMS } from '../constants/items';
+import { ITEMS, partnerFirstName } from '../constants/items';
 import { useApp } from '../state/store';
 
 export default function Home() {
@@ -77,7 +77,7 @@ export default function Home() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
-        <T size={13}>Playing with {picked.name.split(' ')[0]}</T>
+        <T size={13}>Playing with {partnerFirstName(picked.id)}</T>
         <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} />
       </View>
 

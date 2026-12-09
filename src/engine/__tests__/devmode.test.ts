@@ -75,8 +75,8 @@ describe('native devmode (shipped iOS/Android binary)', () => {
     };
     const empty = { owned: ['milo'], coins: 120 };
     expect(helpers.isPlaytestSeed).toBe(false);
-    expect(helpers.seedInitialProfile(empty, ['milo', 'hoot'])).toBe(empty);
-    expect(helpers.seedLoadedOwned(['milo'], ['milo', 'hoot'])).toEqual(['milo']);
+    expect(helpers.seedInitialProfile(empty, ['milo', 'cheryl'])).toBe(empty);
+    expect(helpers.seedLoadedOwned(['milo'], ['milo', 'cheryl'])).toEqual(['milo']);
     expect(helpers.seedLoadedCoins(120)).toBe(120);
     expect(helpers.seedFreeBuy()).toBe(false);
     expect(helpers.seedCanSetRank()).toBe(false);

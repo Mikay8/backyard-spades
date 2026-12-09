@@ -1,12 +1,12 @@
 // Shared bottom sheets — Rank details and Buy partner.
 import React from 'react';
 import { View } from 'react-native';
-import { PARTNERS, partnerById, xpProgressPct, xpToNextRank } from '../constants/partners';
+import { MAX_RANK, PARTNERS, partnerById, xpProgressPct, xpToNextRank } from '../constants/partners';
 import { useApp } from '../state/store';
 import { Avatar, Bar, BtnP, BtnS, Divider, IconBtn, Note, Sheet, T, coinsText } from './ui';
 
 export const rankLine = (rank: number, xp: number) =>
-  rank >= 20 ? `Rank ${rank} — top rank` : `Rank ${rank} — ${xpToNextRank(xp)} XP to Rank ${rank + 1}`;
+  rank >= MAX_RANK ? `Rank ${rank} — top rank` : `Rank ${rank} — ${xpToNextRank(xp)} XP to Rank ${rank + 1}`;
 
 export const RankSheet: React.FC<{ visible: boolean; onClose: () => void }> = ({ visible, onClose }) => {
   const { profile, rank } = useApp();
@@ -77,7 +77,7 @@ export const BuySheet: React.FC<{
   onBought?: (id: string) => void;
 }> = ({ partnerId, onClose, onBought }) => {
   const { profile, rank, buyPartner } = useApp();
-  const p = partnerById(partnerId ?? 'rocco');
+  const p = partnerById(partnerId ?? 'luchador');
   const rankShort = rank < p.unlockRank;
   const short = !rankShort && profile.coins < p.price;
   const ok = !rankShort && !short;

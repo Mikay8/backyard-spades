@@ -10,6 +10,7 @@ import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Scr
 import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT, PHONE_W } from '../constants/theme';
 import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, partnerById, xpProgressPct } from '../constants/partners';
+import { partnerFirstName } from '../constants/items';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SURVEY_PROMPT_BODY, SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
@@ -234,7 +235,7 @@ export default function Result() {
             d.blindZeros?.[seat] ? `${name} went zero blind (${fmt((d.seatWon?.[seat] ?? 0) === 0 ? 200 : -200)})` : null;
           const blindLines = [
             blindLine(0, 'You'),
-            blindLine(2, p.name.split(' ')[0]),
+            blindLine(2, partnerFirstName(p.id)),
             d.blindZeros?.[1] || d.blindZeros?.[3]
               ? `The other side went zero blind (${fmt(
                   [1, 3].reduce((sum, s) => sum + (d.blindZeros?.[s] ? ((d.seatWon?.[s] ?? 0) === 0 ? 200 : -200) : 0), 0),
@@ -330,7 +331,7 @@ export default function Result() {
 
       <Panel style={{ padding: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <T x size={13}>You and {p.name.split(' ')[0]}</T>
+          <T x size={13}>You and {partnerFirstName(p.id)}</T>
           <T x size={13}>+{res.chemistry.total} chemistry</T>
         </View>
         {res.chemistry.lines.map((l) => (

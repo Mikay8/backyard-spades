@@ -10,7 +10,7 @@ import { BuySheet } from '../components/sheets';
 import { Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon } from '../components/ui';
 import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
-import { effectiveStats, itemById } from '../constants/items';
+import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
 import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead } from '../constants/partners';
 import { useApp } from '../state/store';
 
@@ -80,7 +80,7 @@ export default function PartnerDetail() {
         </View>
       ) : null}
       <T size={13} style={{ marginBottom: 6 }}>
-        These dots decide how {p.name.split(' ').pop()} plays — more dots, more often.{item ? ' The ◆ from the item counts too.' : ''}
+        These dots decide how {partnerFirstName(p.id)} plays — more dots, more often.{item ? ' The ◆ from the item counts too.' : ''}
       </T>
       {STAT_ORDER.map((k) => (
         <View key={k}>
@@ -143,7 +143,7 @@ export default function PartnerDetail() {
               ['Wins', `${rec.wins} (${Math.round((100 * rec.wins) / rec.games)}%)`],
               ['Team promises made', `${rec.promisesMade} of ${rec.deals} deals`],
               ['Your go-zeros saved', String(rec.yourZerosSaved)],
-              [`${p.name.split(' ')[0]}’s go-zeros saved by you`, String(rec.partnerZerosSaved)],
+              [`${partnerFirstName(p.id)}’s go-zeros saved by you`, String(rec.partnerZerosSaved)],
               ['Big saves', String(rec.bigSaves)],
               ['Best winning margin', `+${rec.bestMargin}`],
               ['Win streak together', String(rec.winStreak)],

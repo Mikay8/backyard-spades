@@ -271,8 +271,8 @@ export const TableScene: React.FC<{
       />
     )}
     <View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252 }}>
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'walter' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'dottie' }} info={right} left={298} />
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
     {plays.map((p) => (
       <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />

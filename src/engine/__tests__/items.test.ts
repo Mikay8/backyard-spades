@@ -3,7 +3,7 @@ import { partnerById } from '../../constants/partners';
 
 describe('item boosts', () => {
   it('raise stats by the item amount, capped at 5', () => {
-    const grandma = partnerById('biscuit');
+    const grandma = partnerById('oldman');
     const tongs = itemById('carrot')!;
     const s = effectiveStats(grandma, tongs);
     expect(s.savesSpades).toBe(Math.min(5, grandma.stats.savesSpades + 3));

@@ -243,8 +243,8 @@ describe('deal yells', () => {
 
 describe('line banks', () => {
   const castIds = [...CAST.map((c) => c.id), 'nobody'];
-  it('every cast member has a voice bank (13 at the table)', () => {
-    expect(CAST).toHaveLength(13);
+  it('every cast member has a voice bank (16 at the table)', () => {
+    expect(CAST).toHaveLength(16);
     expect(TALK_CAST_IDS.sort()).toEqual(CAST.map((c) => c.id).sort());
   });
   it('every trigger has words for every cast member', () => {
@@ -288,17 +288,17 @@ describe('line banks', () => {
     }
     // At chemistry level 1+ the partner can yell a personal line; at 0, never.
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 0 };
-    const warm = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 1 });
-    const pool = [...talkLines('clover', 'save'), ...chemistryLines('clover', 'save')];
+    const warm = createGame({ partnerId: 'privateeye', seed: 7, chemistryLevel: 1 });
+    const pool = [...talkLines('privateeye', 'save'), ...chemistryLines('privateeye', 'save')];
     expect(pool).toContain(lineForTalk(warm, ev));
-    const cold = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 0 });
-    expect(talkLines('clover', 'save')).toContain(lineForTalk(cold, ev));
+    const cold = createGame({ partnerId: 'privateeye', seed: 7, chemistryLevel: 0 });
+    expect(talkLines('privateeye', 'save')).toContain(lineForTalk(cold, ev));
   });
   it('the same moment yells the same line on a replay', () => {
-    const g = createGame({ partnerId: 'pip', seed: 42 });
+    const g = createGame({ partnerId: 'sparrowman', seed: 42 });
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 2 };
     expect(lineForTalk(g, ev)).toBe(lineForTalk(g, ev));
-    expect(talkLines('pip', 'save')).toContain(lineForTalk(g, ev));
+    expect(talkLines('sparrowman', 'save')).toContain(lineForTalk(g, ev));
   });
   it('moods match the moment', () => {
     expect(talkMood('save')).toBe('happy');

@@ -32,7 +32,7 @@ import {
   currentPartnerId,
   ownedWithFreeAtRank,
 } from '../constants/partners';
-import { currentItemId, effectiveStats, itemById, itemPrice } from '../constants/items';
+import { currentItemId, effectiveStats, itemById, itemPrice, partnerFirstName } from '../constants/items';
 import {
   EMPTY_PARTNER_STATS,
   applyDayStreak,
@@ -327,21 +327,21 @@ export const partnerReviewLines = (
   const partner = partnerById(g.partnerId);
   const promised = g.dealHistory.reduce((s, d) => s + d.partnerPromise, 0);
   const won = g.dealHistory.reduce((s, d) => s + d.partnerWon, 0);
-  const line1 = `${partner.name.split(' ')[0]} promised ${promised}, won ${won}.`;
+  const line1 = `${partnerFirstName(partner.id)} promised ${promised}, won ${won}.`;
   let line2: string | null = null;
   // Best Friend: the review turns personal.
   if (stats && stats.chemistry >= 80) {
-    line2 = `${partner.name.split(' ')[0]} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
+    line2 = `${partnerFirstName(partner.id)} trusts your promises now — ${stats.games} games, ${stats.wins} wins together.`;
     return { line1, line2 };
   }
-  if (g.partnerId === 'biscuit' && g.partnerStats.ledLow > 0) {
-    line2 = `Biscuit led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
+  if (g.partnerId === 'oldman' && g.partnerStats.ledLow > 0) {
+    line2 = `Old Man led low ${g.partnerStats.ledLow} time${g.partnerStats.ledLow === 1 ? '' : 's'}.`;
   } else if (g.partnerStats.stole > 0) {
-    line2 = `${partner.name.split(' ')[0]} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
+    line2 = `${partnerFirstName(partner.id)} took ${g.partnerStats.stole} round${g.partnerStats.stole === 1 ? '' : 's'} you had covered.`;
   } else if (g.partnerId === 'milo') {
     line2 = 'Milo got the spades out early.';
-  } else if (g.partnerId === 'inkwell') {
-    line2 = 'Inkwell never wasted a spade.';
+  } else if (g.partnerId === 'becky') {
+    line2 = 'Becky never wasted a spade. Bronco growled at every one.';
   }
   return { line1, line2 };
 };
@@ -559,7 +559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         margin: g.scores.us - g.scores.them,
         loyalty,
-        partnerName: partnerById(g.partnerId).name.split(' ')[0],
+        partnerName: partnerFirstName(g.partnerId),
       };
       const gain = computeChemistryGain(chemInput);
       const nextStats = applyGameToStats(streaked, chemInput, gain);
@@ -567,7 +567,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const unlocked: PartnerDef[] = [];
       const joined: PartnerDef[] = [];
       // Partners whose rank gate was crossed by this game and are not yet
-      // owned. Free ones (Biscuit) join straight away; the rest go on sale.
+      // owned. Free ones (Old Man) join straight away; the rest go on sale.
       for (const def of PARTNERS) {
         if (def.unlockRank > rankBefore && def.unlockRank <= rankAfter && !p.owned.includes(def.id)) {
           (def.price === 0 ? joined : unlocked).push(def);

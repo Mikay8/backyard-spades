@@ -1,7 +1,8 @@
 // Partners + rank + Coins — brief §§9–10 (exact).
 import { PARTNERS, RANK_ADVANTAGES, STARTER_COINS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, STAT_TEXT, rankForXp, xpForGame, xpForRank, xpProgressPct, xpToNextRank, LEGACY_PARTNER_IDS, currentPartnerId, freePartnersAtRank, ownedWithFreeAtRank } from '../../constants/partners';
+import { partnerById as _pb } from '../../constants/partners';
 import { difficultyDef, minDifficultyForRank } from '../../constants/difficulty';
-import { CAST, pickOpponents } from '../../constants/cast';
+import { CAST, castById, pickOpponents } from '../../constants/cast';
 
 describe('partners', () => {
   it('every stat is 1 to 5 dots', () => {
@@ -12,24 +13,31 @@ describe('partners', () => {
       }
     }
   });
-  it('there are 9 partners at the table, Hoot included', () => {
-    expect(PARTNERS).toHaveLength(9);
-    expect(PARTNERS.map((p) => p.id)).toContain('hoot');
+  it('there are 10 partners at the table, Ms. Cheryl and the Monster included', () => {
+    expect(PARTNERS).toHaveLength(10);
+    expect(PARTNERS.map((p) => p.id)).toContain('cheryl');
+    expect(PARTNERS.find((p) => p.id === 'monster')).toMatchObject({ unlockRank: 50, price: 1000, skill: 'expert' });
+    expect(Object.values(_pb('monster').stats).every((v) => v === 5)).toBe(true);
   });
-  it('Milo is the one starter; Biscuit joins free at rank 2; the rest are locked by rank + Coins', () => {
+  it('Milo is the one starter; Old Man joins free at rank 2; the rest are locked by rank + Coins', () => {
     expect(PARTNERS[0].id).toBe('milo');
-    expect(PARTNERS[1].id).toBe('biscuit');
+    expect(PARTNERS[1].id).toBe('oldman');
     expect(PARTNERS.filter((p) => p.unlockRank === 0).map((p) => p.id)).toEqual(['milo']);
-    expect(PARTNERS.find((p) => p.id === 'biscuit')).toMatchObject({ unlockRank: 2, price: 0 });
+    expect(PARTNERS.find((p) => p.id === 'oldman')).toMatchObject({ unlockRank: 2, price: 0 });
     expect(freePartnersAtRank(1)).toEqual(['milo']);
-    expect(freePartnersAtRank(2)).toEqual(['milo', 'biscuit']);
-    expect(PARTNERS.find((p) => p.id === 'rocco')).toMatchObject({ unlockRank: 3, price: 25 });
-    expect(PARTNERS.find((p) => p.id === 'pip')).toMatchObject({ unlockRank: 5, price: 60 });
-    expect(PARTNERS.find((p) => p.id === 'clover')).toMatchObject({ unlockRank: 8, price: 60 });
-    expect(PARTNERS.find((p) => p.id === 'inkwell')).toMatchObject({ unlockRank: 10, price: 120 });
-    expect(PARTNERS.find((p) => p.id === 'hazel')).toMatchObject({ unlockRank: 12, price: 120 });
-    expect(PARTNERS.find((p) => p.id === 'gertie')).toMatchObject({ unlockRank: 15, price: 120 });
-    expect(PARTNERS.find((p) => p.id === 'hoot')).toMatchObject({ unlockRank: 20, price: 200 });
+    expect(freePartnersAtRank(2)).toEqual(['milo', 'oldman']);
+    expect(PARTNERS.find((p) => p.id === 'becky')).toMatchObject({ unlockRank: 3, price: 25 });
+    expect(PARTNERS.find((p) => p.id === 'sparrowman')).toMatchObject({ unlockRank: 4, price: 40 });
+    expect(PARTNERS.find((p) => p.id === 'privateeye')).toMatchObject({ unlockRank: 5, price: 60 });
+    expect(PARTNERS.find((p) => p.id === 'luchador')).toMatchObject({ unlockRank: 10, price: 120 });
+    expect(PARTNERS.find((p) => p.id === 'nick')).toMatchObject({ unlockRank: 8, price: 60 });
+    expect(PARTNERS.find((p) => p.id === 'kay')).toMatchObject({ unlockRank: 15, price: 120 });
+    expect(PARTNERS.find((p) => p.id === 'cheryl')).toMatchObject({ unlockRank: 20, price: 200 });
+  });
+  it('stat totals never drop as the unlock rank rises', () => {
+    const total = (p: (typeof PARTNERS)[number]) => Object.values(p.stats).reduce((a, b) => a + b, 0);
+    const byRank = [...PARTNERS].sort((a, b) => a.unlockRank - b.unlockRank);
+    for (let i = 1; i < byRank.length; i++) expect(total(byRank[i])).toBeGreaterThanOrEqual(total(byRank[i - 1]));
   });
   it('you get what you pay for: skill never drops as the price rises, and the priciest plays best', () => {
     const order = ['easy', 'normal', 'hard', 'expert'];
@@ -38,7 +46,7 @@ describe('partners', () => {
     const top = byPrice[byPrice.length - 1];
     expect(free.every((p) => p.skill === 'normal')).toBe(true);
     expect(PARTNERS.filter((p) => p.price >= 120).every((p) => order.indexOf(p.skill) >= order.indexOf('hard'))).toBe(true);
-    expect(top.id).toBe('hoot');
+    expect(top.id).toBe('monster');
     expect(top.skill).toBe('expert');
   });
 });
@@ -73,7 +81,8 @@ describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
     expect(xpForRank(15)).toBe(5950);
     expect(xpForRank(20)).toBe(10450);
     expect(xpForRank(0)).toBe(0);
-    expect(xpForRank(99)).toBe(10450);
+    expect(xpForRank(50)).toBe(63700);
+    expect(xpForRank(99)).toBe(63700);
   });
   it('rankForXp inverts the curve at the boundaries', () => {
     expect(rankForXp(0)).toBe(1);
@@ -85,7 +94,9 @@ describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
     expect(rankForXp(2700)).toBe(10);
     expect(rankForXp(10449)).toBe(19);
     expect(rankForXp(10450)).toBe(20);
-    expect(rankForXp(999999)).toBe(20);
+    expect(rankForXp(63699)).toBe(49);
+    expect(rankForXp(63700)).toBe(50);
+    expect(rankForXp(999999)).toBe(50);
     expect(rankForXp(xpForRank(10))).toBe(10);
   });
   it('the curve is monotonic and each step costs more than the last', () => {
@@ -102,11 +113,12 @@ describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
     expect(xpToNextRank(40)).toBe(60);
     expect(xpToNextRank(100)).toBe(150);
     expect(xpToNextRank(700)).toBe(300);
-    expect(xpToNextRank(10450)).toBe(0);
+    expect(xpToNextRank(10450)).toBe(1050);
+    expect(xpToNextRank(63700)).toBe(0);
     expect(xpProgressPct(0)).toBe(0);
     expect(xpProgressPct(50)).toBe(50);
     expect(xpProgressPct(175)).toBe(50);
-    expect(xpProgressPct(10450)).toBe(100);
+    expect(xpProgressPct(63700)).toBe(100);
   });
   it('XP awards scale with the difficulty played', () => {
     expect(xpForGame('easy', true, false)).toBe(75);
@@ -149,8 +161,8 @@ describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
   it('starter Coins are exactly enough for the first locked partner', () => {
     expect(STARTER_COINS).toBe(25);
   });
-  it('rank advantages cover ranks 2/3/5/8/10/12/15/20', () => {
-    expect(RANK_ADVANTAGES.map((a) => a.rank)).toEqual([2, 3, 5, 8, 10, 12, 15, 20]);
+  it('rank advantages cover ranks 2/3/4/5/8/10/15/20/50', () => {
+    expect(RANK_ADVANTAGES.map((a) => a.rank)).toEqual([2, 3, 4, 5, 8, 10, 15, 20, 50]);
   });
   it('worked example: Normal win then loss', () => {
     // Normal win: +100 XP (Rank 2), +30 Coins (55). Normal loss: +25 XP (125, still Rank 2), +5 Coins (60).
@@ -170,50 +182,55 @@ describe('rank math — Steady curve + difficulty XP (Dec 2026)', () => {
 describe('new cast migration', () => {
   it('maps every old partner id to a partner that exists', () => {
     const ids = PARTNERS.map((p) => p.id);
-    // Targets may themselves be renamed (dad -> carol -> hazel), so resolve
+    // Targets may themselves be renamed (dad -> carol -> hazel -> nick), so resolve
     // each old id to its fixed point before checking it exists.
     for (const from of Object.keys(LEGACY_PARTNER_IDS)) expect(ids).toContain(currentPartnerId(from));
-    expect(currentPartnerId('dre')).toBe('clover');
-    expect(currentPartnerId('bill')).toBe('hoot');
-    expect(currentPartnerId('grandma')).toBe('biscuit');
-    expect(currentPartnerId('dad')).toBe('hazel');
-    expect(currentPartnerId('grantie')).toBe('hazel');
-    expect(currentPartnerId('mae')).toBe('gertie');
-    expect(currentPartnerId('biscuit')).toBe('biscuit');
-    expect(currentPartnerId('mikayla')).toBe('clover');
-    expect(currentPartnerId('marcus')).toBe('rocco');
-    expect(currentPartnerId('kendall')).toBe('pip');
-    expect(currentPartnerId('mom')).toBe('inkwell');
+    expect(currentPartnerId('dre')).toBe('privateeye');
+    expect(currentPartnerId('bill')).toBe('cheryl');
+    expect(currentPartnerId('grandma')).toBe('oldman');
+    expect(currentPartnerId('dad')).toBe('nick');
+    expect(currentPartnerId('grantie')).toBe('nick');
+    expect(currentPartnerId('mae')).toBe('kay');
+    expect(currentPartnerId('oldman')).toBe('oldman');
+    expect(currentPartnerId('mikayla')).toBe('privateeye');
+    expect(currentPartnerId('marcus')).toBe('becky');
+    expect(currentPartnerId('kendall')).toBe('sparrowman');
+    expect(currentPartnerId('mom')).toBe('luchador');
   });
-  it('a save with Grandma owned + chemistry lands on Biscuit with chemistry intact', () => {
+  it('a save with Grandma owned + chemistry lands on Old Man with chemistry intact', () => {
     // Mirrors the store's on-load remap (owned/partnerStats keyed by id).
     const remap = <T,>(o: Record<string, T>): Record<string, T> =>
       Object.fromEntries(Object.entries(o).map(([k, v]) => [currentPartnerId(k), v]));
     const owned = ['mikayla', 'grandma', 'dad', 'sandra'].map(currentPartnerId);
     const stats = remap({ grandma: { chemistry: 85, games: 12 }, dad: { chemistry: 40, games: 5 }, sandra: { chemistry: 60, games: 9 } });
-    expect(owned).toEqual(['clover', 'biscuit', 'hazel', 'inkwell']);
-    expect(stats.inkwell).toEqual({ chemistry: 60, games: 9 });
-    expect(stats.biscuit).toEqual({ chemistry: 85, games: 12 });
-    expect(stats.hazel).toEqual({ chemistry: 40, games: 5 });
+    expect(owned).toEqual(['privateeye', 'oldman', 'nick', 'luchador']);
+    expect(stats.luchador).toEqual({ chemistry: 60, games: 9 });
+    expect(stats.oldman).toEqual({ chemistry: 85, games: 12 });
+    expect(stats.nick).toEqual({ chemistry: 40, games: 5 });
     expect(stats.grandma).toBeUndefined();
   });
   it('owned partners stay owned when a curve change drops the rank', () => {
     // Bought at old-curve rank 10 (900 XP); new curve puts 900 XP at rank 5.
     // Ownership must survive: buying checks rank, owning does not.
     expect(rankForXp(900)).toBe(5);
-    expect(ownedWithFreeAtRank(['milo', 'inkwell'], rankForXp(900))).toEqual(
-      expect.arrayContaining(['milo', 'biscuit', 'inkwell']),
+    expect(ownedWithFreeAtRank(['milo', 'luchador'], rankForXp(900))).toEqual(
+      expect.arrayContaining(['milo', 'oldman', 'luchador']),
     );
     // Free partners still join at their rank.
     expect(ownedWithFreeAtRank(['milo'], 1)).toEqual(['milo']);
-    expect(ownedWithFreeAtRank(['milo'], 2)).toEqual(['milo', 'biscuit']);
+    expect(ownedWithFreeAtRank(['milo'], 2)).toEqual(['milo', 'oldman']);
     // Legacy-remapped ids are preserved as owned (no revocation path).
     const owned = ['milo', ...['mikayla', 'grandma'].map(currentPartnerId)];
-    expect(ownedWithFreeAtRank(owned, 2)).toEqual(expect.arrayContaining(['milo', 'clover', 'biscuit']));
+    expect(ownedWithFreeAtRank(owned, 2)).toEqual(expect.arrayContaining(['milo', 'privateeye', 'oldman']));
   });
 });
 
 describe('opponent draw', () => {
+  it('Neighbour Sandra is found directly, not through the old Mom save id', () => {
+    expect(castById('sandra').name).toBe('Neighbour Sandra');
+    expect(currentPartnerId('sandra')).toBe('luchador');
+    expect(castById('walter').id).toBe('jane');
+  });
   // Design (cast.ts header, commit "Random opponents drawn from the cast
   // each game"): opponents come from the whole cast, partners included,
   // never your own partner. A partner across the table is intended.
@@ -237,8 +254,8 @@ describe('opponent draw', () => {
       seen.add(b);
     }
     // Both a partner and a neighbour show up across many draws.
-    expect(seen.has('rocco')).toBe(true);
-    expect(seen.has('bandit')).toBe(true);
+    expect(seen.has('becky')).toBe(true);
+    expect(seen.has('george')).toBe(true);
     expect(seen.has('milo')).toBe(false);
   });
 });
