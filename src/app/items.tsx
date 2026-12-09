@@ -8,7 +8,7 @@ import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
 import { BtnP, BtnS, CoinsPill, Frame, Header, ItemIcon, Screen, StatBars, T, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
-import { ITEMS, boostLabel, effectiveStats, itemById, partnerFirstName, type ItemDef } from '../constants/items';
+import { ITEMS, SIGNATURE_ITEM, boostLabel, effectiveStats, itemById, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { partnerById } from '../constants/partners';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { houseRulesSummary } from '../constants/houseRules';
@@ -66,11 +66,17 @@ export default function PickItems() {
   const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const first = partnerFirstName(partner.id);
   const equipped = itemById(profile.equip[partner.id]);
-  const stats = effectiveStats(partner, equipped);
   const level = effectiveDifficulty(settings.difficulty, rank);
   const owned = ITEMS.filter((it) => !it.once && profile.items[it.id]);
+  const inShed = ITEMS.filter((it) => !it.once && !profile.items[it.id]);
+  // Tapping a Shed item previews it on the portrait without equipping it.
+  const [previewId, setPreviewId] = React.useState<string | null>(null);
+  const preview = itemById(previewId);
+  const shown = preview ?? equipped;
+  const stats = effectiveStats(partner, shown);
 
   const wear = (it: ItemDef | null) => {
+    setPreviewId(null);
     if (it === null) {
       if (equipped) equipItem(equipped.id, partner.id); // taking it off
     } else if (equipped?.id !== it.id) {
@@ -103,7 +109,7 @@ export default function PickItems() {
     >
       {/* The partner, wearing the item, and what it does to their stats. */}
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <Frame stem={partner.portrait} size={112} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
+        <Frame stem={partner.portrait} size={112} item={shown?.id ?? null} label={`${partner.name} portrait`} />
         <View style={{ flex: 1 }}>
           <T x size={16}>
             {partner.name}
@@ -112,16 +118,18 @@ export default function PickItems() {
         </View>
       </View>
       <T size={12} accessibilityLiveRegion="polite">
-        {equipped
-          ? `${equipped.name}: ${boostLabel(equipped)} — shown as ◆ and ▲. Stats top out at 5.`
-          : `No item — ${first} plays from their own dots.`}
+        {preview
+          ? `Preview: ${preview.name} — ${boostLabel(preview)}. It is in the Shed for ${itemPrice(preview, profile.partnerStats)} Coins.`
+          : equipped
+            ? `${equipped.name}: ${boostLabel(equipped)} — shown as ◆ and ▲. Stats top out at 5.`
+            : `No item — ${first} plays from their own dots.`}
       </T>
 
       <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         YOUR ITEMS
       </T>
       <View style={{ gap: 8 }} accessibilityRole="radiogroup">
-        <ItemOption selected={!equipped} onPress={() => wear(null)} title="No item" sub={`${first} plays as they are.`} />
+        <ItemOption selected={!equipped && !preview} onPress={() => wear(null)} title="No item" sub={`${first} plays as they are.`} />
         {owned.map((it) => {
           const wornBy = Object.keys(profile.equip).find((k) => profile.equip[k] === it.id && k !== partner.id);
           return (
@@ -138,9 +146,39 @@ export default function PickItems() {
         })}
       </View>
       {owned.length === 0 ? <T size={12}>You don’t have any items yet.</T> : null}
+      {inShed.length > 0 ? (
+        <>
+          <T px size={12} accessibilityRole="header" style={{ marginTop: 10 }}>
+            IN THE SHED
+          </T>
+          <T size={12}>Tap one to preview it on {first}.</T>
+          <View style={{ gap: 8 }} accessibilityRole="radiogroup">
+            {inShed.map((it) => {
+              const price = itemPrice(it, profile.partnerStats);
+              const sig = Object.keys(SIGNATURE_ITEM).find((k) => SIGNATURE_ITEM[k] === it.id);
+              return (
+                <ItemOption
+                  key={it.id}
+                  selected={previewId === it.id}
+                  onPress={() => setPreviewId(previewId === it.id ? null : it.id)}
+                  icon={it.id}
+                  title={`${it.name} · ${price} Coins`}
+                  sub={boostLabel(it)}
+                  note={sig ? `${partnerFirstName(sig)}’s signature item.` : undefined}
+                />
+              );
+            })}
+          </View>
+        </>
+      ) : null}
       {/* Spare height pools above the Shed button, next to the footer. */}
       <View style={{ flex: 1 }} />
-      <BtnS label="Get more items in the Shed" onPress={() => router.push('/shed')} testID="open-shed" style={{ marginTop: 4 }} />
+      <BtnS
+        label={preview ? `Get the ${preview.name} in the Shed` : 'Get more items in the Shed'}
+        onPress={() => router.push('/shed')}
+        testID="open-shed"
+        style={{ marginTop: 4 }}
+      />
     </Screen>
   );
 }
