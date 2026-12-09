@@ -181,7 +181,7 @@ describe('round event detection (the live counters feed on this)', () => {
 
 describe('signature item pricing', () => {
   it('half price at Best Friend, full price before', () => {
-    const glasses = itemById('cake');
+    const glasses = itemById('headphones');
     expect(glasses).not.toBeNull();
     if (!glasses) return;
     expect(itemPrice(glasses, {})).toBe(glasses.price);

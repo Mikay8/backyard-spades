@@ -107,7 +107,7 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
       'Replay a deal or send it to a friend',
       'Play with friends on one phone (pass-and-play)',
       'Jokers as the top spades',
-      'More animals to play with',
+      'More neighbors to play with',
     ],
   },
   {

@@ -36,7 +36,7 @@ export default function Welcome() {
       </View>
       <DevBadge />
       <T size={tiny ? 13 : 14} center>
-        Spades with the backyard crew.
+        Welcome to the neighborhood.
       </T>
       {/* Spare height splits above and below the picker so tall screens
           distribute instead of pooling empty space at the bottom. */}

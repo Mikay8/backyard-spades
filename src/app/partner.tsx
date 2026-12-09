@@ -68,9 +68,14 @@ export default function PartnerDetail() {
       <T size={14} style={{ opacity: 0.85 }}>
         {p.role}
       </T>
-      <T size={20} style={{ marginTop: 10, marginBottom: 14 }}>
-        {p.quirk}
-      </T>
+      <Panel style={{ marginTop: 10, marginBottom: 14, padding: 12 }}>
+        <T x size={11} style={{ letterSpacing: 2, opacity: 0.75 }}>
+          BACKSTORY
+        </T>
+        <T size={14} style={{ marginTop: 6, lineHeight: 20 }}>
+          {p.backstory}
+        </T>
+      </Panel>
       {item ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 }}>
           <ItemIcon id={item.id} size={28} />
