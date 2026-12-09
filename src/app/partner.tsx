@@ -76,6 +76,16 @@ export default function PartnerDetail() {
           {p.backstory}
         </T>
       </Panel>
+      {p.specialSkill ? (
+        <Panel style={{ marginBottom: 14, padding: 12 }}>
+          <T px size={11} style={{ marginBottom: 6 }}>
+            SKILL: {p.specialSkill.name.toUpperCase()}
+          </T>
+          <T size={14} style={{ lineHeight: 20 }}>
+            {p.specialSkill.text}
+          </T>
+        </Panel>
+      ) : null}
       {item ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 }}>
           <ItemIcon id={item.id} size={28} />

@@ -19,9 +19,9 @@ import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyClover, applySunglasses, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, setPlayerPromise, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
-import { SUIT_NAME, sortHand, type Card } from '../engine/cards';
+import { SUIT_NAME, rankLabel, sortHand, type Card } from '../engine/cards';
 import {
   accentForSeat,
   analyzeCompletedRound,
@@ -45,6 +45,13 @@ const AI_DELAY_MS = 450;
 // without the next round playing under it for long.
 const TALK_MS = 2400;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
+/** "7 of clubs", "Ace of spades" — a card in plain words. */
+const cardWords = (c: Card): string => {
+  const r = rankLabel(c.rank);
+  const word = r === 'A' ? 'Ace' : r === 'K' ? 'King' : r === 'Q' ? 'Queen' : r === 'J' ? 'Jack' : r;
+  return `${word} of ${SUIT_NAME[c.suit]}`;
+};
 
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
 const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
@@ -81,7 +88,7 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
 };
 
 export default function Game() {
-  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades } = useApp();
+  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades, heartLoss } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
   const insets = useSafeAreaInsets();
@@ -175,6 +182,15 @@ export default function Game() {
       }, settings.reducedMotion ? 600 : 750);
     }
   }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
+
+  // The Private Eye caught a lie: the card came back. The callout panel
+  // below the table carries the words; this just buzzes once per catch.
+  const lastCaughtRef = useRef(0);
+  useEffect(() => {
+    if (!game?.caughtLie || game.caughtLie.id === lastCaughtRef.current) return;
+    lastCaughtRef.current = game.caughtLie.id;
+    buzz('nope');
+  }, [game, buzz]);
 
   // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
@@ -323,7 +339,11 @@ export default function Game() {
     talk && settings.tableTalk && !sheet && (game.phase === 'play' || game.phase === 'promise') ? talk : null;
   const myHand = sortHand(game.hands[YOU]);
   const myTurn = game.phase === 'play' && game.turnSeat === YOU && !banner;
-  const legal = myTurn ? legalForTurn(game) : [];
+  // Caught lying: the card came back and only a card that follows the
+  // plain rules may be played now. The hand lights those cards up; the
+  // sunglasses stay on for later rounds.
+  const caughtFresh = myTurn && game.caughtLie !== null;
+  const legal = myTurn ? (caughtFresh ? strictLegalForTurn(game) : legalForTurn(game)) : [];
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
   const plays = banner && game.lastRoundPlays.length > 0 ? game.lastRoundPlays : game.currentPlays;
@@ -373,6 +393,18 @@ export default function Game() {
     setHint(null);
     setGame(next);
   };
+  // With the Private Eye at the table the sunglasses are no longer a free
+  // pass: say the catch risk plainly, on the pill.
+  const eyePartner = game.partnerId === 'privateeye';
+  const eyeOpponent = game.opponents.includes('privateeye');
+  const shadesPillLabel = eyeOpponent
+    ? 'Sunglasses on — the Private Eye may catch a sneaky card (20%)'
+    : eyePartner
+      ? 'Sunglasses on — the Private Eye may catch a sneaky card'
+      : 'Sunglasses on — play any card this deal';
+  // The Tell: with the Private Eye as your partner, suits each opponent
+  // is proven out of show as badges on their portraits.
+  const tellVoids = eyePartner && game.phase === 'play' ? provenVoids(game) : null;
   const shadesBtn = canShades ? (
     <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -407,7 +439,10 @@ export default function Game() {
   const pillItems =
     (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
   const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
-  const pillsH = pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0);
+  // The caught-lie callout takes room from the table, not from the hand.
+  // (Measured at 390 wide: three text blocks plus padding run ~160.)
+  const calloutH = caughtFresh ? 164 : 0;
+  const pillsH = (pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0)) + calloutH;
   const budgetFor = (handH: number) =>
     playBudget({
     height: winH,
@@ -447,7 +482,9 @@ export default function Game() {
     if (!myTurn) return;
     if (!isLegal(card)) {
       buzz('nope');
-      if (ledSuit && game.hands[YOU].some((c) => c.suit === ledSuit)) {
+      if (caughtFresh) {
+        setHint('The Private Eye is watching. Play a card that follows the rules.');
+      } else if (ledSuit && game.hands[YOU].some((c) => c.suit === ledSuit)) {
         setHint(`You have a ${SUIT_NAME[ledSuit].slice(0, -1)} — play a ${SUIT_NAME[ledSuit].slice(0, -1)} first.`);
       } else if (ledSuit === null && card.suit === 'S' && !game.spadesBroken) {
         setHint('You can’t start with a spade yet — no spade has been played.');
@@ -494,6 +531,7 @@ export default function Game() {
           ? `Your turn — play a ${SUIT_NAME[ledSuit].slice(0, -1)}`
           : 'Your turn — play a card';
   else status = `${seatName(game.turnSeat)} is thinking…`;
+  if (caughtFresh) status = 'Play a card that follows the rules — the lit-up cards are safe.';
   if (hint) status = hint;
 
   const seeResult = () => {
@@ -527,6 +565,7 @@ export default function Game() {
                   You promised {d.usPromise}, won {d.usWon} — {fmt(d.usPoints)}
                 </T>
                 {!usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
+                {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is halved.</T> : null}
                 <T x size={17}>
                   They promised {d.themPromise}, won {d.themWon} — {fmt(d.themPoints)}
                 </T>
@@ -754,7 +793,17 @@ export default function Game() {
                 </BtnS>
               ) : null}
               {shadesBtn}
-              {game.shades ? <Pill label="Sunglasses on — play any card this deal" open /> : null}
+              {game.shades ? <Pill label={shadesPillLabel} open /> : null}
+              {game.partnerId === 'becky' && !game.broncoNoseUsed ? (
+                <BtnS onPress={() => { buzz('made'); setGame(applyBroncoNose(game)); }} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }} testID="bronco-nose">
+                  <T x size={13}>
+                    Bronco&rsquo;s Nose: sniff their spades (once a game)
+                  </T>
+                </BtnS>
+              ) : null}
+              {game.broncoNose ? (
+                <Pill label={`Bronco smells: ${leftCast.short} holds ${game.broncoNose.left} spades, ${rightCast.short} holds ${game.broncoNose.right}`} open />
+              ) : null}
               <PromisePicker
                 hand={myHand}
                 partnerPromise={game.promises[PARTNER]}
@@ -790,8 +839,8 @@ export default function Game() {
             winnerSeat={winnerSeat}
             maxH={budget.tableMaxH}
             sceneH={wide ? undefined : budget.sceneH}
-            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
-            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
+            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, voids: tellVoids?.[LEFT] }}
+            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, voids: tellVoids?.[RIGHT] }}
             talk={
               visibleTalk
                 ? {
@@ -810,7 +859,10 @@ export default function Game() {
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
               <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
             ) : null}
-            {game.shades ? <Pill label="Sunglasses on — play any card" open /> : null}
+            {game.shades ? <Pill label={shadesPillLabel} open /> : null}
+            {game.broncoNose ? (
+              <Pill label={`Bronco: ${leftCast.short} ${game.broncoNose.left} spades, ${rightCast.short} ${game.broncoNose.right}`} open />
+            ) : null}
             {shadesBtn}
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
@@ -823,6 +875,33 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
+          {caughtFresh && game.caughtLie ? (
+            <View
+              style={{
+                marginHorizontal: 12,
+                backgroundColor: COLORS.paper,
+                borderWidth: 4,
+                borderColor: COLORS.ink,
+                borderRadius: 14,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                gap: 3,
+              }}
+              accessibilityLiveRegion="polite"
+            >
+              <T x size={14}>
+                {game.caughtLie.byPartner ? 'Your partner the Private Eye caught that.' : 'The Private Eye caught that.'}
+              </T>
+              <T size={13}>
+                The {cardWords(game.caughtLie.card)} goes back in your hand. Play a card that follows the rules.
+              </T>
+              <T size={13}>
+                {heartLoss && heartLoss.id === game.caughtLie.id && heartLoss.names.length > 0
+                  ? `It cost a heart with ${heartLoss.names.join(', ')}.${game.caughtLie.byPartner ? ' He caught you, and it stings him too.' : ''}`
+                  : 'Nobody at the table had a heart to lose this time.'}
+              </T>
+            </View>
+          ) : null}
           {hideGuides ? null : <Coach text={status} compact={!wide && tiny} />}
           <View style={{ height: spacerAboveHand }} />
           <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
