@@ -931,9 +931,10 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       const lieRand = makeRand(state.seed + state.dealNumber * 1009 + seat * 7 + 31337);
       const takesLie = state.difficulty === 'expert' || lieRand() < 0.12;
       if (takesLie && card.rank <= (state.difficulty === 'expert' ? 12 : 10) && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
-        const oppLieUsed = [...state.oppLieUsed];
-        oppLieUsed[seat === LEFT ? 0 : 1] += 1;
-        return { ...applyPlay(state, seat, card), oppLieUsed };
+        const after = applyPlay(state, seat, card);
+        const oppLieUsed = [...after.oppLieUsed];
+        if (oppLieUsed[seat === LEFT ? 0 : 1] < 99) oppLieUsed[seat === LEFT ? 0 : 1] += 1;
+        return { ...after, oppLieUsed };
       }
     }
   }
@@ -968,13 +969,15 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const takesLie = state.difficulty === 'expert' || lieRand() < 0.12;
     if (takesLie && follows.length > 0 && dumps.length > 0 && wantsDump) {
       if (state.difficulty === 'expert') {
-        const oppDumpUsed = [...state.oppDumpUsed];
-        oppDumpUsed[seat === LEFT ? 0 : 1] += 1;
-        return { ...applyPlay(state, seat, dumps[0]), oppDumpUsed };
+        const after = applyPlay(state, seat, dumps[0]);
+        const oppDumpUsed = [...after.oppDumpUsed];
+        if (oppDumpUsed[seat === LEFT ? 0 : 1] < 99) oppDumpUsed[seat === LEFT ? 0 : 1] += 1;
+        return { ...after, oppDumpUsed };
       }
-      const oppLieUsed = [...state.oppLieUsed];
-      oppLieUsed[seat === LEFT ? 0 : 1] += 1;
-      return { ...applyPlay(state, seat, dumps[0]), oppLieUsed };
+      const after = applyPlay(state, seat, dumps[0]);
+      const oppLieUsed = [...after.oppLieUsed];
+      if (oppLieUsed[seat === LEFT ? 0 : 1] < 99) oppLieUsed[seat === LEFT ? 0 : 1] += 1;
+      return { ...after, oppLieUsed };
     }
   }
   const currentWinnerSeat =
