@@ -342,4 +342,32 @@ describe('opponent lies and challenges', () => {
     }
     expect(sawLie).toBe(true);
   });
+
+  it('Ms. Cheryl bends one rule a game and rarely gets caught', () => {
+    const cherylHands = [
+      ['2H', '2S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS'],
+      ['3H', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['QH', '3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', 'AC'],
+      ['AH', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+    ].map((h) => h.map(parseCard));
+    let g = setPlayerPromise(
+      createGame({ partnerId: 'cheryl', seed: 3, fixedHands: cherylHands, dealerSeat: 2, difficulty: 'expert' }),
+      3,
+    );
+    g = { ...g, promises: [3, 2, 3, 2] };
+    g = playCard(g, RIGHT, parseCard('AH'));
+    g = playCard(g, YOU, parseCard('2H'));
+    g = playAiTurn(g);
+    expect(g.turnSeat).toBe(PARTNER);
+    g = playAiTurn(g);
+    expect(g.cherylLieUsed).toBe(true);
+    if (g.cherylCaught) {
+      expect(g.challengeBonus.us).toBe(-10);
+    } else {
+      expect(g.lastRoundPlays.some((p) => p.seat === PARTNER && p.card.suit === 'S')).toBe(true);
+    }
+    // Once a game: the flag carries across deals.
+    const carried = nextDeal({ ...g, phase: 'dealScore' as const });
+    expect(carried.cherylLieUsed).toBe(true);
+  });
 });

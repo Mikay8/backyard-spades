@@ -153,6 +153,9 @@ export interface GameState {
   kayLieBanned: boolean;
   /** Kay was just caught lying by the opponents. */
   kayCaught: { card: Card; id: number } | null;
+  /** Ms. Cheryl has used her one lie this game / was caught. */
+  cherylLieUsed: boolean;
+  cherylCaught: { card: Card; id: number } | null;
   /** The player's latest caught lie: the card was handed back and a legal
    *  card must be played instead. `id` rises per catch so the store applies
    *  the heart loss exactly once. */
@@ -184,6 +187,7 @@ export interface NewGameOptions {
   /** Carried across deals: opponent lie bans and Kay's lie ban. */
   oppLieBanned?: boolean[];
   kayLieBanned?: boolean;
+  cherylLieUsed?: boolean;
   seePartnerPromise?: boolean;
   /** Points to win (default 500). */
   target?: number;
@@ -447,6 +451,8 @@ export const createGame = (opts: NewGameOptions): GameState => {
     kayLieUsed: false,
     kayLieBanned: opts.kayLieBanned ?? false,
     kayCaught: null,
+    cherylLieUsed: opts.cherylLieUsed ?? false,
+    cherylCaught: null,
     caughtLie: null,
     liesCaught: 0,
     broncoNoseUsed: false,
@@ -900,6 +906,46 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       }
     }
   }
+  // Ms. Cheryl lies like a pro: once a game, only when the round is
+  // worth stealing and the spade cannot be beaten back. The other side
+  // catches her only 10% of the time. Caught: card back, legal replay,
+  // your team loses 10 points.
+  if (
+    seat === PARTNER &&
+    state.partnerId === 'cheryl' &&
+    !state.cherylLieUsed &&
+    ledSuit !== null &&
+    ledSuit !== 'S' &&
+    state.currentPlays.length > 0
+  ) {
+    const hand = state.hands[seat];
+    const follows = hand.filter((c) => c.suit === ledSuit).sort((a, b) => b.rank - a.rank);
+    const spades = hand.filter((c) => c.suit === 'S').sort((a, b) => a.rank - b.rank);
+    const winnerNow = roundWinner(state.currentPlays);
+    const followWins = follows.length > 0 && roundWinner([...state.currentPlays, { seat, card: follows[0] }]) === seat;
+    const usPromise = teamPromise(state, 'us');
+    const usWon = teamWon(state, 'us');
+    const teamMade = usPromise > 0 && usWon >= usPromise;
+    const cherylZeroClean = state.promises[PARTNER] === 0 && state.wonRounds[PARTNER] === 0;
+    const protectsZero = state.promises[YOU] === 0 && state.wonRounds[YOU] === 0;
+    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins && !cherylZeroClean && (!teamMade || protectsZero)) {
+      const card = spades[0];
+      const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
+      const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
+      if (card.rank <= 10 && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
+        const roll = makeRand(state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + 1212)();
+        if (roll < 0.1) {
+          return {
+            ...state,
+            cherylLieUsed: true,
+            cherylCaught: { card, id: (state.cherylCaught?.id ?? 0) + 1 },
+            challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
+          };
+        }
+        return { ...applyPlay(state, seat, card), cherylLieUsed: true };
+      }
+    }
+  }
   // Hard/Expert opponents can cut you: trump in while holding the led
   // suit, once a deal each, when following suit would lose a round your
   // team is winning. Same guards as the Monster's lie.
@@ -1166,6 +1212,7 @@ export const nextDeal = (state: GameState): GameState => {
     opponents: state.opponents,
     oppLieBanned: state.oppLieBanned,
     kayLieBanned: state.kayLieBanned,
+    cherylLieUsed: state.cherylLieUsed,
   });
   return {
     ...fresh,

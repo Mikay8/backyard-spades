@@ -241,6 +241,7 @@ export default function Game() {
   const lastPeCatchRef = useRef(0);
   const lastExposedRef = useRef(0);
   const lastKayCaughtRef = useRef(0);
+  const lastCherylCaughtRef = useRef(0);
   useEffect(() => {
     if (!game) return;
     const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
@@ -266,6 +267,10 @@ export default function Game() {
       lastKayCaughtRef.current = game.kayCaught.id;
       buzz('nope');
       show('They caught Little Kay cutting! Card back, −10.');
+    } else if (game.cherylCaught && game.cherylCaught.id !== lastCherylCaughtRef.current) {
+      lastCherylCaughtRef.current = game.cherylCaught.id;
+      buzz('nope');
+      show('They caught Ms. Cheryl bending a rule! Card back, −10.');
     }
   }, [game, clearBannerTimer]);
 

@@ -208,7 +208,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Old Pro',
     quirk: "Has seen every hand there is. Wasn't impressed by any of them. Plays the perfect card anyway.",
     backstory: 'Ms. Cheryl has lived here as long as Old Man. She is unimpressed by everyone, and she does not care for all these new people moving in. Somebody keeps making loud noises in the street at night, and she would like it to stop.',
-    specialSkill: { name: 'Seen It All', text: 'She remembers every card. While you play, she keeps track of which Aces and Kings are still out there. She will sigh, but she will tell you.', short: 'She tracks which Aces and Kings are still out.' },
+    specialSkill: { name: 'Seen It All', text: 'She remembers every card. While you play, she keeps track of which Aces and Kings are still out there. She will sigh, but she will tell you. Once a game, the Old Pro bends a rule: she cuts in while holding the led suit to steal a round. She almost never gets caught.', short: 'She tracks Aces and Kings still out, and bends one rule a game.' },
     goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
     watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
     stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
