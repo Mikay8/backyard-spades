@@ -444,7 +444,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Hard+: set pressure. Win this round if we can: trump in, overtake,
   // whatever it takes. Setting the other team beats saving a card.
   // Expert smells the set one round earlier.
-  const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + (skill === 'expert' ? 3 : 1);
+  const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + (skill === 'expert' ? 3 : 0);
   const mustWinOut = (ctx.teamNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.teamNeeds ?? 0);
   if (smart && (setThreat || mustWinOut) && lowestWin && !partnerWinning) return lowestWin;
 

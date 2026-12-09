@@ -206,8 +206,8 @@ export default function Pick() {
                               ♠
                             </T>
                           ),
-                          head: 'No free hints',
-                          body: 'Extras cost you. Nobody warns you about their zero.',
+                          head: 'Call it!',
+                          body: 'Opponents may cut or dump while holding the suit. Tap Call it! to catch them: +10 if you are right, −10 if you are wrong.',
                         },
                         { visual: <Avatar stem={partnerById('luchador').portrait} size={44} />, head: 'Some will cut you', body: "A partner or opponent can trump your winning card. Watch who's out of the suit." },
                       ]

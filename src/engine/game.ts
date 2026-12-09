@@ -885,7 +885,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
       const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
       if (card.rank <= 10 && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
-        const catchChance = state.difficulty === 'expert' ? 0.4 : state.difficulty === 'hard' ? 0.25 : 0.15;
+        const catchChance = state.difficulty === 'expert' ? 0.25 : state.difficulty === 'hard' ? 0.25 : 0.15;
         const roll = makeRand(state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + 999)();
         if (roll < catchChance) {
           return {
@@ -906,7 +906,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   if (
     (seat === LEFT || seat === RIGHT) &&
     (state.difficulty === 'hard' || state.difficulty === 'expert') &&
-    state.oppLieUsed[seat === LEFT ? 0 : 1] < (state.difficulty === 'expert' ? 3 : 1) &&
+    state.oppLieUsed[seat === LEFT ? 0 : 1] < (state.difficulty === 'expert' ? 2 : 1) &&
     !state.oppLieBanned[seat === LEFT ? 0 : 1] &&
     ledSuit !== null &&
     ledSuit !== 'S' &&
@@ -926,10 +926,10 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       const card = spades[0];
       const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
       const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
-      // Hard opponents take the lie about half the time; Expert always.
       // Rolled once per deal per opponent, not per opportunity.
+      // Hard lies in about 1 deal in 12; Expert in about half its deals.
       const lieRand = makeRand(state.seed + state.dealNumber * 1009 + seat * 7 + 31337);
-      const takesLie = state.difficulty === 'expert' || lieRand() < 0.12;
+      const takesLie = lieRand() < (state.difficulty === 'expert' ? 0.5 : 0.05);
       if (takesLie && card.rank <= (state.difficulty === 'expert' ? 12 : 10) && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
         const after = applyPlay(state, seat, card);
         const oppLieUsed = [...after.oppLieUsed];
@@ -966,7 +966,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     // clean go-zero to protect), or the cheapest follow is a big card.
     const wantsDump = allFollowsWin && (partnerWinning || teamMade || ownZero) || lowestFollow >= 12;
     const lieRand = makeRand(state.seed + state.dealNumber * 1009 + seat * 7 + 31337);
-    const takesLie = state.difficulty === 'expert' || lieRand() < 0.12;
+    const takesLie = lieRand() < (state.difficulty === 'expert' ? 0.5 : 0.05);
     if (takesLie && follows.length > 0 && dumps.length > 0 && wantsDump) {
       if (state.difficulty === 'expert') {
         const after = applyPlay(state, seat, dumps[0]);

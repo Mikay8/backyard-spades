@@ -249,9 +249,9 @@ const lieHands = (rightVoid: boolean) =>
       : ['QH', '3S', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', 'AC'],
   ].map((h) => h.map(parseCard));
 
-const playToRight = (rightVoid: boolean): GameState => {
+const playToRight = (rightVoid: boolean, seed = 7): GameState => {
   let g = setPlayerPromise(
-    createGame({ partnerId: 'oldman', seed: 7, fixedHands: lieHands(rightVoid), dealerSeat: 3, difficulty: 'expert' }),
+    createGame({ partnerId: 'oldman', seed, fixedHands: lieHands(rightVoid), dealerSeat: 3, difficulty: 'expert' }),
     3,
   );
   g = playCard(g, YOU, parseCard('AH'));
@@ -262,9 +262,17 @@ const playToRight = (rightVoid: boolean): GameState => {
 
 describe('opponent lies and challenges', () => {
   it('an Expert opponent cuts while holding the led suit, and a call catches it', () => {
-    let g = playToRight(false);
-    expect(g.turnSeat).toBe(RIGHT);
-    g = playAiTurn(g);
+    // Expert lies are gated per deal; find a seed where Right takes the lie.
+    let g: GameState | null = null;
+    for (let seed = 1; seed <= 60; seed++) {
+      const tryG = playAiTurn(playToRight(false, seed));
+      if (tryG.challengeable?.wasLie) {
+        g = tryG;
+        break;
+      }
+    }
+    expect(g).not.toBeNull();
+    g = g as GameState;
     // Right trumped in with the 3 of spades while holding hearts, closing
     // the round. The lie stays challengeable into the next lead.
     expect(g.lastRoundPlays.some((p) => p.seat === RIGHT && p.card.suit === 'S')).toBe(true);
@@ -280,8 +288,16 @@ describe('opponent lies and challenges', () => {
   });
 
   it('a wrong call costs 10 and closes challenges for the deal', () => {
-    let g = playToRight(true);
-    g = playAiTurn(g);
+    let g: GameState | null = null;
+    for (let seed = 1; seed <= 60; seed++) {
+      const tryG = playAiTurn(playToRight(true, seed));
+      if (tryG.challengeable) {
+        g = tryG;
+        break;
+      }
+    }
+    expect(g).not.toBeNull();
+    g = g as GameState;
     // Right is genuinely out of hearts only if the 4H..KH are absent; here
     // the void hand still holds hearts, so instead verify the honest path:
     // force a challengeable honest play by removing hearts from Right.
