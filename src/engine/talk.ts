@@ -180,6 +180,8 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'dealMade':
     case 'zeroMade':
     case 'oppDealMade':
+    case 'caughtYou':
+    case 'redraw':
       return 'happy';
     case 'steal':
     case 'stealYou':
@@ -196,6 +198,7 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'dealMissedClose':
     case 'dealMissed':
     case 'oppDealMissed':
+    case 'caughtYell':
       return 'wince';
     default:
       return null;

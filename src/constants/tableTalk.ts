@@ -32,7 +32,10 @@ export type TalkTrigger =
   | 'dealMissed'
   | 'zeroMade'
   | 'oppDealMade'
-  | 'oppDealMissed';
+  | 'oppDealMissed'
+  | 'caughtYou'
+  | 'redraw'
+  | 'caughtYell';
 
 export const TALK_TRIGGERS: TalkTrigger[] = [
   'save',
@@ -62,6 +65,9 @@ export const TALK_TRIGGERS: TalkTrigger[] = [
   'zeroMade',
   'oppDealMade',
   'oppDealMissed',
+  'caughtYou',
+  'redraw',
+  'caughtYell',
 ];
 
 type LineBank = Partial<Record<TalkTrigger, string[]>>;
@@ -95,11 +101,15 @@ const GENERIC: Record<TalkTrigger, string[]> = {
   zeroMade: ['Zero, clean! Plus a hundred.', 'Not one round won. Perfect zero.'],
   oppDealMade: ['We made ours. Good deal.', 'Promise kept over here.'],
   oppDealMissed: ['We missed ours. Fair enough.', 'That deal slipped away.'],
+  caughtYou: ['Caught you!', 'Nice try. I saw that.'],
+  redraw: ['That card goes back. Redraw, fair this time.', 'Back in your hand. Play it fair.'],
+  caughtYell: ['Hey! Not cool!', 'We saw that!', 'Play fair!'],
 };
 
 /** Each character's own voice, written from their quirk and styles. */
 const VOICES: Record<string, LineBank> = {
   milo: {
+    caughtYell: ['Hiss! Caught you. My heart. Rude.'],
     save: ['Purr... covered. You’re welcome.'],
     steal: ['Mrrp. Mine. It was in my sunbeam.'],
     stealYou: ['Purr. Take it. I was napping anyway.'],
@@ -158,6 +168,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Oh, we missed ours. Never mind.'],
   },
   nick: {
+    caughtYell: ['Oh no. That puts you on the naughty list.'],
     save: ['Ho ho! Got that one for you.', 'Covered. You’ve been good this year.'],
     steal: ['Oh ho, that was yours? Coal for me.', 'Took yours. That’s the naughty list.'],
     stealYou: ['Taking mine? I’m writing that down.'],
@@ -187,6 +198,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Plenty of time till December.'],
   },
   oldman: {
+    caughtYell: ['Hey! Fifty years on this street and you pull that?'],
     save: ['Hmm? Oh. Covered. Wake me later.', 'Got it… zzz… that one’s yours.'],
     steal: ['Was that yours? Sorry. I nodded off.', 'Oops. Old hands. Took it.'],
     stealYou: ['Take it, take it. I’m resting my eyes.'],
@@ -216,6 +228,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Hmph. Next one.'],
   },
   luchador: {
+    caughtYell: ['Foul! Even in the ring we play fair!'],
     save: ['¡SÍ! The champion covers you!', 'Saved! Like a flying elbow!'],
     steal: ['Sorry, amigo! The champion took it!', 'My bad! I saw a win and jumped!'],
     stealYou: ['You took my round?! A worthy rival!'],
@@ -245,6 +258,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Rematch next deal!'],
   },
   sparrowman: {
+    caughtYell: ['Justice! The table saw that, citizen.'],
     save: ['Never fear — Sparrow Man is here!', 'Swooped in! That round is safe.'],
     steal: ['Apologies, citizen. I swooped too fast.', 'Sorry! Old reflexes. Took yours.'],
     stealYou: ['You took mine! A hero in the making.'],
@@ -267,6 +281,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. The patrol goes on.'],
   },
   privateeye: {
+    caughtYell: ['I caught you, and it still stings.'],
     save: ['Covered. Nobody saw a thing.', 'Case closed. That one’s ours.'],
     steal: ['Sorry, partner. The clues led to me.', 'Took it. Just following the trail.'],
     stealYou: ['You took my round. I’ll make a note.'],
@@ -296,6 +311,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Trail went cold.'],
   },
   becky: {
+    caughtYell: ['Bronco saw that too. Shame on you.'],
     save: ['Covered. Bronco, hush. Grrr — YAP!', 'Got it, hon. GRRR. Bronco says it’s ours.'],
     steal: ['Sorry, hon. GRRR! Bronco wanted it.', 'Oops — mine. YAP YAP! He’s not sorry.'],
     stealYou: ['You took my round? GRRRR. YAP!'],
@@ -354,6 +370,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['We missed. Appeal next deal.'],
   },
   kay: {
+    caughtYell: ['Hey! I saw that! That is not fair!'],
     save: ['I got it! I GOT IT!', 'Mine! I mean ours! Yay!'],
     steal: ['Oopsie! Was that yours?', 'Sorry! It looked so good!'],
     stealYou: ['Heyyy! That was MINE!'],
@@ -383,6 +400,7 @@ const VOICES: Record<string, LineBank> = {
     oppDealMissed: ['Aww, we missed. Again!'],
   },
   cheryl: {
+    caughtYell: ['Typical. New people, same old tricks.'],
     save: ['Covered. Obviously.', 'Mm. Got it. Try to keep up.'],
     steal: ['I took it. You were taking too long.', 'Mine. Don’t look at me like that.'],
     stealYou: ['You took my round. Cute.'],

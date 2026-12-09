@@ -196,6 +196,25 @@ export default function Pick() {
               </View>
             </View>
             <T size={14}>“{p.quirk}”</T>
+            {p.specialSkill ? (
+              <View
+                style={{
+                  backgroundColor: COLORS.sun,
+                  borderWidth: 3,
+                  borderColor: COLORS.ink,
+                  borderRadius: 8,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  gap: 2,
+                }}
+                accessibilityLabel={`Skill: ${p.specialSkill.name}. ${p.specialSkill.short}`}
+              >
+                <T px size={10}>
+                  SKILL: {p.specialSkill.name.toUpperCase()}
+                </T>
+                <T size={13}>{p.specialSkill.short}</T>
+              </View>
+            ) : null}
             {item ? (
               <View
                 style={{

@@ -15,6 +15,7 @@ import {
   provenVoids,
   setPlayerPromise,
   applyBroncoNose,
+  bigCardsOut,
   type GameState,
 } from '../game';
 import { parseCard } from '../cards';
@@ -221,5 +222,126 @@ describe('Second Wind', () => {
     const done = finish(lastRound(true));
     expect(done.lastDeal!.secondWind).toBeUndefined();
     expect(done.scores.us).toBe(-40);
+  });
+});
+
+describe("Little Kay's Lucky", () => {
+  const kayGame = (playerSpades: number) => {
+    const spadePool = ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', '7S', '6S', '5S', '4S', '3S', '2S'];
+    const rest = ['2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AD'];
+    const mine = [...spadePool.slice(0, playerSpades), ...rest.slice(0, 13 - playerSpades)];
+    const others = [...spadePool.slice(playerSpades), ...rest.slice(13 - playerSpades)];
+    const rows = [mine, others.slice(0, 13), others.slice(13, 26), others.slice(26, 39)];
+    return createGame({ partnerId: 'kay', seed: 42, fixedHands: rows.map((h) => h.map(parseCard)) });
+  };
+
+  it('rubs off on a spade-poor hand: a low card becomes a spade', () => {
+    const g = kayGame(1);
+    expect(g.kayLuck).not.toBeNull();
+    expect(g.kayLuck!.got.suit).toBe('S');
+    expect(g.hands[YOU].filter((c) => c.suit === 'S')).toHaveLength(2);
+    const all = g.hands.flat().map((c) => `${c.suit}${c.rank}`);
+    expect(new Set(all).size).toBe(52); // swapped, not conjured
+  });
+
+  it('leaves a healthy hand alone', () => {
+    const g = kayGame(4);
+    expect(g.kayLuck).toBeNull();
+    expect(g.hands[YOU].filter((c) => c.suit === 'S')).toHaveLength(4);
+  });
+
+  it('only Kay is lucky', () => {
+    const g = createGame({ partnerId: 'oldman', seed: 42 });
+    expect(g.kayLuck).toBeNull();
+  });
+});
+
+describe("Nick's Gift", () => {
+  // Last round of the deal: you take it with the Ace of hearts, putting
+  // your team one extra over its promise with 9 extras already banked.
+  const lastRound = (partnerId: string, giftUsed: boolean): GameState => {
+    const g = createGame({ partnerId, seed: 11 });
+    return {
+      ...g,
+      phase: 'play',
+      promises: [3, 3, 3, 3],
+      wonRounds: [3, 3, 3, 3],
+      hands: [[parseCard('AH')], [], [], []],
+      currentPlays: [
+        { seat: LEFT, card: parseCard('2H') },
+        { seat: PARTNER, card: parseCard('3H') },
+        { seat: RIGHT, card: parseCard('4H') },
+      ],
+      turnSeat: YOU,
+      leaderSeat: LEFT,
+      extrasBank: { us: 9, them: 0 },
+      nickGiftUsed: giftUsed,
+    };
+  };
+
+  it('forgives one extra: the every-10 penalty is dodged, minus its point', () => {
+    const after = playCard(lastRound('nick', false), YOU, parseCard('AH'));
+    expect(after.lastDeal?.nickGift).toBe(true);
+    expect(after.lastDeal?.usPoints).toBe(60); // 61 made-promise points, 1 forgiven, no -100
+    expect(after.extrasBank.us).toBe(9);
+    expect(after.nickGiftUsed).toBe(true);
+  });
+
+  it('fires once a game, and only for Nick', () => {
+    const spent = playCard(lastRound('nick', true), YOU, parseCard('AH'));
+    expect(spent.lastDeal?.nickGift).toBeUndefined();
+    expect(spent.lastDeal?.usPoints).toBe(-39); // 61 - 100 penalty
+    const other = playCard(lastRound('oldman', false), YOU, parseCard('AH'));
+    expect(other.lastDeal?.nickGift).toBeUndefined();
+  });
+});
+
+describe("the Luchador's Crowd Favorite", () => {
+  const lastRound = (partnerCard: string): GameState => {
+    const g = createGame({ partnerId: 'luchador', seed: 13 });
+    return {
+      ...g,
+      phase: 'play',
+      promises: [3, 3, 3, 3],
+      wonRounds: [3, 3, 3, 3],
+      hands: [[], [], [parseCard(partnerCard)], []],
+      currentPlays: [
+        { seat: YOU, card: parseCard('5H') },
+        { seat: LEFT, card: parseCard('6H') },
+        { seat: RIGHT, card: parseCard('7H') },
+      ],
+      turnSeat: PARTNER,
+      leaderSeat: YOU,
+      spadesBroken: true,
+    };
+  };
+
+  it('his spade win scores 5 bonus points on the deal sheet', () => {
+    const after = playCard(lastRound('2S'), PARTNER, parseCard('2S'));
+    expect(after.crowdFavoriteThisDeal).toBe(true);
+    expect(after.lastDeal?.crowdFavorite).toBe(true);
+    expect(after.lastDeal?.usPoints).toBe(66); // 61 + 5
+  });
+
+  it('a plain suit win earns no bonus', () => {
+    const after = playCard(lastRound('AH'), PARTNER, parseCard('AH'));
+    expect(after.crowdFavoriteThisDeal).toBe(false);
+    expect(after.lastDeal?.crowdFavorite).toBeUndefined();
+    expect(after.lastDeal?.usPoints).toBe(61);
+  });
+});
+
+describe("Ms. Cheryl's Seen It All", () => {
+  it('lists Aces and Kings neither played nor in your hand', () => {
+    const g = createGame({ partnerId: 'cheryl', seed: 17 });
+    const mine = g.hands[YOU];
+    const state: GameState = { ...g, playedCards: [parseCard('KH'), parseCard('2C')] };
+    const out = bigCardsOut(state).map((c) => `${c.suit}${c.rank}`);
+    expect(out).not.toContain('H13'); // played
+    for (const c of mine) {
+      if (c.rank >= 13) expect(out).not.toContain(`${c.suit}${c.rank}`); // in your hand
+    }
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((k) => k.endsWith('13') || k.endsWith('14'))).toBe(true);
   });
 });

@@ -13,13 +13,14 @@ import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, You
 import { useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
+import { Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
+import { IMAGES } from '../assets/images';
 import { partnerById } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, rankLabel, sortHand, type Card } from '../engine/cards';
 import {
@@ -183,14 +184,12 @@ export default function Game() {
     }
   }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
 
-  // The Private Eye caught a lie: the card came back. The callout panel
-  // below the table carries the words; this just buzzes once per catch.
+  // The Private Eye caught a lie: the card came back. The moment plays
+  // out at the table (bubbles, angry faces, heart chips) instead of a
+  // text panel; the sequence is scheduled after showTalk below.
   const lastCaughtRef = useRef(0);
-  useEffect(() => {
-    if (!game?.caughtLie || game.caughtLie.id === lastCaughtRef.current) return;
-    lastCaughtRef.current = game.caughtLie.id;
-    buzz('nope');
-  }, [game, buzz]);
+  const [caughtLosers, setCaughtLosers] = useState<number[]>([]);
+  const caughtTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Table talk: the crew yells on big moments (first spade, a save, a
   // steal, go-zero danger, a streak). One yell per round unless a bigger
@@ -232,6 +231,45 @@ export default function Game() {
     },
     [clearTalkTimer],
   );
+
+  // Caught-lie sequence: the Eye yells "Caught you!", then "Redraw",
+  // then everyone who lost a heart yells back with an angry face.
+  useEffect(() => {
+    if (!game?.caughtLie || game.caughtLie.id === lastCaughtRef.current) return;
+    if (!heartLoss || heartLoss.id !== game.caughtLie.id) return;
+    lastCaughtRef.current = game.caughtLie.id;
+    buzz('nope');
+    const g = game;
+    const cl = g.caughtLie;
+    if (!cl) return;
+    const catchId = cl.id;
+    const peSeat = cl.byPartner ? PARTNER : g.opponents[0] === 'privateeye' ? LEFT : RIGHT;
+    const loserSeats = heartLoss.ids.map((id) =>
+      id === g.partnerId ? PARTNER : id === g.opponents[0] ? LEFT : RIGHT,
+    );
+    setCaughtLosers(loserSeats);
+    const say = (seat: number, trigger: TalkTrigger, text: string, dur: number) => {
+      const cast = castById(castIdForSeat(g, seat));
+      setTalk({ seat, trigger, text, speakerName: cast.name, accent: accentForSeat(g, seat), id: `caught-${catchId}-${trigger}-${seat}` });
+      clearTalkTimer();
+      talkTimerRef.current = setTimeout(() => setTalk(null), dur);
+    };
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
+    at(0, () => say(peSeat, 'caughtYou', lineForTalk(g, { seat: peSeat, trigger: 'caughtYou', priority: 99, roundIndex: 0 }), 1700));
+    at(1800, () =>
+      say(peSeat, 'redraw', `The ${cardWords(cl.card)} goes back. Redraw, fair this time.`, 2000),
+    );
+    loserSeats.forEach((seat, i) => {
+      at(4000 + i * 1200, () =>
+        say(seat, 'caughtYell', lineForTalk(g, { seat, trigger: 'caughtYell', priority: 99, roundIndex: 0 }), 1300),
+      );
+    });
+    caughtTimersRef.current = timers;
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [game, heartLoss, buzz, clearTalkTimer]);
 
   useEffect(() => {
     const prev = prevGameRef.current;
@@ -343,6 +381,16 @@ export default function Game() {
   // plain rules may be played now. The hand lights those cards up; the
   // sunglasses stay on for later rounds.
   const caughtFresh = myTurn && game.caughtLie !== null;
+  // The heart chips and angry faces linger until the round ends, so a
+  // fast redraw cannot erase the consequence before it registers.
+  useEffect(() => {
+    if (caughtLosers.length === 0) return;
+    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
+      caughtTimersRef.current.forEach(clearTimeout);
+      caughtTimersRef.current = [];
+      setCaughtLosers([]);
+    }
+  }, [game.phase, game.caughtLie, game.currentPlays.length, banner, caughtLosers.length]);
   const legal = myTurn ? (caughtFresh ? strictLegalForTurn(game) : legalForTurn(game)) : [];
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
@@ -367,7 +415,8 @@ export default function Game() {
   const partnerMoodBase: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
   // While someone yells, their face matches the yell.
   const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
-  const partnerMood: 'happy' | 'neutral' | 'wince' = talkMoodFor(PARTNER) ?? partnerMoodBase;
+  const partnerMood: 'happy' | 'neutral' | 'wince' =
+    talkMoodFor(PARTNER) ?? (caughtLosers.includes(PARTNER) ? 'wince' : partnerMoodBase);
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
   const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
   // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
@@ -394,26 +443,51 @@ export default function Game() {
     setGame(next);
   };
   // With the Private Eye at the table the sunglasses are no longer a free
-  // pass: say the catch risk plainly, on the pill.
+  // pass. The risk is stated on the button before you commit; once the
+  // shades are on, a small icon chip carries the state (the words live
+  // in its accessibility label, not on screen).
   const eyePartner = game.partnerId === 'privateeye';
   const eyeOpponent = game.opponents.includes('privateeye');
-  const shadesPillLabel = eyeOpponent
-    ? 'Sunglasses on — the Private Eye may catch a sneaky card (20%)'
-    : eyePartner
-      ? 'Sunglasses on — the Private Eye may catch a sneaky card'
-      : 'Sunglasses on — play any card this deal';
+  const shadesRisk = eyeOpponent ? '20% catch risk' : eyePartner ? '5% catch risk' : null;
+  const shadesOnLabel = shadesRisk
+    ? `Sunglasses on. The Private Eye may catch a sneaky card (${shadesRisk}).`
+    : 'Sunglasses on. You may play any card this deal.';
   // The Tell: with the Private Eye as your partner, suits each opponent
   // is proven out of show as badges on their portraits.
   const tellVoids = eyePartner && game.phase === 'play' ? provenVoids(game) : null;
   const shadesBtn = canShades ? (
     <BtnS onPress={putOnShades} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-        <ItemIcon id="shades" size={22} />
-        <T x size={12}>
-          Put on Sunglasses ({profile.shades})
-        </T>
+      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+          <ItemIcon id="shades" size={22} />
+          <T x size={12}>
+            Put on Sunglasses ({profile.shades})
+          </T>
+        </View>
+        {shadesRisk ? (
+          <T size={10} style={{ color: '#8A3B12' }}>
+            Private Eye may catch you: {shadesRisk}
+          </T>
+        ) : null}
       </View>
     </BtnS>
+  ) : null;
+  const shadesChip = game.shades ? (
+    <View
+      style={{
+        width: 40,
+        height: 36,
+        borderRadius: 18,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        backgroundColor: COLORS.sun,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      accessibilityLabel={shadesOnLabel}
+    >
+      <ItemIcon id="shades" size={24} />
+    </View>
   ) : null;
 
   // Height budget for the play screen: every bar gets its real height
@@ -438,10 +512,10 @@ export default function Game() {
   const hideGuides = game.difficulty === 'hard' || game.difficulty === 'expert';
   const pillItems =
     (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0) + (game.shades ? 1 : 0) + (canShades ? 1 : 0) + (canPeek ? 1 : 0);
-  const pillsBase = canShades || canPeek ? (tiny ? 40 : 44) : tiny ? 32 : 36;
+  const pillsBase = canShades || canPeek ? (canShades && shadesRisk ? 54 : tiny ? 40 : 44) : tiny ? 32 : 36;
   // The caught-lie callout takes room from the table, not from the hand.
   // (Measured at 390 wide: three text blocks plus padding run ~160.)
-  const calloutH = caughtFresh ? 164 : 0;
+  const calloutH = 0;
   const pillsH = (pillItems === 0 ? 8 : pillsBase + (pillItems >= 3 && playW < 430 ? 32 : 0)) + calloutH;
   const budgetFor = (handH: number) =>
     playBudget({
@@ -504,7 +578,10 @@ export default function Game() {
   // Opponents smile when their side takes the round or makes its promise.
   const oppMood = (s: number): 'happy' | 'neutral' | 'wince' =>
     talkMoodFor(s) ??
-    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral');
+    (caughtLosers.includes(s)
+      ? 'wince'
+      :
+    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral'));
   // Deal-score quotes: your partner and one opponent react to the deal.
   const dealQuotes =
     settings.tableTalk && d
@@ -531,7 +608,7 @@ export default function Game() {
           ? `Your turn — play a ${SUIT_NAME[ledSuit].slice(0, -1)}`
           : 'Your turn — play a card';
   else status = `${seatName(game.turnSeat)} is thinking…`;
-  if (caughtFresh) status = 'Play a card that follows the rules — the lit-up cards are safe.';
+  if (caughtFresh) status = 'Play a card that follows the rules.';
   if (hint) status = hint;
 
   const seeResult = () => {
@@ -566,6 +643,8 @@ export default function Game() {
                 </T>
                 {!usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
                 {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is halved.</T> : null}
+                {d.nickGift ? <T size={13}>Nick&rsquo;s Gift: one extra round is forgiven, off the pile.</T> : null}
+                {d.crowdFavorite ? <T size={13}>Crowd Favorite: the Luchador&rsquo;s spade win scored 5 bonus points.</T> : null}
                 <T x size={17}>
                   They promised {d.themPromise}, won {d.themWon} — {fmt(d.themPoints)}
                 </T>
@@ -793,7 +872,7 @@ export default function Game() {
                 </BtnS>
               ) : null}
               {shadesBtn}
-              {game.shades ? <Pill label={shadesPillLabel} open /> : null}
+              {shadesChip}
               {game.partnerId === 'becky' && !game.broncoNoseUsed ? (
                 <BtnS onPress={() => { buzz('made'); setGame(applyBroncoNose(game)); }} style={{ minHeight: 40, paddingVertical: 4, marginBottom: 0 }} testID="bronco-nose">
                   <T x size={13}>
@@ -803,6 +882,9 @@ export default function Game() {
               ) : null}
               {game.broncoNose ? (
                 <Pill label={`Bronco smells: ${leftCast.short} holds ${game.broncoNose.left} spades, ${rightCast.short} holds ${game.broncoNose.right}`} open />
+              ) : null}
+              {game.kayLuck ? (
+                <Pill label={`Little Kay's luck rubbed off: your ${cardWords(game.kayLuck.gave)} became the ${cardWords(game.kayLuck.got)}`} open />
               ) : null}
               <PromisePicker
                 hand={myHand}
@@ -839,8 +921,8 @@ export default function Game() {
             winnerSeat={winnerSeat}
             maxH={budget.tableMaxH}
             sceneH={wide ? undefined : budget.sceneH}
-            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, voids: tellVoids?.[LEFT] }}
-            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, voids: tellVoids?.[RIGHT] }}
+            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, voids: tellVoids?.[LEFT], heartLost: caughtLosers.includes(LEFT) }}
+            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, voids: tellVoids?.[RIGHT], heartLost: caughtLosers.includes(RIGHT) }}
             talk={
               visibleTalk
                 ? {
@@ -859,9 +941,43 @@ export default function Game() {
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
               <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
             ) : null}
-            {game.shades ? <Pill label={shadesPillLabel} open /> : null}
+            {shadesChip}
             {game.broncoNose ? (
               <Pill label={`Bronco: ${leftCast.short} ${game.broncoNose.left} spades, ${rightCast.short} ${game.broncoNose.right}`} open />
+            ) : null}
+            {game.partnerId === 'cheryl' ? (
+              <Pill
+                label={
+                  bigCardsOut(game).length > 0
+                    ? `Ms. Cheryl: still out: ${bigCardsOut(game).map((c) => `${rankLabel(c.rank)}${{ S: '♠', H: '♥', D: '♦', C: '♣' }[c.suit]}`).join(' ')}`
+                    : 'Ms. Cheryl: every Ace and King is played'
+                }
+                open
+              />
+            ) : null}
+            {game.crowdFavoriteThisDeal ? (
+              <Pill label="Crowd Favorite: +5 bonus points this deal" open />
+            ) : null}
+            {caughtLosers.includes(PARTNER) ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  backgroundColor: '#F6C6C6',
+                  borderWidth: 3,
+                  borderColor: COLORS.ink,
+                  borderRadius: 20,
+                  paddingVertical: 3,
+                  paddingHorizontal: 10,
+                }}
+                accessibilityLabel={`${first} lost a heart`}
+              >
+                <Pix uri={IMAGES['s-H']} size={14} />
+                <T x size={12}>
+                  {first} −1 heart
+                </T>
+              </View>
             ) : null}
             {shadesBtn}
             {canPeek ? (
@@ -875,33 +991,6 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
-          {caughtFresh && game.caughtLie ? (
-            <View
-              style={{
-                marginHorizontal: 12,
-                backgroundColor: COLORS.paper,
-                borderWidth: 4,
-                borderColor: COLORS.ink,
-                borderRadius: 14,
-                paddingVertical: 8,
-                paddingHorizontal: 12,
-                gap: 3,
-              }}
-              accessibilityLiveRegion="polite"
-            >
-              <T x size={14}>
-                {game.caughtLie.byPartner ? 'Your partner the Private Eye caught that.' : 'The Private Eye caught that.'}
-              </T>
-              <T size={13}>
-                The {cardWords(game.caughtLie.card)} goes back in your hand. Play a card that follows the rules.
-              </T>
-              <T size={13}>
-                {heartLoss && heartLoss.id === game.caughtLie.id && heartLoss.names.length > 0
-                  ? `It cost a heart with ${heartLoss.names.join(', ')}.${game.caughtLie.byPartner ? ' He caught you, and it stings him too.' : ''}`
-                  : 'Nobody at the table had a heart to lose this time.'}
-              </T>
-            </View>
-          ) : null}
           {hideGuides ? null : <Coach text={status} compact={!wide && tiny} />}
           <View style={{ height: spacerAboveHand }} />
           <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>

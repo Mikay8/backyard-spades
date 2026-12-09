@@ -2,24 +2,60 @@
 // stats with plain-language lines, games together, Pick / Buy.
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon } from '../components/ui';
+import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
 import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
-import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead } from '../constants/partners';
+import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
+
+/** One face in the crew strip, same design as Pick Your Partner. */
+const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; onPress: () => void }> = ({ p, selected, owned, onPress }) => {
+  const pal = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${p.name}${owned ? '' : `, locked until Rank ${p.unlockRank}`}`}
+      accessibilityState={{ selected }}
+      style={{ width: 56, alignItems: 'center', gap: 3 }}
+    >
+      <View
+        style={{
+          padding: 2,
+          borderWidth: 3,
+          borderRadius: 8,
+          borderColor: selected ? pal.tomato : 'transparent',
+          backgroundColor: selected ? '#FFF3C4' : 'transparent',
+        }}
+      >
+        <Avatar stem={p.portrait} size={44} grey={!owned} />
+      </View>
+      <T x={selected} fixed size={10} numberOfLines={1} center>
+        {owned ? p.name : `R${p.unlockRank}`}
+      </T>
+    </Pressable>
+  );
+};
 
 export default function PartnerDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { profile, rank, setPicked, setFavourite } = useApp();
   const { wide } = useLayout();
   const [buyId, setBuyId] = useState<string | null>(null);
-  const p = partnerById(id ?? 'milo');
+  // Browse the whole crew from the strip without leaving this screen.
+  const [viewId, setViewId] = useState(id ?? 'milo');
+  const stripRef = useRef<any>(null);
+  useEffect(() => {
+    const i = PARTNERS.findIndex((x) => x.id === viewId);
+    if (i > 0) stripRef.current?.scrollTo({ x: Math.max(0, i * 58 - 120), animated: false });
+  }, [viewId]);
+  const p = partnerById(viewId);
   const owned = profile.owned.includes(p.id);
   const itemId = profile.equip[p.id] ?? null;
   const item = itemById(itemId);
@@ -40,7 +76,8 @@ export default function PartnerDetail() {
 
   return (
     <Screen
-      header={<Header title="PARTNER" titleSize={12} onBack={() => goBack('/pick')} />}
+      key={p.id}
+      header={<Header title="PARTNER" titleSize={12} subtitle="Tap a face to browse the crew" onBack={() => goBack('/pick')} />}
       contentStyle={{ paddingTop: 8 }}
       footer={
         owned ? (
@@ -57,6 +94,18 @@ export default function PartnerDetail() {
       }
       overlay={<BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(bid) => setPicked(bid)} />}
     >
+      <ScrollView
+        ref={stripRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 4, gap: 2 }}
+        style={{ marginBottom: 10 }}
+        testID="partner-crew-strip"
+      >
+        {PARTNERS.map((x) => (
+          <CrewFace key={x.id} p={x} selected={x.id === viewId} owned={profile.owned.includes(x.id)} onPress={() => setViewId(x.id)} />
+        ))}
+      </ScrollView>
       <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
       <View style={{ alignItems: 'center', paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
         <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned} label={`${p.name} portrait`} />

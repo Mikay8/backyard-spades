@@ -50,7 +50,7 @@ export interface PartnerDef {
   /** Short lore shown in the backstory box on the partner page. Alludes to the neighborhood mystery without spelling it out. */
   backstory: string;
   /** Inherent special skill, shown in the skill box on the partner page. Lower ranks have none. */
-  specialSkill?: { name: string; text: string };
+  specialSkill?: { name: string; text: string; short: string };
   goodWith: string;
   watchOut: string;
   stats: Stats;
@@ -106,7 +106,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Careful One',
     quirk: 'Becky counts every card twice. Bronco growls at anyone who touches them.',
     backstory: 'Becky used to be a scientist at the laboratory down the street. She does not talk about why she left. Bronco appeared one day and never left her side. Nobody knows where Bronco came from. Bronco is not saying.',
-    specialSkill: { name: "Bronco's Nose", text: 'Once a game, Bronco sniffs out how many spades each opponent holds. Ask during your promise.' },
+    specialSkill: { name: "Bronco's Nose", text: 'Once a game, Bronco sniffs out how many spades each opponent holds. Ask during your promise.', short: 'Once a game, Bronco sniffs out how many spades each opponent holds.' },
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
     watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
@@ -123,7 +123,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Bold Cover',
     quirk: 'A retired hero, still on patrol. Swoops in to guard your win — and strikes first.',
     backstory: 'He used to be a superhero in a big city. He came to this neighborhood for a slower pace. Lately he has been noticing strange happenings after dark. Old habits die hard.',
-    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is halved.' },
+    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is halved.', short: 'Once a game, he halves your set penalty.' },
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: his strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
@@ -140,7 +140,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Lies Low for Zero',
     quirk: 'Hat down, collar up. Wins nothing, sees everything.',
     backstory: 'Nobody knows when he showed up. Nobody knows where he lives. He is investigating somebody in the neighborhood. Nobody knows who, and nobody knows why.',
-    specialSkill: { name: 'The Tell', text: 'He notices which suits the other side is out of, and marks them for you. Sneak a card with the Sneaky Sunglasses while he is at the table and he may catch you, and it costs hearts. He cannot read The Monster.' },
+    specialSkill: { name: 'The Tell', text: 'He notices which suits the other side is out of, and marks them for you. Sneak a card with the Sneaky Sunglasses while he is at the table and he may catch you, and it costs hearts. He cannot read The Monster.', short: 'Spots lies, and flags suits the other side is out of.' },
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
@@ -156,6 +156,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Jolly One',
     quirk: 'Big laugh, white beard, keeps a list of who’s been naughty at the table. Checks it twice. Never says where he goes every December.',
     backstory: 'Nick is jolly, loves milk and cookies, and checks his list twice. Every December, he disappears. Nobody asks where he goes.',
+    specialSkill: { name: 'The Gift', text: 'Once a game, Nick quietly takes one extra round off your team’s pile, so it never counts toward the extras penalty. He insists.', short: 'Once a game, he forgives one extra round.' },
     goodWith: 'Good with you if you play nice — he’s generous, patient, and somehow always knows what’s in your hand.',
     watchOut: 'Watch out: he plays it safe and almost never goes for zero. Too much of a team player to gamble.',
     // Patient, precise, generous; rarely daring.
@@ -173,6 +174,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Bold and Sure',
     quirk: "Plays every deal like it's a title match. Promises big — sometimes too big.",
     backstory: 'He has lived in the neighborhood about 20 years, with his family. He wrestles on weekends and swears Spades keeps his mind sharp for the ring. Every deal is a title match.',
+    specialSkill: { name: 'Crowd Favorite', text: 'The crowd loves a title match. The first round he wins with a spade each deal scores 5 bonus points for your team.', short: 'His first spade win each deal scores 5 bonus points.' },
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
     stats: { bidsBig: 5, savesSpades: 4, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 5 },
@@ -189,6 +191,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Big Swing',
     quirk: "All in, every time. She's five, and she means it.",
     backstory: 'Kay is five, and she has been playing cards since she was two. She might be a genius. She might just be lucky. Lately she says there is a monster under her bed.',
+    specialSkill: { name: 'Lucky', text: 'Little Kay is lucky, and sometimes it rubs off on you. When your hand is short on spades, one of your low cards turns into a spade before you promise.', short: 'Her luck rubs off: a spade-poor hand finds a spade.' },
     goodWith: 'Good with you if you like high-risk games.',
     watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
     stats: { bidsBig: 5, savesSpades: 3, wontSteal: 4, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
@@ -205,6 +208,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Old Pro',
     quirk: "Has seen every hand there is. Wasn't impressed by any of them. Plays the perfect card anyway.",
     backstory: 'Ms. Cheryl has lived here as long as Old Man. She is unimpressed by everyone, and she does not care for all these new people moving in. Somebody keeps making loud noises in the street at night, and she would like it to stop.',
+    specialSkill: { name: 'Seen It All', text: 'She remembers every card. While you play, she keeps track of which Aces and Kings are still out there. She will sigh, but she will tell you.', short: 'She tracks which Aces and Kings are still out.' },
     goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
     watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
@@ -221,7 +225,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Maxed Out',
     quirk: 'Nobody knows where it came from. It never misses, and it never stops grinning.',
     backstory: 'It escaped from a secret facility. Nobody knows how it was made, or where it came from. All anyone knows is that it cannot be beaten. It grins, and it waits at Rank 50.',
-    specialSkill: { name: 'Uncatchable', text: 'Once a game, it breaks the rules: it plays a spade to take a round even while holding the suit that was led. Nobody catches it. Not even the Private Eye.' },
+    specialSkill: { name: 'Uncatchable', text: 'Once a game, it breaks the rules: it plays a spade to take a round even while holding the suit that was led. Nobody catches it. Not even the Private Eye.', short: 'Once a game, it breaks the rules and nobody catches it.' },
     goodWith: 'Good with you if you want everything at once — every style maxed, every card perfect.',
     watchOut: 'Watch out: it only answers to Rank 50, and it costs 1000 Coins. Items can’t make it any stronger.',
     // Every style at its maximum.
