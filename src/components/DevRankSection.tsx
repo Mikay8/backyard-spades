@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { BtnS, T } from './ui';
 import { DevBadge } from './DevBadge';
 import { useApp } from '../state/store';
+import { MAX_RANK } from '../constants/partners';
 
 export const DevRankSection: React.FC = () => {
   const { rank, isPlaytestSeed, setRank } = useApp();
@@ -29,7 +30,7 @@ export const DevRankSection: React.FC = () => {
           Rank {rank}
         </T>
         <View style={{ width: 72 }}>
-          <BtnS label="+" size={18} disabled={rank >= 20} onPress={() => setRank(rank + 1)} />
+          <BtnS label="+" size={18} disabled={rank >= MAX_RANK} onPress={() => setRank(rank + 1)} />
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

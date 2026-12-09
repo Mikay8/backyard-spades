@@ -1,4 +1,4 @@
-// End-to-end scripted playthrough — Home → pick Biscuit → promise → play a
+// End-to-end scripted playthrough — Home → pick Old Man → promise → play a
 // full deal → deal score → game over → result awards (brief §§10, 12).
 // This is the flow the web export must support; it runs against the real engine.
 import { estimateWinners } from '../cards';
@@ -14,10 +14,10 @@ import {
 import { GO_ZERO_WIN_COINS_BONUS, LOSS_COINS, rankForXp, xpForGame } from '../../constants/partners';
 import { difficultyDef } from '../../constants/difficulty';
 
-describe('scripted playthrough with Biscuit', () => {
+describe('scripted playthrough with Old Man', () => {
   it('completes a full game and awards the brief §10 amounts', () => {
     // Fixed seed: the AI's chances replay the same way every run.
-    let g = createGame({ partnerId: 'biscuit', seed: 42, difficulty: 'normal' });
+    let g = createGame({ partnerId: 'oldman', seed: 42, difficulty: 'normal' });
     let actions = 0;
     let firstDealScored = false;
     while (g.phase !== 'gameOver' && actions < 5000) {

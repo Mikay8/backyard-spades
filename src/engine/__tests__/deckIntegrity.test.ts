@@ -37,7 +37,7 @@ describe('deck integrity', () => {
 
   it('10,000 deals each split the 52 unique cards 13/13/13/13', () => {
     for (let seed = 1; seed <= 10000; seed++) {
-      expectFullDeck(createGame({ partnerId: 'biscuit', seed, difficulty: 'normal' }));
+      expectFullDeck(createGame({ partnerId: 'oldman', seed, difficulty: 'normal' }));
     }
   });
 
@@ -50,7 +50,7 @@ describe('deck integrity', () => {
 
   it('no card is ever played twice: hands + played always partition the deck', () => {
     for (let seed = 1; seed <= 150; seed++) {
-      let g = createGame({ partnerId: 'biscuit', seed, difficulty: 'hard' });
+      let g = createGame({ partnerId: 'oldman', seed, difficulty: 'hard' });
       let actions = 0;
       while (g.phase !== 'gameOver' && actions < 5000) {
         actions += 1;

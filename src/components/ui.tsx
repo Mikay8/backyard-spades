@@ -447,7 +447,7 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
+  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['mary-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
   // Which of this stem's moods have decoded. Derived during render (no
   // effects): the shown mood is the requested one once it has loaded,

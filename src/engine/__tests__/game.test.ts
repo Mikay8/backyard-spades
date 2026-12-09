@@ -21,14 +21,14 @@ import { CAST } from '../../constants/cast';
 
 describe('createGame', () => {
   it('deals 13 cards to each of 4 players, 52 unique cards', () => {
-    const g = createGame({ partnerId: 'biscuit' });
+    const g = createGame({ partnerId: 'oldman' });
     expect(g.hands).toHaveLength(4);
     for (const h of g.hands) expect(h).toHaveLength(13);
     const all = g.hands.flat().map((c) => `${c.suit}${c.rank}`);
     expect(new Set(all).size).toBe(52);
   });
   it('AI promises are made at deal start; the player has not promised yet', () => {
-    const g = createGame({ partnerId: 'biscuit' });
+    const g = createGame({ partnerId: 'oldman' });
     expect(g.promises[YOU]).toBeNull();
     expect(g.promises[PARTNER]).not.toBeNull();
     expect(g.promises[LEFT]).not.toBeNull();
@@ -38,7 +38,7 @@ describe('createGame', () => {
 
 describe('legal play', () => {
   it('cannot lead a spade before spades are open when holding other suits', () => {
-    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'oldman', fixedHands: TUTORIAL_HANDS });
     let state = setPlayerPromise(g, 3);
     // Force the lead to the player: leader is seat 1 (dealer 0 + 1). Play the
     // AI lead first via playAiTurn, then check the player's legal cards.
@@ -49,7 +49,7 @@ describe('legal play', () => {
   });
 
   it('must follow suit when you have it', () => {
-    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'oldman', fixedHands: TUTORIAL_HANDS });
     let state = setPlayerPromise(g, 3);
     state = playAiTurn(state); // Left leads
     const ledSuit = state.currentPlays[0].card.suit;
@@ -60,7 +60,7 @@ describe('legal play', () => {
   });
 
   it('an illegal card is rejected (state unchanged)', () => {
-    const g = createGame({ partnerId: 'biscuit', fixedHands: TUTORIAL_HANDS });
+    const g = createGame({ partnerId: 'oldman', fixedHands: TUTORIAL_HANDS });
     const state = setPlayerPromise(g, 3);
     const afterLead = playAiTurn(state);
     const ledSuit = afterLead.currentPlays[0].card.suit;
@@ -73,7 +73,7 @@ describe('legal play', () => {
 
 describe('full simulated game', () => {
   it('plays to completion: deals score, game ends at 500 or -200', () => {
-    let g = createGame({ partnerId: 'biscuit' });
+    let g = createGame({ partnerId: 'oldman' });
     let guard = 0;
     // One loop iteration is one action (one card or one promise); a full game
     // needs ~13 plays × 4 seats × several deals, so the guard is generous.
@@ -109,9 +109,9 @@ describe('full simulated game', () => {
   });
 
   it('a go-zero partner win does not count toward the team promise', () => {
-    // Clover goes zero with a weak hand; verify teamWon excludes her rounds.
-    const g = createGame({ partnerId: 'clover' });
-    // Force Clover to go zero and win a round: craft state directly.
+    // The Private Eye goes zero with a weak hand; verify teamWon excludes his rounds.
+    const g = createGame({ partnerId: 'privateeye' });
+    // Force the Private Eye to go zero and win a round: craft state directly.
     const state = { ...g, promises: [3, 2, 0, 2], wonRounds: [2, 1, 1, 1] };
     expect(teamWon(state, 'us')).toBe(2); // only the player's 2 count
     expect(teamPromise(state, 'us')).toBe(3);
@@ -127,7 +127,7 @@ describe('tutorial fixed deal', () => {
   });
 
   it('scripted rounds 4–7 resolve as the tutorial says', () => {
-    // Round 4: You QH, Biscuit AH, Left 9H, Right 7H → Biscuit wins.
+    // Round 4: You QH, Old Man AH, Left 9H, Right 7H → Old Man wins.
     expect(
       roundWinner([
         { seat: YOU, card: parseCard('QH') },
@@ -136,7 +136,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('7H') },
       ]),
     ).toBe(PARTNER);
-    // Round 5: Biscuit KD, Left 3D, You QD, Right 3S → Right wins (spade).
+    // Round 5: Old Man KD, Left 3D, You QD, Right 3S → Right wins (spade).
     expect(
       roundWinner([
         { seat: PARTNER, card: parseCard('KD') },
@@ -145,7 +145,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('3S') },
       ]),
     ).toBe(RIGHT);
-    // Round 6: You 9C, Biscuit QC, Left KC, Right 6C → Left wins.
+    // Round 6: You 9C, Old Man QC, Left KC, Right 6C → Left wins.
     expect(
       roundWinner([
         { seat: YOU, card: parseCard('9C') },
@@ -154,7 +154,7 @@ describe('tutorial fixed deal', () => {
         { seat: RIGHT, card: parseCard('6C') },
       ]),
     ).toBe(LEFT);
-    // Round 7: Left 7S, You AS, Biscuit 5S, Right 8S → You win.
+    // Round 7: Left 7S, You AS, Old Man 5S, Right 8S → You win.
     expect(
       roundWinner([
         { seat: LEFT, card: parseCard('7S') },
@@ -169,7 +169,7 @@ describe('tutorial fixed deal', () => {
     // Reproduce the tutorial's remaining hands after round 7 and play them
     // out with balanced AI, exactly as the tutorial screen does.
     const hands = TUTORIAL_HANDS.map((h) => [...h]);
-    // NOTE: Left never played KD — Biscuit led it in round 5 (see the
+    // NOTE: Left never played KD — Old Man led it in round 5 (see the
     // tutorial header comment); Left followed with the 3 of diamonds.
     const played: Record<number, string[]> = {
       [YOU]: ['QH', 'QD', '9C', 'AS'],
@@ -240,7 +240,7 @@ describe('seeded AI', () => {
     expect(play(7)).toEqual(play(7));
   });
   it('the game carries its difficulty and partner dots to the next deal', () => {
-    const g = createGame({ partnerId: 'clover', seed: 1, difficulty: 'expert', target: 250 });
+    const g = createGame({ partnerId: 'privateeye', seed: 1, difficulty: 'expert', target: 250 });
     const done = { ...g, phase: 'dealScore' as const };
     const n = nextDeal(done);
     expect(n.difficulty).toBe('expert');
@@ -278,7 +278,7 @@ describe('live partner counters (chemistry stats)', () => {
   });
 
   it('a big save in an earlier deal is still counted after later deals', () => {
-    let g = createGame({ partnerId: 'clover', seed: 3, target: 500 });
+    let g = createGame({ partnerId: 'privateeye', seed: 3, target: 500 });
     // Deal 1: Left leads KH, partner cuts with 2S — a big save.
     g = oneCardDeal(g, [['3H'], ['KH'], ['2S'], ['5H']], [3, 3, 3, 3], LEFT);
     g = playCard(g, LEFT, parseCard('KH'));
@@ -310,28 +310,29 @@ describe('random opponents from the cast', () => {
   it('two different opponents, never your partner, drawn from the whole cast', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 300; seed++) {
-      const g = createGame({ partnerId: 'clover', seed });
+      const g = createGame({ partnerId: 'privateeye', seed });
       const [l, r] = g.opponents;
       expect(l).not.toBe(r);
-      expect(g.opponents).not.toContain('clover');
+      expect(g.opponents).not.toContain('privateeye');
       expect(CAST.map((c) => c.id)).toEqual(expect.arrayContaining([l, r]));
       seen.add(l).add(r);
     }
-    expect(seen.size).toBe(CAST.length - 1); // everyone but Dre turns up
+    expect(seen.size).toBe(CAST.length - 2); // everyone but your partner and the Monster (never an opponent)
+    expect(seen.has('monster')).toBe(false);
   });
   it('the same opponents stay for the whole game, and the same seed draws the same pair', () => {
-    const g = createGame({ partnerId: 'biscuit', seed: 9 });
+    const g = createGame({ partnerId: 'oldman', seed: 9 });
     expect(nextDeal({ ...g, phase: 'dealScore' as const }).opponents).toEqual(g.opponents);
-    expect(createGame({ partnerId: 'biscuit', seed: 9 }).opponents).toEqual(g.opponents);
+    expect(createGame({ partnerId: 'oldman', seed: 9 }).opponents).toEqual(g.opponents);
   });
-  it('opponents promise with their own dots: Clover across the table goes zero on a weak hand, Biscuit never', () => {
+  it('opponents promise with their own dots: Private Eye across the table goes zero on a weak hand, Old Man never', () => {
     const weak = ['2C', '3D', '4H', '5C', '6D', '7H', '8C', '9D', '10H', 'JC', 'QD', '2H', '3C'].map(parseCard);
     const deal = [TUTORIAL_HANDS[0], weak, TUTORIAL_HANDS[2], TUTORIAL_HANDS[3]];
     for (let seed = 1; seed <= 20; seed++) {
-      // Clover: Daredevil 5 — always goes zero on this hand.
-      expect(createGame({ partnerId: 'milo', seed, opponents: ['clover', 'dottie'], fixedHands: deal }).promises[LEFT]).toBe(0);
-      // Biscuit: Daredevil 1 — never does.
-      expect(createGame({ partnerId: 'milo', seed, opponents: ['biscuit', 'dottie'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
+      // The Private Eye: Daredevil 5 — always goes zero on this hand.
+      expect(createGame({ partnerId: 'milo', seed, opponents: ['privateeye', 'mailwoman'], fixedHands: deal }).promises[LEFT]).toBe(0);
+      // Old Man: Daredevil 1 — never does.
+      expect(createGame({ partnerId: 'milo', seed, opponents: ['oldman', 'mailwoman'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
     }
   });
 });

@@ -89,7 +89,7 @@ export default function Tutorial() {
 
   // Warm the tutorial cast's portraits so mood switches never flash.
   useEffect(() => {
-    preloadPortraits(['milo', 'walter', 'dottie']);
+    preloadPortraits(['milo', 'jane', 'george']);
   }, []);
 
   const [game, setGame] = useState<GameState>(createTutorialGame);

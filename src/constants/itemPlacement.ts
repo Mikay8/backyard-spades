@@ -5,7 +5,7 @@
 //
 // Face items follow each portrait's face, measured from the art: the reading
 // glasses across the eyes, the mustache between nose and mouth, the top hat
-// with its brim just above the eyes. Held items (cake, calculator, phone,
+// up on the head. Held items (cake, calculator, phone,
 // carrot, newspaper) sit lower right.
 
 interface Face {
@@ -20,31 +20,40 @@ interface Face {
   mouthY: number;
   /** Head width (hair aside), for the hat. */
   headW: number;
-  /** Sun hat size for this face (default 1); smaller where the hat would crowd the frame. */
+  /** Top hat size for this face (default 1); smaller where the hat would crowd the frame. */
   hatScale?: number;
+  /** Where the top hat's brim sits (default: just above the eyes). People
+   *  wear it up on the head, above the brow. */
+  hatY?: number;
+  /** Held items go on the left instead of the right (Becky: Bronco is on the right). */
+  holdLeft?: boolean;
 }
 
-// New cast (Dec 2026): eyes found from the whites of the eyes on the 256px
-// neutral portraits (Milo measured by hand); nose, mouth
-// and head width estimated from the eyes. Half-animals cast (Dec 3): the
-// eight animals measured from their neutrals on a 5% grid, and the
-// all-animals cast (Clover, Rocco, Pip, Inkwell) the same way.
+// The people cast (Dec 8 2026) is cut by scripts/cut-portraits.py with every
+// face's eyes on the same line (0.46) and the heads the same size, so their
+// faces differ only in eye gap (where eyes sit wide or close for the head),
+// nose and mouth (measured from the art), and where the hat brim goes.
+// Milo measured by hand.
 const FACES: Record<string, Face> = {
-  biscuit: { cx: 0.5, eyeY: 0.37, eyeGap: 0.24, noseY: 0.47, mouthY: 0.6, headW: 0.52, hatScale: 0.8 },
-  clover: { cx: 0.51, eyeY: 0.555, eyeGap: 0.22, noseY: 0.67, mouthY: 0.74, headW: 0.4, hatScale: 0.8 },
-  rocco: { cx: 0.55, eyeY: 0.37, eyeGap: 0.19, noseY: 0.43, mouthY: 0.48, headW: 0.36, hatScale: 0.75 },
-  pip: { cx: 0.5, eyeY: 0.505, eyeGap: 0.275, noseY: 0.6, noseX: 0.485, mouthY: 0.67, headW: 0.5, hatScale: 0.8 },
   milo: { cx: 0.565, eyeY: 0.47, eyeGap: 0.24, noseY: 0.565, mouthY: 0.61, headW: 0.5, hatScale: 0.75 },
-  inkwell: { cx: 0.58, eyeY: 0.265, eyeGap: 0.26, noseY: 0.35, mouthY: 0.4, headW: 0.44, hatScale: 0.75 },
-  hazel: { cx: 0.5, eyeY: 0.42, eyeGap: 0.2, noseY: 0.55, mouthY: 0.58, headW: 0.36 },
-  gertie: { cx: 0.535, eyeY: 0.44, eyeGap: 0.245, noseY: 0.57, noseX: 0.518, mouthY: 0.63, headW: 0.38, hatScale: 0.8 },
-  hoot: { cx: 0.52, eyeY: 0.425, eyeGap: 0.23, noseY: 0.55, mouthY: 0.58, headW: 0.46, hatScale: 0.85 },
+  oldman: { cx: 0.5, eyeY: 0.46, eyeGap: 0.213, noseY: 0.538, mouthY: 0.677, headW: 0.44, hatY: 0.31 },
+  luchador: { cx: 0.5, eyeY: 0.46, eyeGap: 0.223, noseY: 0.574, mouthY: 0.646, headW: 0.46, hatY: 0.31 },
+  sparrowman: { cx: 0.5, eyeY: 0.46, eyeGap: 0.209, noseY: 0.562, mouthY: 0.641, headW: 0.44, hatY: 0.31 },
+  privateeye: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.553, mouthY: 0.641, headW: 0.46, hatY: 0.31 },
+  // Framed wider and higher so Bronco fits: a smaller face, eyes at 0.38.
+  becky: { cx: 0.5, eyeY: 0.38, eyeGap: 0.165, noseY: 0.457, mouthY: 0.522, headW: 0.36, hatY: 0.24, holdLeft: true },
+  kay: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.536, mouthY: 0.61, headW: 0.42, hatY: 0.31 },
+  cheryl: { cx: 0.5, eyeY: 0.46, eyeGap: 0.227, noseY: 0.532, mouthY: 0.641, headW: 0.48, hatY: 0.31 },
+  monster: { cx: 0.5, eyeY: 0.46, eyeGap: 0.183, noseY: 0.53, mouthY: 0.593, headW: 0.48, hatY: 0.36 },
+  nick: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.588, mouthY: 0.636, headW: 0.46, hatY: 0.31 },
   // Neighbours never wear items today; measured so a future item render
   // on their portraits lands on the face instead of the average.
-  walter: { cx: 0.5, eyeY: 0.4, eyeGap: 0.18, noseY: 0.47, mouthY: 0.54, headW: 0.36 },
-  dottie: { cx: 0.5, eyeY: 0.38, eyeGap: 0.28, noseY: 0.46, mouthY: 0.5, headW: 0.44 },
-  faye: { cx: 0.54, eyeY: 0.45, eyeGap: 0.25, noseY: 0.57, mouthY: 0.62, headW: 0.42 },
-  bandit: { cx: 0.55, eyeY: 0.465, eyeGap: 0.22, noseY: 0.6, noseX: 0.585, mouthY: 0.66, headW: 0.44 },
+  mary: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.56, mouthY: 0.63, headW: 0.42, hatY: 0.31 },
+  sandra: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.549, mouthY: 0.626, headW: 0.42, hatY: 0.31 },
+  jane: { cx: 0.5, eyeY: 0.46, eyeGap: 0.207, noseY: 0.541, mouthY: 0.64, headW: 0.42, hatY: 0.31 },
+  mailwoman: { cx: 0.5, eyeY: 0.46, eyeGap: 0.2, noseY: 0.571, mouthY: 0.632, headW: 0.42, hatY: 0.31 },
+  ken: { cx: 0.5, eyeY: 0.46, eyeGap: 0.17, noseY: 0.545, mouthY: 0.62, headW: 0.42, hatY: 0.31 },
+  george: { cx: 0.5, eyeY: 0.46, eyeGap: 0.17, noseY: 0.545, mouthY: 0.676, headW: 0.4, hatY: 0.31 },
 };
 
 /** Average face, for any portrait not measured above. */
@@ -68,6 +77,12 @@ export interface Placement {
 
 export const placeItem = (stem: string, itemId: string): Placement => {
   const f = FACES[stem] ?? DEFAULT_FACE;
+  const p = placeOnFace(f, itemId);
+  // Held items (anchored at the bottom edge) mirror to the left when asked.
+  return f.holdLeft && p.anchor === 'bottom' && p.y > 1 ? { ...p, x: 1 - p.x } : p;
+};
+
+const placeOnFace = (f: Face, itemId: string): Placement => {
   switch (itemId) {
     case 'specs':
       return { x: f.cx, y: f.eyeY + 0.005, w: f.eyeGap / LENS_SPACING, anchor: 'center' };
@@ -75,7 +90,7 @@ export const placeItem = (stem: string, itemId: string): Placement => {
       return { x: f.noseX ?? f.cx, y: (f.noseY + f.mouthY) / 2 + 0.005, w: f.eyeGap * 1.6, anchor: 'center' };
     case 'tophat':
       // The brim sits just above the eyes, a little wider than the head.
-      return { x: f.cx, y: f.eyeY - 0.06, w: f.headW * HAT_FIT * (f.hatScale ?? 1), anchor: 'bottom' };
+      return { x: f.cx, y: f.hatY ?? f.eyeY - 0.06, w: f.headW * HAT_FIT * (f.hatScale ?? 1), anchor: 'bottom' };
     case 'cake':
       // A slice held low on the right, its base just below the frame.
       return { x: 0.78, y: 1.02, w: 0.36, anchor: 'bottom' };
