@@ -225,34 +225,32 @@ describe('Second Wind', () => {
   });
 });
 
-describe("Little Kay's Lucky", () => {
-  const kayGame = (playerSpades: number) => {
-    const spadePool = ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', '7S', '6S', '5S', '4S', '3S', '2S'];
-    const rest = ['2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AD'];
-    const mine = [...spadePool.slice(0, playerSpades), ...rest.slice(0, 13 - playerSpades)];
-    const others = [...spadePool.slice(playerSpades), ...rest.slice(13 - playerSpades)];
-    const rows = [mine, others.slice(0, 13), others.slice(13, 26), others.slice(26, 39)];
+describe("Little Kay's Bad Luck", () => {
+  const kayGame = (kayHand: string[]) => {
+    const deck = ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', '7S', '6S', '5S', '4S', '3S', '2S', '2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AD'];
+    const rest = deck.filter((c) => !kayHand.includes(c));
+    const rows = [rest.slice(0, 13), rest.slice(13, 26), kayHand, rest.slice(26, 39)];
     return createGame({ partnerId: 'kay', seed: 42, fixedHands: rows.map((h) => h.map(parseCard)) });
   };
 
-  it('rubs off on a spade-poor hand: a low card becomes a spade', () => {
-    const g = kayGame(1);
-    expect(g.kayLuck).not.toBeNull();
-    expect(g.kayLuck!.got.suit).toBe('S');
-    expect(g.hands[YOU].filter((c) => c.suit === 'S')).toHaveLength(2);
+  it('sends her danger card across the table and she goes zero', () => {
+    const g = kayGame(['AS', '2H', '3H', '4H', '5H', '2C', '3C', '4C', '5C', '2D', '3D', '4D', '5D']);
+    expect(g.kayBadLuck).not.toBeNull();
+    expect(g.kayBadLuck!.gave).toEqual({ suit: 'S', rank: 14 });
+    expect(g.hands[PARTNER].some((c) => c.suit === 'S' && c.rank === 14)).toBe(false);
+    expect(g.promises[PARTNER]).toBe(0);
     const all = g.hands.flat().map((c) => `${c.suit}${c.rank}`);
     expect(new Set(all).size).toBe(52); // swapped, not conjured
   });
 
-  it('leaves a healthy hand alone', () => {
-    const g = kayGame(4);
-    expect(g.kayLuck).toBeNull();
-    expect(g.hands[YOU].filter((c) => c.suit === 'S')).toHaveLength(4);
+  it('leaves a strong hand alone', () => {
+    const g = kayGame(['AS', 'KS', 'QS', 'AH', 'KH', 'AC', 'KC', 'AD', 'KD', 'JS', '10S', '9H', '8H']);
+    expect(g.kayBadLuck).toBeNull();
   });
 
-  it('only Kay is lucky', () => {
+  it('only Kay has bad luck', () => {
     const g = createGame({ partnerId: 'oldman', seed: 42 });
-    expect(g.kayLuck).toBeNull();
+    expect(g.kayBadLuck).toBeNull();
   });
 });
 

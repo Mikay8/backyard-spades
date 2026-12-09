@@ -472,6 +472,12 @@ export default function Tutorial() {
                 </T>
               ))}
             </Panel>
+            <Panel style={{ gap: 4 }}>
+              <T x size={15}>Before your first real game</T>
+              <T size={12}>• Pick your partner: every crew member plays their own way and brings a special skill.</T>
+              <T size={12}>• Items from the Shed change how a partner plays, boosting their weak spots.</T>
+              <T size={12}>• Win games for Coins to unlock more of the crew.</T>
+            </Panel>
             <BtnP
               label="PLAY A REAL GAME"
               size={12}

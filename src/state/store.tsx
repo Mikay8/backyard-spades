@@ -96,6 +96,8 @@ export interface Profile {
   tutorialDone: boolean;
   /** The welcome screen has been through (first run only). */
   welcomed: boolean;
+  /** The new-player intro popup on the Pick screen has been dismissed. */
+  seenPickIntro: boolean;
   /** Experience level picked on the welcome screen (sets starting difficulty). */
   experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
@@ -136,6 +138,7 @@ export const EMPTY_PROFILE: Profile = {
   lastGame: null,
   tutorialDone: false,
   welcomed: false,
+  seenPickIntro: false,
   experience: null,
   items: {},
   equip: {},
@@ -307,6 +310,8 @@ interface AppContextValue {
    *  No-op in production. Sets XP to the start of that rank. */
   setRank: (rank: number) => void;
   setPicked: (partnerId: string) => void;
+  /** The new-player intro popup on the Pick screen was dismissed. */
+  markPickIntroSeen: () => void;
   /** Player survey prompt state: asks shown, snooze, version done. */
   surveyState: SurveyState;
   /** The result-screen prompt card was shown: count the ask, start the snooze. */
@@ -467,6 +472,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           favourite: p.favourite && owned.includes(p.favourite) ? p.favourite : null,
           // Players from before the welcome screen existed skip it.
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
+          // Anyone with history is not a new player: no intro popup.
+          seenPickIntro: p.seenPickIntro ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // On the dev website, a profile carried over from prod gets
           // everyone plus the bottomless balance (profileSeed.ts).
@@ -699,6 +706,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveProfile({ ...p, tutorialDone: true });
   }, [saveProfile]);
 
+  const markPickIntroSeen = useCallback(() => {
+    const p = profileRef.current;
+    if (!p.seenPickIntro) saveProfile({ ...p, seenPickIntro: true });
+  }, [saveProfile]);
+
   const completeWelcome = useCallback(
     (experience: ExperienceLevel) => {
       const p = profileRef.current;
@@ -928,12 +940,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       maybeRequestReview,
       setRank,
       setPicked,
+      markPickIntroSeen,
       surveyState: surveyStore.state,
       recordSurveyPromptShown,
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

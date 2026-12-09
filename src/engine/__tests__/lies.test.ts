@@ -110,15 +110,21 @@ describe('caught lies', () => {
 });
 
 describe("The Monster's lie", () => {
-  // Hearts led by the left opponent with the King. The Monster holds the
-  // Queen (following suit loses) and the 2 of spades (sneaking it wins).
+  // Hearts led by the left opponent with the King; the Monster plays last.
+  // It holds the Queen (following suit loses) and the 2 of spades
+  // (sneaking it wins, and nobody can overtrump the last seat).
   const monsterTurn = (over: Partial<GameState> = {}): GameState => {
     const g = start(7, 'monster', ['mary', 'ken']);
     const monsterHand = ['QH', '2S', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'].map(parseCard);
     return {
       ...g,
       hands: g.hands.map((h, i) => (i === PARTNER ? monsterHand : h)),
-      currentPlays: [{ seat: LEFT, card: parseCard('KH') }],
+      promises: [3, 3, 3, 3],
+      currentPlays: [
+        { seat: LEFT, card: parseCard('KH') },
+        { seat: YOU, card: parseCard('3H') },
+        { seat: RIGHT, card: parseCard('4H') },
+      ],
       turnSeat: PARTNER,
       ...over,
     };
@@ -129,27 +135,35 @@ describe("The Monster's lie", () => {
     const g = monsterTurn();
     const after = playSeatWithAi(g, PARTNER, monsterPlayer);
     expect(after.monsterLieUsed).toBe(true);
-    expect(after.currentPlays[1].card).toEqual(parseCard('2S'));
-    // Finish the round: the sneaked spade wins it.
-    let s = after;
-    s = playSeatWithAi(s, RIGHT, monsterPlayer);
-    s = playCard(s, YOU, strictLegalForTurn(s)[0]);
-    expect(s.lastRoundWinner).toBe(PARTNER);
+    expect(after.lastRoundWinner).toBe(PARTNER);
   });
 
-  it('does not lie twice, and the used flag survives into the next deal', () => {
+  it('does not lie twice in a deal, and the lie is ready again next deal', () => {
     const g = monsterTurn({ monsterLieUsed: true });
     const after = playSeatWithAi(g, PARTNER, monsterPlayer);
-    expect(after.currentPlays[1].card.suit).toBe('H'); // followed suit
+    expect(after.lastRoundWinner).toBe(LEFT); // followed suit with the Queen
     const next = nextDeal({ ...after, phase: 'dealScore' });
-    expect(next.monsterLieUsed).toBe(true);
+    expect(next.monsterLieUsed).toBe(false);
   });
 
   it('does not lie when following suit already wins', () => {
-    const g = monsterTurn({ currentPlays: [{ seat: LEFT, card: parseCard('9H') }] });
+    const g = monsterTurn({
+      currentPlays: [
+        { seat: LEFT, card: parseCard('9H') },
+        { seat: YOU, card: parseCard('3H') },
+        { seat: RIGHT, card: parseCard('4H') },
+      ],
+    });
     const after = playSeatWithAi(g, PARTNER, monsterPlayer);
     expect(after.monsterLieUsed).toBe(false);
-    expect(after.currentPlays[1].card.suit).toBe('H');
+    expect(after.lastRoundWinner).toBe(PARTNER); // the Queen took it fairly
+  });
+
+  it('does not lie while its own go-zero is clean', () => {
+    const g = monsterTurn({ promises: [3, 3, 0, 3] });
+    const after = playSeatWithAi(g, PARTNER, monsterPlayer);
+    expect(after.monsterLieUsed).toBe(false);
+    expect(after.lastRoundWinner).toBe(LEFT);
   });
 });
 

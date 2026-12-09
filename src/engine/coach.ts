@@ -2,7 +2,7 @@
 // He suggests a card every round and explains why in plain words,
 // teaching each term (promise, round, follow suit, spades beat
 // everything, extra, go zero) the first time it matters.
-import { chooseCard, makeRand } from './ai';
+import { chooseCard, makeRand, type AiPlayer } from './ai';
 import { rankLabel, roundWinner, SUIT_NAME, type Card } from './cards';
 import {
   LEFT,
@@ -94,16 +94,23 @@ export interface CoachHint {
 
 const cleanZero = (g: GameState, seat: number) => isGoZero(g, seat) && g.wonRounds[seat] === 0;
 
-/** Milo's suggested card for your turn, and why. */
-export const coachHint = (g: GameState, taught: ReadonlySet<CoachTerm>): CoachHint | null => {
+/** The partner's suggested card for your turn, and why. The tutorial uses
+ *  Milo with balanced play; Easy games pass the actual partner so the
+ *  suggestion plays like them. */
+export const coachHint = (
+  g: GameState,
+  taught: ReadonlySet<CoachTerm>,
+  opts: { player?: AiPlayer; partnerName?: string } = {},
+): CoachHint | null => {
   if (g.phase !== 'play' || g.turnSeat !== YOU) return null;
   const legal = legalForTurn(g);
   if (legal.length === 0) return null;
+  const partnerName = opts.partnerName ?? 'Milo';
   const ledSuit = g.currentPlays.length > 0 ? g.currentPlays[0].card.suit : null;
   const currentWinnerSeat = g.currentPlays.length > 0 ? roundWinner(g.currentPlays) : null;
   const rand = makeRand(g.seed + g.dealNumber * 1009 + g.playedCards.length * 31 + YOU * 7);
   const choice = chooseCard(
-    'balanced',
+    opts.player ?? 'balanced',
     {
       hand: g.hands[YOU],
       ledSuit,
@@ -141,7 +148,7 @@ export const coachHint = (g: GameState, taught: ReadonlySet<CoachTerm>): CoachHi
     }
     return {
       card,
-      line: card.rank === 14 ? `Your lead — the ${name} can’t be beaten in its suit. Play it.` : `Your lead. Start with the ${name} and give Milo a chance to help.`,
+      line: card.rank === 14 ? `Your lead — the ${name} can’t be beaten in its suit. Play it.` : `Your lead. Start with the ${name} and give ${partnerName} a chance to help.`,
       term: teach('round'),
     };
   }
@@ -152,13 +159,13 @@ export const coachHint = (g: GameState, taught: ReadonlySet<CoachTerm>): CoachHi
     if (cleanZero(g, PARTNER)) {
       return {
         card,
-        line: `Milo promised zero and is winning this round — top it with the ${name} to save that zero.`,
+        line: `${partnerName} promised zero and is winning this round — top it with the ${name} to save that zero.`,
         term: teach('goZero'),
       };
     }
     return {
       card,
-      line: `Milo’s winning this round — play low and let Milo have it. The ${name} will do.`,
+      line: `${partnerName}’s winning this round — play low and let ${partnerName} have it. The ${name} will do.`,
       term: teach('partner'),
     };
   }

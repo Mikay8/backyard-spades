@@ -195,10 +195,12 @@ export const choosePromise = (hand: Card[], who: AiPlayer | string, rand: Rand =
   const { traits, skill } = resolve(who);
   const est = estimateFor(hand, skill);
   // Easy keeps its rough count as-is; everyone else starts from the shaded "good promise".
-  const base = skill === 'easy' ? est : estimateRaw(hand, skill) - BID_SHADE;
+  // Expert seats shade a little deeper: a set costs far more than an extra.
+  const base = skill === 'easy' ? est : estimateRaw(hand, skill) - BID_SHADE - (skill === 'expert' ? 0.5 : 0);
   const clamp = (n: number) => Math.max(1, Math.min(13, n));
 
   // Loves Going Zero: the more dots, the stronger a hand they'll go zero on.
+  // Expert seats still go zero, but only on genuinely safe hands (below).
   const zeroMax = [-1, 0, 1, 2, 2][traits.lovesZero - 1];
   const zeroChance = [0, 0.35, 0.5, 0.75, 1][traits.lovesZero - 1];
   const spades = hand.filter((c) => c.suit === 'S');
@@ -207,7 +209,8 @@ export const choosePromise = (hand: Card[], who: AiPlayer | string, rand: Rand =
 
   // Bids Big: 3 dots → the good promise, 1 → a round under it, 5 → a round over.
   // Fractions resolve by chance (Bids Big 4 is half a round over: +1 half the time).
-  const target = base + (traits.bidsBig - 3) / 2;
+  // Expert seats let Bold move the promise half as much: they know the set cost.
+  const target = base + ((traits.bidsBig - 3) / 2) * (skill === 'expert' ? 0.5 : 1);
   let promise = Math.floor(target);
   if (chance(target - promise, rand)) promise += 1;
 
@@ -332,6 +335,19 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Avoids Extras: team promise made → duck (harder when extras cost double).
   if (ctx.teamMadePromise && chance(extrasUrgency(traits, ctx.extrasMode), rand)) return discard;
 
+  // Smart seats secure a round the partner is winning with a beatable card
+  // when an opponent still has to play: lock it with a sure winner.
+  if (
+    smart &&
+    partnerWinning &&
+    lowestWin &&
+    ctx.plays.length < 3 &&
+    isBoss(lowestWin, ctx.hand, played) &&
+    !isBoss(ctx.plays[winnerIndex(ctx.plays)].card, ctx.hand, played)
+  ) {
+    return lowestWin;
+  }
+
   // Won't Steal Your Win: partner has it covered → usually play low.
   if (partnerWinning) {
     // In Sync: never take a round your partner has covered — unless you
@@ -349,7 +365,9 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Out of the led suit: winning means trumping. Saves Spades → often holds them back.
   if (!hasLed && lowestWin.suit === 'S' && ledSuit !== 'S') {
-    const trump = chance(1 - 0.8 * u(traits.savesSpades), rand) || (smart && last);
+    // Expert seats always take a round they can trump while their team
+    // still needs rounds (the made-promise duck above already ran).
+    const trump = skill === 'expert' || chance(1 - 0.8 * u(traits.savesSpades), rand) || (smart && last);
     return trump ? lowestWin : discard;
   }
 

@@ -4,7 +4,8 @@
 // deal score, pause, quit, peek (Cheater's Mirror).
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
@@ -13,10 +14,11 @@ import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, You
 import { useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
-import { Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
+import { Avatar, Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
 import { IMAGES } from '../assets/images';
 import { partnerById } from '../constants/partners';
-import { partnerFirstName } from '../constants/items';
+import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
+import { coachHint } from '../engine/coach';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
@@ -97,6 +99,8 @@ export default function Game() {
   const short = winH < 760;
   const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
+  // Easy games: "Ask your partner" suggestion popup.
+  const [askOpen, setAskOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   // Blind go zero (house rule): each deal starts with your hand face down
@@ -297,6 +301,7 @@ export default function Game() {
       const ev = analyzeCompletedRound({
         plays: game.lastRoundPlays,
         promises: game.promises,
+        quietOpponents: game.difficulty === 'hard' || game.difficulty === 'expert',
         blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length - 1,
@@ -306,6 +311,7 @@ export default function Game() {
       const ev = analyzeLivePlays({
         plays: game.currentPlays,
         promises: game.promises,
+        quietOpponents: game.difficulty === 'hard' || game.difficulty === 'expert',
         blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length,
@@ -631,6 +637,64 @@ export default function Game() {
         <>
           {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
           {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
+          {/* Easy: ask your partner which card to play, and why. */}
+          <Modal transparent visible={askOpen && game.phase === 'play' && game.turnSeat === YOU} animationType="fade" onRequestClose={() => setAskOpen(false)}>
+            <View style={{ flex: 1, backgroundColor: COLORS.scrim, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 }}>
+              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={() => setAskOpen(false)} accessibilityLabel="Close" testID="ask-backdrop" />
+              {(() => {
+                const suggestion = coachHint(game, new Set(['promise', 'round', 'followSuit', 'spades', 'extra', 'goZero', 'partner'] as const), {
+                  player: { traits: effectiveStats(partner, itemById(profile.equip[partner.id] ?? '') ?? null), skill: partner.skill },
+                  partnerName: first,
+                });
+                return (
+                  <View
+                    style={{
+                      width: '100%',
+                      maxWidth: 394,
+                      backgroundColor: COLORS.paper,
+                      borderWidth: 4,
+                      borderColor: COLORS.ink,
+                      borderRadius: 14,
+                      boxShadow: `0 6px 0 ${COLORS.ink}`,
+                      padding: 18,
+                      gap: 10,
+                      alignItems: 'center',
+                    }}
+                    accessibilityViewIsModal
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Avatar stem={partner.portrait} size={52} label={partner.name} />
+                      <T px size={13} accessibilityRole="header">
+                        {first.toUpperCase()} SAYS
+                      </T>
+                    </View>
+                    {suggestion ? (
+                      <>
+                        <MiniCard card={suggestion.card} />
+                        <T size={14} center>
+                          {suggestion.line}
+                        </T>
+                        <BtnP
+                          label="PLAY IT"
+                          size={12}
+                          onPress={() => {
+                            setAskOpen(false);
+                            onTapCard(suggestion.card);
+                          }}
+                          testID="ask-play-it"
+                        />
+                      </>
+                    ) : (
+                      <T size={14} center>
+                        No strong pick here. Play what feels right.
+                      </T>
+                    )}
+                    <BtnS label="I'll choose" onPress={() => setAskOpen(false)} testID="ask-choose" />
+                  </View>
+                );
+              })()}
+            </View>
+          </Modal>
           {/* Deal score */}
           <Sheet visible={dealDone && !!d}>
             {d ? (
@@ -642,7 +706,7 @@ export default function Game() {
                   You promised {d.usPromise}, won {d.usWon} — {fmt(d.usPoints)}
                 </T>
                 {!usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
-                {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is halved.</T> : null}
+                {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is cut in half (up to 20 points).</T> : null}
                 {d.nickGift ? <T size={13}>Nick&rsquo;s Gift: one extra round is forgiven, off the pile.</T> : null}
                 {d.crowdFavorite ? <T size={13}>Crowd Favorite: the Luchador&rsquo;s spade win scored 5 bonus points.</T> : null}
                 <T x size={17}>
@@ -883,8 +947,11 @@ export default function Game() {
               {game.broncoNose ? (
                 <Pill label={`Bronco smells: ${leftCast.short} holds ${game.broncoNose.left} spades, ${rightCast.short} holds ${game.broncoNose.right}`} open />
               ) : null}
-              {game.kayLuck ? (
-                <Pill label={`Little Kay's luck rubbed off: your ${cardWords(game.kayLuck.gave)} became the ${cardWords(game.kayLuck.got)}`} open />
+              {game.kayBadLuck ? (
+                <Pill
+                  label={`Little Kay's bad luck: her ${cardWords(game.kayBadLuck.gave)} wandered across the table, and a ${cardWords(game.kayBadLuck.got)} came back.${game.promises[PARTNER] === 0 ? ' She is going zero.' : ''}`}
+                  open
+                />
               ) : null}
               <PromisePicker
                 hand={myHand}
@@ -980,6 +1047,16 @@ export default function Game() {
               </View>
             ) : null}
             {shadesBtn}
+            {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
+              <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">
+                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                  <Avatar stem={partner.portrait} size={20} label={partner.name} />
+                  <T x size={12}>
+                    Ask {first}
+                  </T>
+                </View>
+              </BtnS>
+            ) : null}
             {canPeek ? (
               <BtnS onPress={() => { spendMirror(); setSheet('peek'); }} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }}>
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
