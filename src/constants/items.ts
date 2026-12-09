@@ -14,7 +14,7 @@ export interface ItemDef {
   lucky?: boolean;
   /** One-time use, bought into a stock, never equipped (Mirror, Clover, Sunglasses). */
   once?: boolean;
-  /** Broken Lab Collar: every stat goes to 5 while worn. */
+  /** Wizard Hat: every stat goes to 5 while worn. */
   maxAll?: boolean;
 }
 
@@ -25,9 +25,9 @@ export interface ItemDef {
 // avoidsExtras = Precise, lovesZero = Daredevil, leadsStrong = Confident.
 export const ITEMS: ItemDef[] = [
   { id: 'goggles', name: 'Lab Goggles', price: 20, boost: { lovesZero: 2, bidsBig: 1 }, note: 'From Becky’s scientist days at the laboratory. She sees every card clearly, and Bronco gets a tiny pair too. Goes zero more often, promises bolder.' },
-  { id: 'earplugs', name: 'Earplugs', price: 30, boost: { lovesZero: 2, leadsStrong: 1 }, note: 'Old Man’s earplugs. Finally, quiet: no laboratory hum, no street noise. Daring enough to go zero, and starts stronger.' },
+  { id: 'headphones', name: 'Headphones', price: 30, boost: { lovesZero: 2, leadsStrong: 1 }, note: 'Old Man’s headphones. Finally, quiet: no laboratory hum, no street noise. Daring enough to go zero, and starts stronger.' },
   { id: 'magnifier', name: 'Magnifying Glass', price: 40, boost: { wontSteal: 2, avoidsExtras: 1 }, note: 'The Private Eye’s magnifying glass, for the investigation nobody can explain. More of a team player, more precise.' },
-  { id: 'mask', name: 'Hero Mask', price: 40, boost: { savesSpades: 2, avoidsExtras: 1 }, note: 'Sparrow Man retired, but the mask still fits. Patrol mode: more patient, and stops on time.' },
+  { id: 'mask', name: 'Sparrow Mask', price: 40, boost: { savesSpades: 2, avoidsExtras: 1 }, note: 'Sparrow Man retired, but the sparrow mask still fits. Patrol mode: more patient, and stops on time.' },
   { id: 'cookietin', name: 'Cookie Tin', price: 60, boost: { lovesZero: 2, bidsBig: 2 }, note: 'Nick’s cookie tin. He counts the cookies twice, like his list. Goes zero more, promises bolder.' },
   { id: 'belt', name: 'Championship Belt', price: 60, boost: { wontSteal: 2, avoidsExtras: 2 }, note: 'The Luchador’s championship belt, worn at the table. Every deal is a title match, and a champion protects his partner: rarely takes your round, stops on time.' },
   { id: 'nightlight', name: 'Nightlight', price: 80, boost: { avoidsExtras: 3, leadsStrong: 2 }, note: 'Little Kay’s nightlight, for the monster under the bed. She sleeps sound, stops on time, and starts stronger.' },
@@ -35,7 +35,7 @@ export const ITEMS: ItemDef[] = [
   { id: 'shades', name: 'Sneaky Sunglasses', price: 150, boost: {}, once: true, note: 'The Private Eye’s spare disguise. Put them on and nobody notices: for one deal, play any card you like — off-suit, or a spade before spades are open.' },
   { id: 'clover', name: 'Lucky Clover', price: 200, boost: {}, once: true, lucky: true, note: 'Use one before you promise: the cards are reshuffled and you’re dealt a stronger hand. Good for one deal.' },
   { id: 'mirror', name: 'Cheater’s Mirror', price: 1000, boost: {}, once: true, note: 'Ms. Cheryl’s compact mirror. She uses it to check who is making noise in the street at night: one look at everyone’s cards, one time. It’s used up when you peek.' },
-  { id: 'collar', name: 'Broken Lab Collar', price: 1500, boost: {}, maxAll: true, note: 'The collar The Monster broke out of. Whoever wears it plays like the Monster: every stat maxed out.' },
+  { id: 'wizardhat', name: 'Wizard Hat', price: 1500, boost: {}, maxAll: true, note: 'Nobody knows where The Monster found a wizard hat. Whoever wears it plays like the Monster: every stat maxed out.' },
 ];
 
 export const itemById = (id: string | null | undefined): ItemDef | null =>
@@ -43,7 +43,7 @@ export const itemById = (id: string | null | undefined): ItemDef | null =>
 
 /** Each partner's signature item — half price at Best Friend chemistry. */
 export const SIGNATURE_ITEM: Record<string, string> = {
-  oldman: 'earplugs',
+  oldman: 'headphones',
   luchador: 'belt',
   sparrowman: 'mask',
   privateeye: 'magnifier',
@@ -52,14 +52,14 @@ export const SIGNATURE_ITEM: Record<string, string> = {
   nick: 'cookietin',
   kay: 'nightlight',
   cheryl: 'mirror',
-  monster: 'collar',
+  monster: 'wizardhat',
 };
 
 /** Items replaced over time: old id -> new id. Saves are moved over on load.
  *  ('glasses' was Grandma's Glasses, long since the cake — so the new
  *  glasses are 'specs'.) Dec 2026 refresh: the six below. */
 export const LEGACY_ITEM_IDS: Record<string, string> = {
-  glasses: 'earplugs',
+  glasses: 'headphones',
   nose: 'goggles',
   lemonade: 'mask',
   notebook: 'cookietin',
@@ -67,7 +67,9 @@ export const LEGACY_ITEM_IDS: Record<string, string> = {
   tongs: 'nightlight',
   sunhat: 'mouse',
   specs: 'goggles',
-  cake: 'earplugs',
+  cake: 'headphones',
+  earplugs: 'headphones',
+  collar: 'wizardhat',
   stache: 'magnifier',
   tophat: 'mask',
   calculator: 'cookietin',

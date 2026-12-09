@@ -61,7 +61,7 @@ const DEFAULT_FACE: Face = { cx: 0.5, eyeY: 0.41, eyeGap: 0.18, noseY: 0.47, mou
 
 // The glasses' two lens centres sit this far apart, as a share of the frame's
 // width (measured from the art): the frame is sized so the lenses land on the eyes.
-const LENS_SPACING = 0.37;
+const LENS_SPACING = 0.35;
 
 export interface Placement {
   /** Point the item is placed at, as fractions of the portrait. */
@@ -85,17 +85,17 @@ const placeOnFace = (f: Face, itemId: string): Placement => {
     case 'goggles':
       return { x: f.cx, y: f.eyeY + 0.02, w: f.eyeGap / LENS_SPACING, anchor: 'center' };
     case 'mask':
-      // The hero mask bands across the eyes, a little wider than the head.
-      return { x: f.cx, y: f.eyeY + 0.01, w: f.headW * 1.12, anchor: 'center' };
-    case 'earplugs':
-      // The art holds one plug at each edge; sized to the head they land on the ears.
-      return { x: f.cx, y: f.eyeY + 0.05, w: f.headW * 1.3, anchor: 'center' };
-    case 'collar':
-      // Around the neck, below the chin.
-      return { x: f.cx, y: f.mouthY + 0.26, w: f.headW * 1.02, anchor: 'center' };
+      // The sparrow mask bands across the eyes, wings wider than the head.
+      return { x: f.cx, y: f.eyeY + 0.03, w: f.headW * 1.34, anchor: 'center' };
+    case 'headphones':
+      // Band over the top of the head, cups on the ears.
+      return { x: f.cx, y: f.eyeY - 0.09, w: f.headW * 1.95, anchor: 'center' };
+    case 'wizardhat':
+      // The brim sits just above the eyes, a little wider than the head.
+      return { x: f.cx, y: (f.hatY ?? f.eyeY - 0.06) + 0.05, w: f.headW * 1.5 * (f.hatScale ?? 1), anchor: 'bottom' };
     case 'belt':
-      // Worn low across the chest, base just below the frame.
-      return { x: 0.5, y: 1.08, w: 0.78, anchor: 'bottom' };
+      // Held small in the bottom right corner.
+      return { x: 0.79, y: 1.02, w: 0.4, anchor: 'bottom' };
     case 'cookietin':
       return { x: 0.78, y: 1.02, w: 0.36, anchor: 'bottom' };
     case 'mouse':

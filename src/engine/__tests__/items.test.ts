@@ -29,8 +29,8 @@ describe('item boosts', () => {
     }
   });
 
-  it('the Broken Lab Collar maxes every stat for anyone who wears it', () => {
-    const collar = itemById('collar')!;
+  it('the Wizard Hat maxes every stat for anyone who wears it', () => {
+    const collar = itemById('wizardhat')!;
     for (const pid of ['milo', 'kay', 'cheryl']) {
       const s = effectiveStats(partnerById(pid), collar);
       expect(Object.values(s)).toEqual([5, 5, 5, 5, 5, 5]);
@@ -58,7 +58,9 @@ describe('item boosts', () => {
     expect(currentItemId('chicken')).toBe('belt');
     expect(currentItemId('tongs')).toBe('nightlight');
     expect(currentItemId('sunhat')).toBe('mouse');
-    expect(currentItemId('glasses')).toBe('earplugs');
+    expect(currentItemId('glasses')).toBe('headphones');
+    expect(currentItemId('earplugs')).toBe('headphones');
+    expect(currentItemId('collar')).toBe('wizardhat');
     expect(currentItemId('specs')).toBe('goggles');
     expect(currentItemId('stache')).toBe('magnifier');
     expect(currentItemId('newspaper')).toBe('mouse');
