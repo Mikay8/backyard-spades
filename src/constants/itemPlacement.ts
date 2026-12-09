@@ -59,11 +59,11 @@ const FACES: Record<string, Face> = {
 /** Average face, for any portrait not measured above. */
 const DEFAULT_FACE: Face = { cx: 0.5, eyeY: 0.41, eyeGap: 0.18, noseY: 0.47, mouthY: 0.53, headW: 0.38 };
 
-// The top hat's brim is drawn a little wider than the head.
-const HAT_FIT = 1.1;
 // The glasses' two lens centres sit this far apart, as a share of the frame's
 // width (measured from the art): the frame is sized so the lenses land on the eyes.
-const LENS_SPACING = 0.46;
+const LENS_SPACING = 0.35;
+// The sparrow mask's eye holes sit 0.303 of its width apart (measured from the art).
+const MASK_HOLE_SPACING = 0.303;
 
 export interface Placement {
   /** Point the item is placed at, as fractions of the portrait. */
@@ -84,27 +84,31 @@ export const placeItem = (stem: string, itemId: string): Placement => {
 
 const placeOnFace = (f: Face, itemId: string): Placement => {
   switch (itemId) {
-    case 'specs':
-      return { x: f.cx, y: f.eyeY + 0.005, w: f.eyeGap / LENS_SPACING, anchor: 'center' };
-    case 'stache':
-      return { x: f.noseX ?? f.cx, y: (f.noseY + f.mouthY) / 2 + 0.005, w: f.eyeGap * 1.6, anchor: 'center' };
-    case 'tophat':
+    case 'goggles':
+      return { x: f.cx, y: f.eyeY + 0.02, w: f.eyeGap / LENS_SPACING, anchor: 'center' };
+    case 'mask':
+      // Sized so the mask's eye holes land exactly on the wearer's eyes.
+      return { x: f.cx, y: f.eyeY - 0.03, w: f.eyeGap / MASK_HOLE_SPACING, anchor: 'center' };
+    case 'headphones':
+      // Wide flat art: cups at the far edges land on the ears, band arcs over the head.
+      return { x: f.cx, y: f.eyeY - 0.13, w: f.headW * 1.34, anchor: 'center' };
+    case 'wizardhat':
       // The brim sits just above the eyes, a little wider than the head.
-      return { x: f.cx, y: f.hatY ?? f.eyeY - 0.06, w: f.headW * HAT_FIT * (f.hatScale ?? 1), anchor: 'bottom' };
-    case 'cake':
-      // A slice held low on the right, its base just below the frame.
+      return { x: f.cx, y: (f.hatY ?? f.eyeY - 0.06) + 0.05, w: f.headW * 1.5 * (f.hatScale ?? 1), anchor: 'bottom' };
+    case 'belt':
+      // Held small in the bottom right corner.
+      return { x: 0.79, y: 1.02, w: 0.4, anchor: 'bottom' };
+    case 'cookietin':
       return { x: 0.78, y: 1.02, w: 0.36, anchor: 'bottom' };
-    case 'newspaper':
-      return { x: 0.76, y: 1.02, w: 0.42, anchor: 'bottom' };
-    case 'phone':
-    case 'carrot':
-      return { x: 0.82, y: 1.02, w: 0.24, anchor: 'bottom' };
+    case 'mouse':
+      return { x: 0.76, y: 1.02, w: 0.34, anchor: 'bottom' };
+    case 'nightlight':
+      return { x: 0.82, y: 1.02, w: 0.26, anchor: 'bottom' };
     default:
-      // Held items: calculator.
+      // Held items: magnifier.
       return { x: 0.8, y: 1.02, w: 0.28, anchor: 'bottom' };
   }
 };
-
 /** Where to draw an item's square art on a portrait, in fractions of the
  *  portrait: left, top and side length. `box` is the item's outline inside its
  *  art (ITEM_BOX); without it the whole square counts as the item. */
