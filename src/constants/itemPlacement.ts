@@ -95,7 +95,7 @@ const placeOnFace = (f: Face, itemId: string): Placement => {
       return { x: f.cx, y: f.mouthY + 0.26, w: f.headW * 1.02, anchor: 'center' };
     case 'belt':
       // Worn low across the chest, base just below the frame.
-      return { x: 0.5, y: 1.02, w: 0.92, anchor: 'bottom' };
+      return { x: 0.5, y: 1.08, w: 0.78, anchor: 'bottom' };
     case 'cookietin':
       return { x: 0.78, y: 1.02, w: 0.36, anchor: 'bottom' };
     case 'mouse':
