@@ -47,6 +47,8 @@ export interface PartnerDef {
   short?: string;
   role: string;
   quirk: string;
+  /** Short lore shown in the backstory box on the partner page. Alludes to the neighborhood mystery without spelling it out. */
+  backstory: string;
   goodWith: string;
   watchOut: string;
   stats: Stats;
@@ -68,6 +70,7 @@ export const PARTNERS: PartnerDef[] = [
     name: 'Milo',
     role: 'Plays Spades Early',
     quirk: 'Pounces on the spades the second they hit the table.',
+    backstory: 'Milo is a street cat who wanders the whole neighborhood. The mice fear him. The birds fear him. He naps wherever he wants, and lately he spends his nights watching the old laboratory at the end of the street.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
     watchOut: 'Watch out: Milo burns spades you might have needed later.',
     stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
@@ -83,6 +86,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Old Man',
     role: 'The Steady One',
     quirk: "Dozes off between turns, but never takes what's yours.",
+    backstory: 'He has lived on this street for 50 years. It used to be quiet. Now it is too loud, especially since that strange laboratory showed up. He dozes off between turns, but he never misses a card.',
     goodWith: "Good with you if you want a partner who always has your back — he covers your zero, even half asleep.",
     watchOut: "Watch out: he won't take a round off you, even when he should.",
     stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
@@ -99,6 +103,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Becky',
     role: 'The Careful One',
     quirk: 'Becky counts every card twice. Bronco growls at anyone who touches them.',
+    backstory: 'Becky used to be a scientist at the laboratory down the street. She does not talk about why she left. Bronco appeared one day and never left her side. Nobody knows where Bronco came from. Bronco is not saying.',
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
     watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
@@ -114,6 +119,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Sparrow',
     role: 'The Bold Cover',
     quirk: 'A retired hero, still on patrol. Swoops in to guard your win — and strikes first.',
+    backstory: 'He used to be a superhero in a big city. He came to this neighborhood for a slower pace. Lately he has been noticing strange happenings after dark. Old habits die hard.',
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: his strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
@@ -129,6 +135,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Detective',
     role: 'Lies Low for Zero',
     quirk: 'Hat down, collar up. Wins nothing, sees everything.',
+    backstory: 'Nobody knows when he showed up. Nobody knows where he lives. He is investigating somebody in the neighborhood. Nobody knows who, and nobody knows why.',
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
@@ -143,6 +150,7 @@ export const PARTNERS: PartnerDef[] = [
     name: 'Nick',
     role: 'The Jolly One',
     quirk: 'Big laugh, white beard, keeps a list of who’s been naughty at the table. Checks it twice. Never says where he goes every December.',
+    backstory: 'Nick is jolly, loves milk and cookies, and checks his list twice. Every December, he disappears. Nobody asks where he goes.',
     goodWith: 'Good with you if you play nice — he’s generous, patient, and somehow always knows what’s in your hand.',
     watchOut: 'Watch out: he plays it safe and almost never goes for zero. Too much of a team player to gamble.',
     // Patient, precise, generous; rarely daring.
@@ -159,6 +167,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Luchador',
     role: 'Bold and Sure',
     quirk: "Plays every deal like it's a title match. Promises big — sometimes too big.",
+    backstory: 'He has lived in the neighborhood about 20 years, with his family. He wrestles on weekends and swears Spades keeps his mind sharp for the ring. Every deal is a title match.',
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
     stats: { bidsBig: 5, savesSpades: 4, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 5 },
@@ -174,6 +183,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Kay',
     role: 'The Big Swing',
     quirk: "All in, every time. She's five, and she means it.",
+    backstory: 'Kay is five, and she has been playing cards since she was two. She might be a genius. She might just be lucky. Lately she says there is a monster under her bed.',
     goodWith: 'Good with you if you like high-risk games.',
     watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
     stats: { bidsBig: 5, savesSpades: 3, wontSteal: 4, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
@@ -189,6 +199,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Cheryl',
     role: 'The Old Pro',
     quirk: "Has seen every hand there is. Wasn't impressed by any of them. Plays the perfect card anyway.",
+    backstory: 'Ms. Cheryl has lived here as long as Old Man. She is unimpressed by everyone, and she does not care for all these new people moving in. Somebody keeps making loud noises in the street at night, and she would like it to stop.',
     goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
     watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
@@ -204,6 +215,7 @@ export const PARTNERS: PartnerDef[] = [
     short: 'Monster',
     role: 'Maxed Out',
     quirk: 'Nobody knows where it came from. It never misses, and it never stops grinning.',
+    backstory: 'It escaped from a secret facility. Nobody knows how it was made, or where it came from. All anyone knows is that it cannot be beaten. It grins, and it waits at Rank 50.',
     goodWith: 'Good with you if you want everything at once — every style maxed, every card perfect.',
     watchOut: 'Watch out: it only answers to Rank 50, and it costs 1000 Coins. Items can’t make it any stronger.',
     // Every style at its maximum.

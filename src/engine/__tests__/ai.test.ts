@@ -74,10 +74,10 @@ describe('play — each dot is a chance', () => {
     expect(r).toBeGreaterThan(0.7);
     expect(r).toBeLessThan(0.8);
   });
-  it('an item really changes play: Fake Mustache (+2 Team Player) makes the Private Eye steal less', () => {
+  it('an item really changes play: Magnifying Glass (+2 Team Player) makes the Private Eye steal less', () => {
     const clover = partnerById('privateeye');
     const plain: AiPlayer = { traits: clover.stats, skill: 'normal' };
-    const withStache: AiPlayer = { traits: effectiveStats(clover, itemById('stache')), skill: 'normal' };
+    const withStache: AiPlayer = { traits: effectiveStats(clover, itemById('magnifier')), skill: 'normal' };
     const a = rate(3000, (rand) => stealsFrom(plain, rand));
     const b = rate(3000, (rand) => stealsFrom(withStache, rand));
     expect(a).toBeGreaterThan(b + 0.15); // 75% → 50%
