@@ -201,6 +201,8 @@ export interface SeatWho {
    *  as small badges under the seat tag. Only with the Private Eye as
    *  your partner. */
   voids?: string[];
+  /** Caught-lie fallout: this seat just lost a heart. */
+  heartLost?: boolean;
 }
 
 const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who, info, left }) => (
@@ -226,6 +228,30 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
         {info.thinking ? '\nthinking…' : ''}
       </T>
     </View>
+    {who.heartLost ? (
+      <View
+        style={{
+          marginTop: 4,
+          marginHorizontal: 4,
+          width: 84,
+          backgroundColor: '#F6C6C6',
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 6,
+          padding: 3,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+        }}
+        accessibilityLabel={`${who.name} lost a heart`}
+      >
+        <Pix uri={IMAGES['s-H']} size={13} />
+        <T x size={10} fixed>
+          −1 heart
+        </T>
+      </View>
+    ) : null}
     {who.voids && who.voids.length > 0 ? (
       <View
         style={{

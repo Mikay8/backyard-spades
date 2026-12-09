@@ -264,7 +264,7 @@ interface AppContextValue {
   isPlaytestSeed: boolean;
   game: GameState | null;
   /** Latest caught-lie heart loss (who lost a heart), for the table callout. */
-  heartLoss: { id: number; names: string[] } | null;
+  heartLoss: { id: number; names: string[]; ids: string[] } | null;
   result: GameResult | null;
   /** Last finished game, kept after a new game starts so Home's last-game
    *  card can open the result screen read-only (brief §12.1). */
@@ -358,7 +358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [game, setGameState] = useState<GameState | null>(null);
-  const [heartLoss, setHeartLoss] = useState<{ id: number; names: string[] } | null>(null);
+  const [heartLoss, setHeartLoss] = useState<{ id: number; names: string[]; ids: string[] } | null>(null);
   const lastCaughtLieRef = useRef(0);
   /** Every caught lie's heart loss this game, for the result screen. */
   const heartLossLogRef = useRef<{ catchId: number; losses: HeartLoss[] }[]>([]);
@@ -552,7 +552,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const { partnerStats, losses } = applyCaughtLieHeartLoss(p.partnerStats, g.partnerId, g.opponents);
       heartLossLogRef.current = [...heartLossLogRef.current, { catchId: g.caughtLie.id, losses }];
       if (losses.length > 0) saveProfile({ ...p, partnerStats });
-      setHeartLoss({ id: g.caughtLie.id, names: losses.map((l) => partnerFirstName(l.id)) });
+      setHeartLoss({ id: g.caughtLie.id, names: losses.map((l) => partnerFirstName(l.id)), ids: losses.map((l) => l.id) });
     }
   }, [saveProfile]);
 

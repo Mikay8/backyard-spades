@@ -15,7 +15,7 @@ import {
 import { chooseBlindZero, chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
 import { partnerById, type Stats } from '../constants/partners';
 import { type Difficulty } from '../constants/difficulty';
-import { DEFAULT_HOUSE_RULES, type HouseRules } from '../constants/houseRules';
+import { DEFAULT_HOUSE_RULES, extrasCostPer10, type HouseRules } from '../constants/houseRules';
 import { castById, pickOpponents } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
 import { detectRoundEvents } from './roundEvents';
@@ -53,6 +53,10 @@ export interface DealResult {
   partnerWon: number;
   /** Sparrow Man's Second Wind halved this deal's set penalty. */
   secondWind?: boolean;
+  /** Nick's Gift forgave one extra this deal. */
+  nickGift?: boolean;
+  /** The Luchador's Crowd Favorite scored its 5 bonus points this deal. */
+  crowdFavorite?: boolean;
 }
 
 export interface PartnerGameStats {
@@ -138,6 +142,13 @@ export interface GameState {
   broncoNose: { left: number; right: number } | null;
   /** Second Wind (Sparrow Man's skill) has been used this game. */
   secondWindUsed: boolean;
+  /** Little Kay's luck rubbed off this deal: your low card became a spade. */
+  kayLuck: { gave: Card; got: Card } | null;
+  /** The Gift (Nick's skill) has been used this game. */
+  nickGiftUsed: boolean;
+  /** Crowd Favorite (the Luchador's skill) fired this deal: his first
+   *  spade win is worth 5 bonus points at deal end. Resets each deal. */
+  crowdFavoriteThisDeal: boolean;
   /** Chemistry level with this partner (0–3), fixed for the whole game.
    *  Drives the teamwork perks: signal leads, zero cover, steal restraint. */
   chemistryLevel: number;
@@ -254,6 +265,7 @@ export const applyClover = (state: GameState): GameState => {
     liesCaught: state.liesCaught,
     broncoNoseUsed: state.broncoNoseUsed,
     secondWindUsed: state.secondWindUsed,
+    nickGiftUsed: state.nickGiftUsed,
     cloverUsed: true,
     shades: state.shades,
   };
@@ -279,6 +291,27 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const deal = opts.dealNumber ?? 1;
   const hands = dealHands(opts.fixedHands);
+  // Lucky (Little Kay's skill): her luck rubs off on you. When your hand
+  // is short on spades (two or fewer), one of your low cards turns into a
+  // spade from across the table before anyone promises.
+  let kayLuck: { gave: Card; got: Card } | null = null;
+  if (opts.partnerId === 'kay') {
+    const mine = hands[YOU];
+    const spades = mine.filter((c) => c.suit === 'S').length;
+    const low = mine.filter((c) => c.suit !== 'S').sort((a, b) => a.rank - b.rank)[0];
+    if (spades <= 2 && low) {
+      const rand = makeRand(seed + deal * 1009 + 777);
+      const donors = [LEFT, RIGHT].filter((seat) => hands[seat].some((c) => c.suit === 'S'));
+      if (donors.length > 0) {
+        const donor = donors[Math.floor(rand() * donors.length)];
+        const donorSpades = hands[donor].filter((c) => c.suit === 'S');
+        const got = donorSpades[Math.floor(rand() * donorSpades.length)];
+        hands[YOU] = sortHand(mine.map((c) => (c === low ? got : c)));
+        hands[donor] = sortHand(hands[donor].map((c) => (c === got ? low : c)));
+        kayLuck = { gave: low, got };
+      }
+    }
+  }
   const dealerSeat = opts.dealerSeat ?? YOU;
   const rules: HouseRules = { ...(opts.rules ?? DEFAULT_HOUSE_RULES) };
   // House rule: the 2 of clubs starts the first round of the deal.
@@ -363,6 +396,9 @@ export const createGame = (opts: NewGameOptions): GameState => {
     broncoNoseUsed: false,
     broncoNose: null,
     secondWindUsed: false,
+    kayLuck,
+    nickGiftUsed: false,
+    crowdFavoriteThisDeal: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
   };
 };
@@ -470,6 +506,22 @@ export const provenVoids = (state: GameState): Record<number, string[]> => {
   };
 };
 
+/** Seen It All (Ms. Cheryl's skill): the Aces and Kings still out there —
+ *  not yet played this deal and not in your hand. Everything here is
+ *  deducible from cards already seen, so it leaks nothing hidden. */
+export const bigCardsOut = (state: GameState): Card[] => {
+  const seen = new Set<string>();
+  for (const c of state.playedCards) seen.add(`${c.suit}${c.rank}`);
+  for (const c of state.hands[YOU]) seen.add(`${c.suit}${c.rank}`);
+  const out: Card[] = [];
+  for (const suit of ['S', 'H', 'D', 'C'] as const) {
+    for (const rank of [14, 13]) {
+      if (!seen.has(`${suit}${rank}`)) out.push({ suit, rank });
+    }
+  }
+  return out;
+};
+
 /**
  * Play a card for the seat whose turn it is. Returns the next state, or the
  * same state if the play is illegal (wrong turn, card not in hand, not legal).
@@ -544,6 +596,12 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
   next.turnSeat = winner;
   if (winner === PARTNER) {
     next.partnerStats.wonTotal += 1;
+    // Crowd Favorite (the Luchador's skill): the first round he wins with
+    // a spade each deal scores 5 bonus points at deal end.
+    const winningCard = next.lastRoundPlays.find((p) => p.seat === PARTNER)?.card;
+    if (state.partnerId === 'luchador' && !state.crowdFavoriteThisDeal && winningCard?.suit === 'S') {
+      next.crowdFavoriteThisDeal = true;
+    }
   }
 
   // Deal complete?
@@ -706,15 +764,39 @@ const finishDeal = (state: GameState): GameState => {
   // he catches you and the set penalty is halved.
   const secondWind =
     state.partnerId === 'sparrowman' && !state.secondWindUsed && usPromise > 0 && !usScore.madePromise;
-  const usPoints = secondWind ? usScore.points + (usPromise * 10) / 2 : usScore.points;
+  let usPoints = secondWind ? usScore.points + (usPromise * 10) / 2 : usScore.points;
   if (secondWind) deal.secondWind = true;
+  // The Gift (Nick's skill): once a game, one extra round is forgiven. It
+  // leaves the extras bank (so it can dodge the every-10 penalty) and its
+  // single point goes with it. Worth about 9 points a game on average.
+  let usExtrasBankAfter = usScore.extrasBankAfter;
+  const nickGift =
+    state.partnerId === 'nick' &&
+    !state.nickGiftUsed &&
+    usScore.extrasThisDeal > 0 &&
+    state.rules.extras !== 'off';
+  if (nickGift) {
+    const bankTotal = state.extrasBank.us + usScore.extrasThisDeal - 1;
+    const penalty = Math.floor(bankTotal / 10) * extrasCostPer10(state.rules.extras);
+    usPoints += usScore.extrasPenalty - penalty - 1;
+    usExtrasBankAfter = bankTotal % 10;
+    deal.nickGift = true;
+  }
+  // Crowd Favorite (the Luchador's skill): 5 bonus points for his first
+  // spade win of the deal.
+  if (state.partnerId === 'luchador' && state.crowdFavoriteThisDeal) {
+    usPoints += 5;
+    deal.crowdFavorite = true;
+  }
+  deal.usPoints = usPoints;
   const scores = { us: state.scores.us + usPoints, them: state.scores.them + themScore.points };
   const winner = gameWinner(scores, state.target);
   const next: GameState = {
     ...state,
     secondWindUsed: state.secondWindUsed || secondWind,
+    nickGiftUsed: state.nickGiftUsed || nickGift,
     scores,
-    extrasBank: { us: usScore.extrasBankAfter, them: themScore.extrasBankAfter },
+    extrasBank: { us: usExtrasBankAfter, them: themScore.extrasBankAfter },
     dealHistory: [...state.dealHistory, deal],
     lastDeal: deal,
     phase: winner ? 'gameOver' : 'dealScore',
@@ -753,6 +835,7 @@ export const nextDeal = (state: GameState): GameState => {
     liesCaught: state.liesCaught,
     broncoNoseUsed: state.broncoNoseUsed,
     secondWindUsed: state.secondWindUsed,
+    nickGiftUsed: state.nickGiftUsed,
   };
 };
 
