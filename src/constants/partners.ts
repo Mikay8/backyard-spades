@@ -49,6 +49,8 @@ export interface PartnerDef {
   quirk: string;
   /** Short lore shown in the backstory box on the partner page. Alludes to the neighborhood mystery without spelling it out. */
   backstory: string;
+  /** Inherent special skill, shown in the skill box on the partner page. Lower ranks have none. */
+  specialSkill?: { name: string; text: string };
   goodWith: string;
   watchOut: string;
   stats: Stats;
@@ -104,6 +106,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Careful One',
     quirk: 'Becky counts every card twice. Bronco growls at anyone who touches them.',
     backstory: 'Becky used to be a scientist at the laboratory down the street. She does not talk about why she left. Bronco appeared one day and never left her side. Nobody knows where Bronco came from. Bronco is not saying.',
+    specialSkill: { name: "Bronco's Nose", text: 'Once a game, Bronco sniffs out how many spades each opponent holds. Ask during your promise.' },
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
     watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
@@ -120,6 +123,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'The Bold Cover',
     quirk: 'A retired hero, still on patrol. Swoops in to guard your win — and strikes first.',
     backstory: 'He used to be a superhero in a big city. He came to this neighborhood for a slower pace. Lately he has been noticing strange happenings after dark. Old habits die hard.',
+    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is halved.' },
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: his strong leads can cost you extras.',
     stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
@@ -136,6 +140,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Lies Low for Zero',
     quirk: 'Hat down, collar up. Wins nothing, sees everything.',
     backstory: 'Nobody knows when he showed up. Nobody knows where he lives. He is investigating somebody in the neighborhood. Nobody knows who, and nobody knows why.',
+    specialSkill: { name: 'The Tell', text: 'He notices which suits the other side is out of, and marks them for you. Sneak a card with the Sneaky Sunglasses while he is at the table and he may catch you, and it costs hearts. He cannot read The Monster.' },
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 2, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
@@ -216,6 +221,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Maxed Out',
     quirk: 'Nobody knows where it came from. It never misses, and it never stops grinning.',
     backstory: 'It escaped from a secret facility. Nobody knows how it was made, or where it came from. All anyone knows is that it cannot be beaten. It grins, and it waits at Rank 50.',
+    specialSkill: { name: 'Uncatchable', text: 'Once a game, it breaks the rules: it plays a spade to take a round even while holding the suit that was led. Nobody catches it. Not even the Private Eye.' },
     goodWith: 'Good with you if you want everything at once — every style maxed, every card perfect.',
     watchOut: 'Watch out: it only answers to Rank 50, and it costs 1000 Coins. Items can’t make it any stronger.',
     // Every style at its maximum.

@@ -51,6 +51,8 @@ export interface DealResult {
   /** Partner's own promise / rounds won this deal (for the result review line). */
   partnerPromise: number;
   partnerWon: number;
+  /** Sparrow Man's Second Wind halved this deal's set penalty. */
+  secondWind?: boolean;
 }
 
 export interface PartnerGameStats {
@@ -121,6 +123,21 @@ export interface GameState {
   cloverUsed: boolean;
   /** Sneaky Sunglasses on: you may play any card this deal (resets on the next). */
   shades: boolean;
+  /** The Monster has used its one lie this game. */
+  monsterLieUsed: boolean;
+  /** The player's latest caught lie: the card was handed back and a legal
+   *  card must be played instead. `id` rises per catch so the store applies
+   *  the heart loss exactly once. */
+  caughtLie: { id: number; card: Card; byPartner: boolean } | null;
+  /** How many of the player's lies have been caught this game. */
+  liesCaught: number;
+  /** Bronco's Nose (Becky's skill) has been used this game. */
+  broncoNoseUsed: boolean;
+  /** This deal's sniff: how many spades each opponent holds, once Bronco
+   *  has been asked. Clears on the next deal. */
+  broncoNose: { left: number; right: number } | null;
+  /** Second Wind (Sparrow Man's skill) has been used this game. */
+  secondWindUsed: boolean;
   /** Chemistry level with this partner (0–3), fixed for the whole game.
    *  Drives the teamwork perks: signal leads, zero cover, steal restraint. */
   chemistryLevel: number;
@@ -233,9 +250,21 @@ export const applyClover = (state: GameState): GameState => {
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
     partnerStats: carryPartnerCounters(fresh, state.partnerStats),
+    monsterLieUsed: state.monsterLieUsed,
+    liesCaught: state.liesCaught,
+    broncoNoseUsed: state.broncoNoseUsed,
+    secondWindUsed: state.secondWindUsed,
     cloverUsed: true,
     shades: state.shades,
   };
+};
+
+/** Bronco's Nose (Becky & Bronco's skill): once a game, during the
+ *  promise step, Bronco sniffs out how many spades each opponent holds. */
+export const applyBroncoNose = (state: GameState): GameState => {
+  if (state.partnerId !== 'becky' || state.broncoNoseUsed || state.phase !== 'promise') return state;
+  const count = (seat: number) => state.hands[seat].filter((c) => c.suit === 'S').length;
+  return { ...state, broncoNoseUsed: true, broncoNose: { left: count(LEFT), right: count(RIGHT) } };
 };
 
 /** Put on Sneaky Sunglasses: for the rest of this deal you may play any card
@@ -328,6 +357,12 @@ export const createGame = (opts: NewGameOptions): GameState => {
     opponents,
     cloverUsed: false,
     shades: false,
+    monsterLieUsed: false,
+    caughtLie: null,
+    liesCaught: 0,
+    broncoNoseUsed: false,
+    broncoNose: null,
+    secondWindUsed: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
   };
 };
@@ -390,6 +425,51 @@ export const legalForTurn = (state: GameState): Card[] => {
   return legalCards(state.hands[state.turnSeat], ledSuit, state.spadesBroken, state.rules.leadSpadesAnytime);
 };
 
+/** Cards the plain rules allow this turn, sunglasses or not. */
+export const strictLegalForTurn = (state: GameState): Card[] => {
+  const ledSuit = state.currentPlays.length > 0 ? state.currentPlays[0].card.suit : null;
+  return legalCards(state.hands[state.turnSeat], ledSuit, state.spadesBroken, state.rules.leadSpadesAnytime);
+};
+
+const sameCard = (a: Card, b: Card): boolean => a.suit === b.suit && a.rank === b.rank;
+
+/** Playing this card breaks the plain rules (off-suit while holding the
+ *  led suit, or a spade before spades are open). Only possible for the
+ *  player under Sneaky Sunglasses, and for The Monster once a game. */
+export const isLie = (state: GameState, card: Card): boolean =>
+  !strictLegalForTurn(state).some((c) => sameCard(c, card));
+
+/** The Private Eye's chance of catching one of the player's lies. Against
+ *  you he watches closely (20%). As your partner he mostly looks away,
+ *  because he wants to win too (5%). He never catches The Monster. */
+export const privateEyeCatchChance = (state: GameState): number =>
+  state.partnerId === 'privateeye' ? 0.05 : state.opponents.includes('privateeye') ? 0.2 : 0;
+
+/** Suits each seat is proven out of this deal (they played off-suit while
+ *  the rules forced honesty). The Monster is never flagged: nobody can
+ *  read it, and its one lie would poison the proof. The Tell only ever
+ *  shows the two opponents, who cannot lie, so their flags are sound;
+ *  your own seat can be poisoned by a sunglasses lie and is never shown. */
+export const provenVoids = (state: GameState): Record<number, string[]> => {
+  const voids: Record<number, Set<string>> = { [YOU]: new Set(), [LEFT]: new Set(), [PARTNER]: new Set(), [RIGHT]: new Set() };
+  const monsterSeat = state.partnerId === 'monster' ? PARTNER : -1;
+  const scan = (plays: Play[]) => {
+    if (plays.length === 0) return;
+    const led = plays[0].card.suit;
+    for (const play of plays) {
+      if (play.seat !== monsterSeat && play.card.suit !== led) voids[play.seat].add(led);
+    }
+  };
+  for (const round of state.rounds) scan(round);
+  scan(state.currentPlays);
+  return {
+    [YOU]: [...voids[YOU]],
+    [LEFT]: [...voids[LEFT]],
+    [PARTNER]: [...voids[PARTNER]],
+    [RIGHT]: [...voids[RIGHT]],
+  };
+};
+
 /**
  * Play a card for the seat whose turn it is. Returns the next state, or the
  * same state if the play is illegal (wrong turn, card not in hand, not legal).
@@ -400,9 +480,35 @@ export const playCard = (state: GameState, seat: number, card: Card): GameState 
   if (!hand.some((c) => c.suit === card.suit && c.rank === card.rank)) return state;
   const legal = legalForTurn(state);
   if (!legal.some((c) => c.suit === card.suit && c.rank === card.rank)) return state;
+  // A lie under the Sneaky Sunglasses: the Private Eye may catch it. Caught
+  // means the card comes back and a legal card must be played instead —
+  // while the catch is fresh, no second lie this turn (the Eye is watching).
+  if (seat === YOU && isLie(state, card)) {
+    if (state.caughtLie) return state;
+    const chance = privateEyeCatchChance(state);
+    const suitIdx = 'SHDC'.indexOf(card.suit);
+    const roll = makeRand(
+      state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + state.liesCaught * 7919 + card.rank * 13 + suitIdx * 101 + 4242,
+    )();
+    if (chance > 0 && roll < chance) {
+      return {
+        ...state,
+        caughtLie: { id: state.liesCaught + 1, card, byPartner: state.partnerId === 'privateeye' },
+        liesCaught: state.liesCaught + 1,
+      };
+    }
+  }
+  return applyPlay(state, seat, card);
+};
+
+/** Put a card on the table with no legality check (playCard validates;
+ *  The Monster's one lie comes through here). */
+const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
 
   const next: GameState = {
     ...state,
+    // Your legal card settles a caught lie: the catch stops being fresh.
+    caughtLie: seat === YOU ? null : state.caughtLie,
     hands: state.hands.map((h, i) =>
       i === seat ? h.filter((c) => !(c.suit === card.suit && c.rank === card.rank)) : h,
     ),
@@ -468,6 +574,29 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // A different but reproducible stream for every turn of the game.
   const rand = makeRand(state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + seat * 7);
   const ledSuit = state.currentPlays.length > 0 ? state.currentPlays[0].card.suit : null;
+  // The Monster lies once a game: holding the led suit, it trumps in anyway
+  // when following suit would lose a round the other team is winning. The
+  // Private Eye never catches it.
+  if (
+    seat === PARTNER &&
+    state.partnerId === 'monster' &&
+    !state.monsterLieUsed &&
+    ledSuit !== null &&
+    ledSuit !== 'S' &&
+    state.currentPlays.length > 0
+  ) {
+    const hand = state.hands[seat];
+    const follows = hand.filter((c) => c.suit === ledSuit).sort((a, b) => b.rank - a.rank);
+    const spades = hand.filter((c) => c.suit === 'S').sort((a, b) => a.rank - b.rank);
+    const winnerNow = roundWinner(state.currentPlays);
+    const followWins = follows.length > 0 && roundWinner([...state.currentPlays, { seat, card: follows[0] }]) === seat;
+    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'them' && !followWins) {
+      const card = spades[0];
+      if (roundWinner([...state.currentPlays, { seat, card }]) === seat) {
+        return { ...applyPlay(state, seat, card), monsterLieUsed: true };
+      }
+    }
+  }
   const currentWinnerSeat =
     state.currentPlays.length > 0 ? roundWinner(state.currentPlays) : null;
   const team = TEAM_OF[seat];
@@ -573,10 +702,17 @@ const finishDeal = (state: GameState): GameState => {
     partnerPromise: state.promises[PARTNER] ?? 0,
     partnerWon: state.wonRounds[PARTNER],
   };
-  const scores = { us: state.scores.us + usScore.points, them: state.scores.them + themScore.points };
+  // Second Wind (Sparrow Man's skill): once a game, when your team is set,
+  // he catches you and the set penalty is halved.
+  const secondWind =
+    state.partnerId === 'sparrowman' && !state.secondWindUsed && usPromise > 0 && !usScore.madePromise;
+  const usPoints = secondWind ? usScore.points + (usPromise * 10) / 2 : usScore.points;
+  if (secondWind) deal.secondWind = true;
+  const scores = { us: state.scores.us + usPoints, them: state.scores.them + themScore.points };
   const winner = gameWinner(scores, state.target);
   const next: GameState = {
     ...state,
+    secondWindUsed: state.secondWindUsed || secondWind,
     scores,
     extrasBank: { us: usScore.extrasBankAfter, them: themScore.extrasBankAfter },
     dealHistory: [...state.dealHistory, deal],
@@ -613,6 +749,10 @@ export const nextDeal = (state: GameState): GameState => {
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
     partnerStats: carryPartnerCounters(fresh, state.partnerStats),
+    monsterLieUsed: state.monsterLieUsed,
+    liesCaught: state.liesCaught,
+    broncoNoseUsed: state.broncoNoseUsed,
+    secondWindUsed: state.secondWindUsed,
   };
 };
 

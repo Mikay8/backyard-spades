@@ -328,6 +328,14 @@ export default function Result() {
       </View>
       {res.playerWentZeroClean ? <T size={13}>Go zero and won none: +{GO_ZERO_WIN_XP_BONUS} XP and +{GO_ZERO_WIN_COINS_BONUS} Coins included.</T> : null}
       {res.favouriteBonus > 0 ? <T size={13}>Best Friend bonus: +{res.favouriteBonus} Coins included.</T> : null}
+      {res.liesCaught > 0 ? (
+        <T size={13}>
+          The Private Eye caught you sneaking a card {res.liesCaught === 1 ? 'once' : `${res.liesCaught} times`}.
+          {res.heartsLost.length > 0
+            ? ` Hearts lost: ${res.heartsLost.map((h) => `${partnerFirstName(h.id)}${h.hearts > 1 ? ` ×${h.hearts}` : ''}`).join(', ')}.`
+            : ''}
+        </T>
+      ) : null}
 
       <Panel style={{ padding: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
