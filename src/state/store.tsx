@@ -534,6 +534,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [applySurveyReward]);
 
   const saveProfile = useCallback((p: Profile) => {
+    // Keep the ref current synchronously: chained actions in one tap
+    // (buy a partner, then pick them) read profileRef before re-render.
+    profileRef.current = p;
     setProfile(p);
     void setJSON(PROFILE_KEY, p);
   }, []);

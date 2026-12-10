@@ -1,12 +1,12 @@
 // Partner detail — design canvas "PARTNER". Big framed portrait, quirk,
 // stats with plain-language lines, games together, Pick / Buy.
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { ItemChips, partnerButtonLabel } from '../components/PartnerCard';
-import { BuySheet } from '../components/sheets';
+import { ItemChips, LockBadge, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
+import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, PlayingLevelChip, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
@@ -15,7 +15,8 @@ import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerBy
 import { useApp } from '../state/store';
 
 /** One face in the crew strip, same design as Pick Your Partner. */
-const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; onPress: () => void }> = ({ p, selected, owned, onPress }) => {
+const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; rank: number; onPress: () => void }> = ({ p, selected, owned, rank, onPress }) => {
+  const rankLocked = !owned && rank < p.unlockRank;
   const pal = usePalette();
   return (
     <Pressable
@@ -34,10 +35,13 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; onP
           backgroundColor: selected ? '#FFF3C4' : 'transparent',
         }}
       >
-        <Avatar stem={p.portrait} size={44} grey={!owned} />
+        <View>
+          <Avatar stem={p.portrait} size={44} grey={rankLocked} />
+          {rankLocked ? <LockBadge size={18} /> : null}
+        </View>
       </View>
       <T x={selected} fixed size={10} numberOfLines={1} center>
-        {owned ? p.name : `R${p.unlockRank}`}
+        {owned ? p.name : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
       </T>
     </Pressable>
   );
@@ -45,9 +49,10 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; onP
 
 export default function PartnerDetail() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { profile, rank, setPicked, setFavourite } = useApp();
+  const { profile, rank, setPicked, setFavourite, startGame } = useApp();
   const { wide } = useLayout();
   const [buyId, setBuyId] = useState<string | null>(null);
+  const [shortId, setShortId] = useState<string | null>(null);
   // Browse the whole crew from the strip without leaving this screen.
   const [viewId, setViewId] = useState(id ?? 'milo');
   const stripRef = useRef<any>(null);
@@ -108,10 +113,30 @@ export default function PartnerDetail() {
             }}
           />
         ) : (
-          <BtnP label={label.toUpperCase()} size={12} disabled={!(can && enough)} onPress={() => setBuyId(p.id)} />
+          <BtnP label={label.toUpperCase()} size={12} disabled={!can} onPress={() => (enough ? setBuyId(p.id) : setShortId(p.id))} />
         )
       }
-      overlay={<BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(bid) => setPicked(bid)} />}
+      overlay={
+        <>
+          <BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(bid) => setPicked(bid)} />
+          <NotEnoughCoins
+            itemName={shortId ? p.name : null}
+            subject={shortId ? p.name : undefined}
+            price={p.price}
+            coins={profile.coins}
+            onClose={() => setShortId(null)}
+            onBuyCoins={() => {
+              setShortId(null);
+              router.push('/coins');
+            }}
+            onEarn={() => {
+              setShortId(null);
+              startGame(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
+              router.push('/game');
+            }}
+          />
+        </>
+      }
     >
       <ScrollView
         ref={stripRef}
@@ -122,7 +147,7 @@ export default function PartnerDetail() {
         testID="partner-crew-strip"
       >
         {PARTNERS.map((x) => (
-          <CrewFace key={x.id} p={x} selected={x.id === viewId} owned={profile.owned.includes(x.id)} onPress={() => setViewId(x.id)} />
+          <CrewFace key={x.id} p={x} selected={x.id === viewId} owned={profile.owned.includes(x.id)} rank={rank} onPress={() => setViewId(x.id)} />
         ))}
       </ScrollView>
       <View {...swipe.panHandlers} testID="partner-swipe-area" style={{ userSelect: 'none' } as any}>
@@ -131,7 +156,7 @@ export default function PartnerDetail() {
         <Pressable onPress={() => stepPartner(-1)} accessibilityRole="button" accessibilityLabel="Previous partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>‹</T>
         </Pressable>
-        <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+        <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned && !can} label={`${p.name} portrait`} />
         <Pressable onPress={() => stepPartner(1)} accessibilityRole="button" accessibilityLabel="Next partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>›</T>
         </Pressable>
@@ -147,6 +172,11 @@ export default function PartnerDetail() {
         <T size={13}>Playing level:</T>
         <PlayingLevelChip level={playingLevelLabel(p)} />
       </View>
+      {!owned ? (
+        <View style={{ marginTop: 10 }}>
+          <UnlockRequirements p={p} rank={rank} coins={profile.coins} xp={profile.xp} />
+        </View>
+      ) : null}
       <Panel style={{ marginTop: 10, marginBottom: 14, padding: 12 }}>
         <T x size={11} style={{ letterSpacing: 2, opacity: 0.75 }}>
           BACKSTORY

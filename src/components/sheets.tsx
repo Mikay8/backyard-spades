@@ -16,7 +16,9 @@ export const NotEnoughCoins: React.FC<{
   onClose: () => void;
   onBuyCoins: () => void;
   onEarn: () => void;
-}> = ({ itemName, price, coins, onClose, onBuyCoins, onEarn }) => (
+  /** Full subject for the cost line; defaults to "The {itemName}". */
+  subject?: string;
+}> = ({ itemName, price, coins, onClose, onBuyCoins, onEarn, subject }) => (
   <Modal transparent visible={itemName !== null} animationType="fade" onRequestClose={onClose}>
     <View
       style={{
@@ -49,7 +51,7 @@ export const NotEnoughCoins: React.FC<{
           NOT ENOUGH COINS
         </T>
         <T size={15} center>
-          {itemName ? `The ${itemName} costs ${price} Coins. You have ${coinsText(coins)}, so you need ${price - coins} more.` : ''}
+          {itemName ? `${subject ?? `The ${itemName}`} costs ${price} Coins. You have ${coinsText(coins)}, so you need ${price - coins} more.` : ''}
         </T>
         <T size={14} center>
           Earn Coins by winning games, or top up in the Coin Shop.
