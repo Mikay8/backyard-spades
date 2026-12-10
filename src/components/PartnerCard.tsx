@@ -7,7 +7,7 @@ import { Pressable } from './Pressable';
 import { cardScrollCue } from './geometry';
 import { COLORS } from '../constants/theme';
 import { ITEMS, effectiveStats, itemById } from '../constants/items';
-import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, type PartnerDef } from '../constants/partners';
+import { PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, stripLead, xpForRank, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
 import { BtnS, Frame, Hearts, Panel, T, statDots, usePalette, ItemIcon } from './ui';
 import { useLayout } from './Scaled';
@@ -23,6 +23,72 @@ export const Lock: React.FC<{ size?: number }> = ({ size = 16 }) => (
 
 export const partnerButtonLabel = (p: PartnerDef, owned: boolean, picked: boolean, rank: number, coins: number) =>
   owned ? (picked ? 'Picked ✓' : 'Pick') : rank >= p.unlockRank ? (coins >= p.price ? 'Buy' : `Need ${p.price} Coins`) : `Reach Rank ${p.unlockRank}`;
+
+/** Padlock chip pinned to a locked face's corner, so the roster strip
+ *  reads as locked at a glance (tester feedback 2026-12-10). */
+export const LockBadge: React.FC<{ size?: number }> = ({ size = 20 }) => (
+  <View
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    style={{
+      position: 'absolute',
+      right: -4,
+      bottom: -4,
+      width: size,
+      height: size,
+      borderRadius: size / 2,
+      borderWidth: 2,
+      borderColor: COLORS.ink,
+      backgroundColor: COLORS.sun,
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
+    <Lock size={size * 0.62} />
+  </View>
+);
+
+/** What a locked partner needs, gate by gate: rank (with your progress
+ *  toward it) and Coins, each marked met or not. Shared by Pick Your
+ *  Partner and the partner page so the two never disagree. */
+export const UnlockRequirements: React.FC<{ p: PartnerDef; rank: number; coins: number; xp: number }> = ({ p, rank, coins, xp }) => {
+  const rankMet = rank >= p.unlockRank;
+  const coinsMet = coins >= p.price;
+  const target = xpForRank(p.unlockRank);
+  const frac = rankMet ? 1 : Math.min(1, Math.max(0, xp / Math.max(1, target)));
+  return (
+    <View
+      accessibilityLabel={`Locked. ${rankMet ? `Rank ${p.unlockRank} reached.` : `Reach Rank ${p.unlockRank}; you are Rank ${rank}.`} ${p.price === 0 ? 'Joins free.' : coinsMet ? `${p.price} Coins, you have enough.` : `${p.price} Coins; you have ${coins}.`}`}
+      style={{
+        backgroundColor: COLORS.note,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        gap: 6,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Lock size={15} />
+        <T px size={11}>LOCKED</T>
+      </View>
+      <T size={13}>
+        {rankMet ? '✓ ' : '✗ '}
+        Rank {p.unlockRank}
+        {rankMet ? ' reached' : ` — you're Rank ${rank}`}
+      </T>
+      {!rankMet ? (
+        <View style={{ height: 10, borderWidth: 2, borderColor: COLORS.ink, borderRadius: 5, backgroundColor: COLORS.paper, overflow: 'hidden' }}>
+          <View style={{ height: '100%', width: `${Math.round(frac * 100)}%`, backgroundColor: COLORS.sun }} />
+        </View>
+      ) : null}
+      <T size={13}>
+        {p.price === 0 ? '✓ Joins free' : `${coinsMet ? '✓ ' : '✗ '}${p.price} Coins${coinsMet ? '' : ` — you have ${coins}, need ${p.price - coins} more`}`}
+      </T>
+    </View>
+  );
+};
 
 /** Item chips — tap to equip/take off an owned item on this partner. */
 export const ItemChips: React.FC<{ partnerId: string; big?: boolean }> = ({ partnerId, big }) => {
