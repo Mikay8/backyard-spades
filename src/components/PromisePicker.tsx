@@ -77,7 +77,11 @@ export const PromisePicker: React.FC<{
   /** Tiny screens: smaller numbers and tighter spacing so the confirm
       button stays on screen. */
   compact?: boolean;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact }) => {
+  /** Rendered at the right of the title row (the Bag button in game). */
+  headerRight?: React.ReactNode;
+  /** Rendered under the promise lines (the clover-ready hint in game). */
+  banner?: React.ReactNode;
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -117,13 +121,17 @@ export const PromisePicker: React.FC<{
         gap: compact ? 3 : 6,
       }}
     >
-      <T x size={compact ? 16 : 18} accessibilityRole="header">
-        How many rounds will you win?
-      </T>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <T x size={compact ? 16 : 18} accessibilityRole="header" style={{ flex: 1 }}>
+          How many rounds will you win?
+        </T>
+        {headerRight}
+      </View>
       <T size={compact ? 12 : 13}>
         {partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}
         {'\n'}The other side promised {otherSide} together
       </T>
+      {banner}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>
         {Array.from({ length: 13 }).map((_, i) => (
           <Num key={i + 1} n={i + 1} size={compact ? 32 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />

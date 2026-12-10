@@ -1,7 +1,7 @@
 // Game-table pieces — design canvas "The Card Table" / prototype table.
 // Shared by the real game and the interactive tutorial.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, View, type ImageStyle, type ScrollViewInstance } from 'react-native';
+import { Animated, Image, ScrollView, View, type ImageStyle, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from './Pressable';
 import { useApp } from '../state/store';
 import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
@@ -523,20 +523,23 @@ export const LargeHand: React.FC<{
   );
 };
 
-export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean }> = ({ info, roundsLeft, compact }) => (
+export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean; chip?: React.ReactNode; style?: StyleProp<ViewStyle> }> = ({ info, roundsLeft, compact, chip, style }) => (
   <View
-    style={{
-      marginHorizontal: 16,
-      backgroundColor: COLORS.paper,
-      borderWidth: 4,
-      borderColor: COLORS.ink,
-      borderRadius: 10,
-      paddingVertical: compact ? 5 : 10,
-      paddingHorizontal: 14,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    }}
+    style={[
+      {
+        marginHorizontal: 16,
+        backgroundColor: COLORS.paper,
+        borderWidth: 4,
+        borderColor: COLORS.ink,
+        borderRadius: 10,
+        paddingVertical: compact ? 5 : 10,
+        paddingHorizontal: 14,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      style,
+    ]}
   >
     <View style={{ flex: 1 }}>
       <T x size={12}>
@@ -549,6 +552,7 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
         {info.dots}
       </T>
     </View>
+    {chip}
     <T fixed size={12} center numberOfLines={1} style={{ width: 100 }}>
       {roundsLeft} rounds left
     </T>
@@ -562,36 +566,42 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
  * dots are the only part allowed to squeeze on the narrowest screens,
  * since the numbers beside them carry the same information.
  */
-export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean }> = ({ info, roundsLeft, compact }) => {
+export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean; chip?: React.ReactNode; style?: StyleProp<ViewStyle> }> = ({ info, roundsLeft, compact, chip, style }) => {
   const parts = youLineParts(info.promise, info.won, info.dots, roundsLeft);
   return (
     <View
-      style={{
-        marginHorizontal: 12,
-        minHeight: compact ? 32 : 34,
-        backgroundColor: COLORS.paper,
-        borderWidth: 3,
-        borderColor: COLORS.ink,
-        borderRadius: 8,
-        paddingVertical: compact ? 3 : 4,
-        paddingHorizontal: 8,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-      }}
+      style={[
+        {
+          marginHorizontal: 12,
+          minHeight: compact ? 32 : 34,
+          backgroundColor: COLORS.paper,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 8,
+          paddingVertical: compact ? 3 : 4,
+          paddingHorizontal: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        },
+        style,
+      ]}
     >
-      <T x size={11} numberOfLines={1} style={{ flexShrink: 0 }}>
+      <T x size={11} numberOfLines={1} style={{ flexShrink: chip ? 1 : 0 }}>
         {parts.left}
       </T>
-      {parts.dots ? (
+      {!chip && parts.dots ? (
         <T fixed size={9} numberOfLines={1} style={{ flexShrink: 1 }}>
           {parts.dots}
         </T>
       ) : null}
       <View style={{ flex: 1 }} />
-      <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
-        {parts.right}
-      </T>
+      {chip}
+      {!chip ? (
+        <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
+          {parts.right}
+        </T>
+      ) : null}
     </View>
   );
 };

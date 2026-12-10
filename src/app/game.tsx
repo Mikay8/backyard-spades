@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
+import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
 import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo } from '../components/Table';
 import { useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
@@ -101,7 +102,7 @@ export default function Game() {
   const [hint, setHint] = useState<string | null>(null);
   // Easy games: "Ask your partner" suggestion popup.
   const [askOpen, setAskOpen] = useState(false);
-  const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek'>(null);
+  const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek' | 'bag'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   // Blind go zero (house rule): each deal starts with your hand face down
   // until you look at your cards or promise zero blind.
@@ -528,89 +529,10 @@ export default function Game() {
   // catch. The risk is stated on the sunglasses button before you commit;
   // once the shades are on, a small icon chip carries the state (the
   // words live in its accessibility label, not on screen).
-  const eyePartner = game.partnerId === 'privateeye';
-  const eyeOpponent = game.opponents.includes('privateeye');
   const catchPct = Math.round(playerCatchChance(game) * 100);
-  const shadesRisk = `${catchPct}% catch risk`;
-  const shadesOnLabel = `Sunglasses on. Your lies are half as likely to be caught (${shadesRisk}).`;
-  // One-use items as picture buttons: icon, count badge, one-word label.
-  // The words live in accessibility labels and the catch-risk chip.
-  const itemBtn = (opts: {
-    id: string;
-    label: string;
-    count?: number;
-    on?: boolean;
-    dark?: boolean;
-    onPress?: () => void;
-    a11y: string;
-    testID?: string;
-  }) => (
-    <Pressable
-      key={opts.id}
-      onPress={opts.onPress}
-      disabled={!opts.onPress}
-      accessibilityLabel={opts.a11y}
-      testID={opts.testID}
-      style={{
-        width: 62,
-        height: 62,
-        borderRadius: 14,
-        borderWidth: 3,
-        borderColor: COLORS.ink,
-        backgroundColor: opts.on ? (opts.dark ? '#3B3355' : COLORS.sun) : COLORS.paper,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingTop: 2,
-      }}
-    >
-      <ItemIcon id={opts.id} size={30} />
-      <T x size={10} style={opts.on && opts.dark ? { color: COLORS.paper } : undefined}>
-        {opts.label}
-      </T>
-      {opts.count !== undefined && !opts.on ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: -8,
-            right: -8,
-            minWidth: 22,
-            height: 22,
-            borderRadius: 11,
-            borderWidth: 2,
-            borderColor: COLORS.ink,
-            backgroundColor: COLORS.sun,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 4,
-          }}
-        >
-          <T x size={11}>{opts.count}</T>
-        </View>
-      ) : null}
-      {opts.on ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: -8,
-            right: -8,
-            minWidth: 22,
-            height: 22,
-            borderRadius: 11,
-            borderWidth: 2,
-            borderColor: COLORS.ink,
-            backgroundColor: '#2E7D4F',
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 4,
-          }}
-        >
-          <T x size={11} style={{ color: COLORS.paper }}>
-            ON
-          </T>
-        </View>
-      ) : null}
-    </Pressable>
-  );
+  // One-use items live in the Bag: one button beside your info opens a
+  // sheet listing each item, its stock, and one action. The catch-risk
+  // chip stays on your info line so the state reads at a glance.
   const riskChip =
     game.liesEnabled && (game.difficulty === 'hard' || game.difficulty === 'expert') ? (
       <View
@@ -619,40 +541,89 @@ export default function Game() {
           borderWidth: 3,
           borderColor: COLORS.ink,
           backgroundColor: game.cloak ? '#3B3355' : '#F6C6C6',
-          paddingVertical: 4,
-          paddingHorizontal: 10,
+          paddingVertical: 2,
+          paddingHorizontal: 6,
           alignSelf: 'center',
         }}
         accessibilityLabel={game.cloak ? 'Shadow Cloak on. Your lies cannot be caught this deal.' : `Your lies risk a ${catchPct}% catch chance.`}
       >
-        <T x size={12} style={game.cloak ? { color: COLORS.paper } : undefined}>
+        <T x size={10} numberOfLines={1} style={game.cloak ? { color: COLORS.paper } : undefined}>
           {game.cloak ? 'Uncatchable' : `Catch ${catchPct}%`}
         </T>
       </View>
     ) : null;
-  const shadesItem = canShades
-    ? itemBtn({ id: 'shades', label: 'Shades', count: profile.shades, onPress: putOnShades, a11y: `Put on Sneaky Sunglasses (${profile.shades}). Halves your catch risk for this deal.`, testID: 'item-shades' })
-    : game.shades
-      ? itemBtn({ id: 'shades', label: 'Shades', on: true, a11y: shadesOnLabel })
-      : null;
-  const cloakItem = canCloak
-    ? itemBtn({ id: 'cloak', label: 'Cloak', count: profile.cloak, onPress: putOnCloak, a11y: `Put on Shadow Cloak (${profile.cloak}). Your lies cannot be caught this deal.`, testID: 'item-cloak' })
-    : game.cloak
-      ? itemBtn({ id: 'cloak', label: 'Cloak', on: true, dark: true, a11y: 'Shadow Cloak on. Your lies cannot be caught this deal.' })
-      : null;
-  const cloverItem = canClover
-    ? itemBtn({ id: 'clover', label: 'Clover', count: profile.clover, onPress: playClover, a11y: `Use Lucky Clover (${profile.clover}). Redeal a stronger hand.`, testID: 'item-clover' })
-    : null;
-  const peekItem = canPeek
-    ? itemBtn({ id: 'mirror', label: 'Peek', count: profile.mirror, onPress: () => { spendMirror(); setSheet('peek'); }, a11y: `Peek with the Cheater's Mirror (${profile.mirror}). Look at every hand once.`, testID: 'item-peek' })
-    : null;
-  const itemRow = (items: React.ReactNode[]) =>
-    items.some(Boolean) ? (
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingTop: 8 }}>
-        {items}
-        {riskChip}
-      </View>
-    ) : null;
+  const lieGame = game.liesEnabled && (game.difficulty === 'hard' || game.difficulty === 'expert');
+  const bagRows: BagRow[] = [
+    ...(lieGame
+      ? [
+          {
+            id: 'cloak',
+            name: 'Shadow Cloak',
+            effect: "Your lies can't be caught this deal.",
+            count: profile.cloak,
+            state: game.cloak ? ('on' as const) : canCloak ? ('usable' as const) : ('blocked' as const),
+            reason: game.cloak || canCloak ? undefined : profile.cloak === 0 ? 'None left' : 'Next deal',
+            actionLabel: game.cloak ? 'On this deal' : 'Put on',
+            onUse: putOnCloak,
+            testID: 'bag-use-cloak',
+          },
+        ]
+      : []),
+    {
+      id: 'mirror',
+      name: "Cheater's Mirror",
+      effect: "One look at everyone's cards.",
+      count: profile.mirror,
+      state: canPeek ? ('usable' as const) : ('blocked' as const),
+      reason: canPeek ? undefined : profile.mirror === 0 ? 'None left' : banner ? 'Wait for the next round' : 'During play only',
+      actionLabel: 'Peek',
+      onUse: () => {
+        // Spend now so the stock is settled, then close the bag and open
+        // the peek sheet a beat later: swapping two Modals in one commit
+        // can drop the second on iOS.
+        spendMirror();
+        setSheet(null);
+        setTimeout(() => setSheet('peek'), 320);
+      },
+      testID: 'bag-use-peek',
+    },
+    ...(lieGame
+      ? [
+          {
+            id: 'shades',
+            name: 'Sneaky Sunglasses',
+            effect: 'Half as likely to be caught lying.',
+            count: profile.shades,
+            state: game.shades ? ('on' as const) : canShades ? ('usable' as const) : ('blocked' as const),
+            reason: game.shades || canShades ? undefined : game.cloak ? 'Not with the Cloak on' : profile.shades === 0 ? 'None left' : 'Next deal',
+            actionLabel: game.shades ? 'On this deal' : 'Put on',
+            onUse: putOnShades,
+            testID: 'bag-use-shades',
+          },
+        ]
+      : []),
+    {
+      id: 'clover',
+      name: 'Lucky Clover',
+      effect: 'Redeal for a stronger hand.',
+      count: profile.clover,
+      state: canClover ? ('usable' as const) : ('blocked' as const),
+      reason: canClover ? undefined : profile.clover === 0 ? 'None left' : game.cloverUsed ? 'Used this deal' : 'Only before you promise',
+      actionLabel: 'Redeal',
+      onUse: () => {
+        playClover();
+        setSheet(null);
+      },
+      testID: 'bag-use-clover',
+    },
+  ];
+  const bagUsable = bagRows.filter((r) => r.state === 'usable').length;
+  const bagButton = !inChallenge && (game.phase === 'promise' || game.phase === 'play') ? <BagButton usable={bagUsable} onPress={() => setSheet('bag')} /> : null;
+  const bagLieLine = game.cloak
+    ? { text: 'Your lies: uncatchable this deal', dark: true }
+    : lieGame
+      ? { text: `Your lies: catch risk ${catchPct}%${game.shades ? ' (sunglasses on)' : ''}` }
+      : { text: 'Straight game: your cards follow the rules' };
 
   // Height budget for the play screen: every bar gets its real height
   // first (safe-area inset and scroll padding included), the table
@@ -674,9 +645,8 @@ export default function Game() {
   // table. Action buttons (Sunglasses, Peek) stay. A refused card still
   // gets its reason, as a short toast.
   const hideGuides = game.difficulty === 'hard' || game.difficulty === 'expert';
-  const pillItems =
-    (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0) + (canShades || canCloak || canPeek || game.shades || game.cloak ? 1 : 0);
-  const pillsBase = canShades || canCloak || canPeek || game.shades || game.cloak ? 78 : tiny ? 32 : 36;
+  const pillItems = (!hideGuides && profile.gamesPlayed < 3 ? 1 : 0) + (!hideGuides && !game.rules.leadSpadesAnytime ? 1 : 0);
+  const pillsBase = tiny ? 32 : 36;
   // The caught-lie callout takes room from the table, not from the hand.
   // (Measured at 390 wide: three text blocks plus padding run ~160.)
   const calloutH = 0;
@@ -1115,6 +1085,16 @@ export default function Game() {
           </Sheet>
 
           {/* Peek */}
+          <BagSheet
+            visible={sheet === 'bag'}
+            onClose={() => setSheet(null)}
+            rows={bagRows}
+            lieLine={bagLieLine}
+            onShed={() => {
+              setSheet(null);
+              router.push('/shed');
+            }}
+          />
           <Sheet visible={sheet === 'peek'} onClose={() => setSheet(null)}>
             <T x size={18}>
               Everyone’s cards
@@ -1190,9 +1170,12 @@ export default function Game() {
                   gap: 8,
                 }}
               >
-                <T x size={18} accessibilityRole="header">
-                  Go zero blind?
-                </T>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                  <T x size={18} accessibilityRole="header" style={{ flex: 1 }}>
+                    Go zero blind?
+                  </T>
+                  {bagButton}
+                </View>
                 <T size={13}>
                   Promise zero without looking at your cards. Win none: <T x size={13}>+200</T>. Win even one:{' '}
                   <T x size={13}>−200</T>.
@@ -1223,7 +1206,6 @@ export default function Game() {
                 your hand (never on top of it); the hand pins to the bottom. */}
             <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
               <View style={{ marginHorizontal: 12, gap: 8 }}>
-              {itemRow([cloverItem, shadesItem, cloakItem])}
               {game.kayBadLuck ? (
                 <Pill
                   label={`Little Kay's bad luck: her ${cardWords(game.kayBadLuck.gave)} wandered across the table, and a ${cardWords(game.kayBadLuck.got)} came back.${game.promises[PARTNER] === 0 ? ' She is going zero.' : ''}`}
@@ -1237,6 +1219,33 @@ export default function Game() {
                 seePartnerPromise={game.seePartnerPromise}
                 compact={tiny}
                 noHints={hideGuides}
+                headerRight={bagButton}
+                banner={
+                  canClover ? (
+                    <Pressable
+                      onPress={() => setSheet('bag')}
+                      accessibilityRole="button"
+                      accessibilityLabel="Lucky Clover ready. Open your bag to redeal before you promise."
+                      testID="clover-banner"
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        backgroundColor: COLORS.note,
+                        borderWidth: 3,
+                        borderColor: COLORS.ink,
+                        borderRadius: 10,
+                        paddingVertical: 6,
+                        paddingHorizontal: 10,
+                      }}
+                    >
+                      <ItemIcon id="clover" size={22} />
+                      <T x size={12} style={{ flex: 1 }}>
+                        Lucky Clover ready: use it before you promise
+                      </T>
+                    </Pressable>
+                  ) : null
+                }
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
@@ -1309,7 +1318,6 @@ export default function Game() {
                 </T>
               </View>
             ) : null}
-            {itemRow([shadesItem, cloakItem, peekItem])}
             {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
               <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
@@ -1325,11 +1333,16 @@ export default function Game() {
           <View style={{ height: spacerAboveHand }} />
           <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
             {!wide ? (
-              <YouLine
-                info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
-                roundsLeft={Math.max(0, 13 - roundsPlayed)}
-                compact={tiny}
-              />
+              <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch' }}>
+                <YouLine
+                  info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
+                  roundsLeft={Math.max(0, 13 - roundsPlayed)}
+                  compact={tiny}
+                  chip={riskChip}
+                  style={{ flex: 1, marginHorizontal: 0 }}
+                />
+                {bagButton}
+              </View>
             ) : null}
             {largePhone ? (
               <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
@@ -1337,11 +1350,16 @@ export default function Game() {
               <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
             )}
             {wide ? (
-              <YouPanel
-                info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
-                roundsLeft={Math.max(0, 13 - roundsPlayed)}
-                compact={short}
-              />
+              <View style={{ flexDirection: 'row', marginHorizontal: 16, gap: 8, alignItems: 'stretch' }}>
+                <YouPanel
+                  info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
+                  roundsLeft={Math.max(0, 13 - roundsPlayed)}
+                  compact={short}
+                  chip={riskChip}
+                  style={{ flex: 1, marginHorizontal: 0 }}
+                />
+                {bagButton}
+              </View>
             ) : null}
           </View>
         </>
