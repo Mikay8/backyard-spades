@@ -188,7 +188,7 @@ export default function Result() {
               <IconBtn icon="close" label="Close" onPress={() => setShare(false)} />
             </View>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-              <View style={{ width: 128, height: 160, backgroundColor: COLORS.cream, borderWidth: 4, borderColor: COLORS.ink, padding: 8, alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 128, minHeight: 160, backgroundColor: COLORS.cream, borderWidth: 4, borderColor: COLORS.ink, padding: 8, alignItems: 'center', gap: 6 }}>
                 <Avatar stem={p.portrait} size={80} mood={res.won ? 'happy' : 'wince'} item={item} />
                 <T px size={12}>
                   {res.finalUs} to {res.finalThem}
