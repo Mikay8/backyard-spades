@@ -170,8 +170,8 @@ export interface GameState {
   cherylLieUsed: boolean;
   cherylCaught: { card: Card; id: number } | null;
   /** The player's latest caught lie: the card was handed back and a legal
-   *  card must be played instead. `id` rises per catch so the store applies
-   *  the heart loss exactly once. */
+   *  card must be played instead. `id` rises per catch so the caught
+   *  moment (overlay, haptic, bubbles) plays exactly once. */
   caughtLie: { id: number; card: Card; byPartner: boolean } | null;
   /** How many of the player's lies have been caught this game. */
   liesCaught: number;
@@ -619,7 +619,7 @@ export const playerCatchChance = (state: GameState): number => {
   let chance = catchChanceForRank(state.playerRank, state.difficulty);
   if (state.opponents.includes('privateeye')) chance += 0.1;
   if (state.partnerId === 'privateeye') chance -= 0.1;
-  chance = Math.min(0.6, Math.max(0.05, chance));
+  chance = Math.min(0.7, Math.max(0.05, chance));
   return Math.round((state.shades ? chance / 2 : chance) * 100) / 100;
 };
 

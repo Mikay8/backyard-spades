@@ -19,7 +19,9 @@ export type Buzz =
   | 'missed'
   /** Game over. */
   | 'won'
-  | 'lost';
+  | 'lost'
+  /** Caught lying: a long, heavy buzz. */
+  | 'caught';
 
 const play = (b: Buzz): Promise<void> => {
   switch (b) {
@@ -36,6 +38,11 @@ const play = (b: Buzz): Promise<void> => {
     case 'missed':
     case 'lost':
       return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    case 'caught':
+      // Long buzz: the error pattern, then a heavy thud under it.
+      return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).then(
+        () => new Promise<void>((resolve) => setTimeout(resolve, 180)),
+      ).then(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy));
   }
 };
 

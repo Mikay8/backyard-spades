@@ -39,12 +39,10 @@ import {
   applyGameToStats,
   chemistryLevel,
   chemistryLevelName,
-  applyCaughtLieHeartLoss,
   computeChemistryGain,
   dayKey,
   seedPartnerStats,
   type ChemistryGainLine,
-  type HeartLoss,
   type PartnerStatsRecord,
 } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
@@ -247,9 +245,7 @@ export interface GameResult {
   };
   /** Best Friend win bonus included in coinsEarned (0 when none). */
   favouriteBonus: number;
-  /** Lies the Private Eye caught this game, and who lost hearts over them. */
   liesCaught: number;
-  heartsLost: { id: string; hearts: number }[];
   /** Everything a shared-game code needs to deal this game again. */
   seed: number;
   opponents: [string, string];
@@ -294,8 +290,6 @@ interface AppContextValue {
   /** True only on the Railway development website; always false on native. */
   isPlaytestSeed: boolean;
   game: GameState | null;
-  /** Latest caught-lie heart loss (who lost a heart), for the table callout. */
-  heartLoss: { id: number; names: string[]; ids: string[] } | null;
   result: GameResult | null;
   /** Last finished game, kept after a new game starts so Home's last-game
    *  card can open the result screen read-only (brief §12.1). */
@@ -397,10 +391,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [game, setGameState] = useState<GameState | null>(null);
-  const [heartLoss, setHeartLoss] = useState<{ id: number; names: string[]; ids: string[] } | null>(null);
-  const lastCaughtLieRef = useRef(0);
-  /** Every caught lie's heart loss this game, for the result screen. */
-  const heartLossLogRef = useRef<{ catchId: number; losses: HeartLoss[] }[]>([]);
   const [result, setResult] = useState<GameResult | null>(null);
   const [lastResult, setLastResult] = useState<GameResult | null>(null);
   const [surveyStore, setSurveyStore] = useState<SurveyStore>(EMPTY_SURVEY_STORE);
@@ -571,9 +561,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (partnerId: string) => {
       const rank = rankForXp(profileRef.current.xp);
       setResult(null);
-      setHeartLoss(null);
-      lastCaughtLieRef.current = 0;
-      heartLossLogRef.current = [];
       const p = profileRef.current;
       const chem = p.partnerStats[partnerId]?.chemistry ?? 0;
       setGameState(
@@ -598,25 +585,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setGame = useCallback((g: GameState | null) => {
     setGameState(g);
-    // The Private Eye caught a lie: the partner and every crew member at
-    // the table with chemistry to lose drops one heart, exactly once per
-    // catch (the catch id only rises, and lastCaughtLieRef remembers it).
-    if (g?.caughtLie && g.caughtLie.id > lastCaughtLieRef.current) {
-      lastCaughtLieRef.current = g.caughtLie.id;
-      const p = profileRef.current;
-      const { partnerStats, losses } = applyCaughtLieHeartLoss(p.partnerStats, g.partnerId, g.opponents);
-      heartLossLogRef.current = [...heartLossLogRef.current, { catchId: g.caughtLie.id, losses }];
-      if (losses.length > 0) saveProfile({ ...p, partnerStats });
-      setHeartLoss({ id: g.caughtLie.id, names: losses.map((l) => partnerFirstName(l.id)), ids: losses.map((l) => l.id) });
-    }
-  }, [saveProfile]);
+  }, []);
 
   const startChallenge = useCallback(
     (data: ChallengeData) => {
       setResult(null);
-      setHeartLoss(null);
-      lastCaughtLieRef.current = 0;
-      heartLossLogRef.current = [];
       setPendingChallenge(null);
       // Your lying skill is yours: the receiver's rank sets the catch
       // chance, even though the cards are the sender's.
@@ -663,7 +636,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
           favouriteBonus: 0,
           liesCaught: g.liesCaught,
-          heartsLost: [],
           seed: g.seed,
           opponents: g.opponents,
           itemId: g.challenge.itemId,
@@ -775,13 +747,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         favouriteBonus,
         liesCaught: g.liesCaught,
-        heartsLost: (() => {
-          const byId = new Map<string, number>();
-          for (const entry of heartLossLogRef.current) {
-            for (const l of entry.losses) byId.set(l.id, (byId.get(l.id) ?? 0) + 1);
-          }
-          return [...byId.entries()].map(([id, hearts]) => ({ id, hearts }));
-        })(),
         seed: g.seed,
         opponents: g.opponents,
         itemId: p.equip[g.partnerId] ?? null,
@@ -1074,7 +1039,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rank: rankForXp(profile.xp),
       isPlaytestSeed,
       game,
-      heartLoss,
       result,
       lastResult,
       startGame,
@@ -1108,7 +1072,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
