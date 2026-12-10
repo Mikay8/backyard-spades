@@ -1,5 +1,6 @@
 import { difficultyDef, type Difficulty } from './difficulty';
-// Partners, rank, Coins — brief §§9–10 (exact). Every partner totals 18.
+// Partners, rank, Coins — brief §§9–10. Stat totals rise with unlock rank:
+// 17 for the early crew up to 23 for Ms. Cheryl; the Monster is all 5s.
 export type StatKey =
   | 'bidsBig'
   | 'savesSpades'
@@ -42,8 +43,14 @@ export type Stats = Record<StatKey, number>;
 export interface PartnerDef {
   id: string;
   name: string;
+  /** Name for seat tags and status lines, where the full name is long ("Luchador"). Default: the last word of the name. */
+  short?: string;
   role: string;
   quirk: string;
+  /** Short lore shown in the backstory box on the partner page. Alludes to the neighborhood mystery without spelling it out. */
+  backstory: string;
+  /** Inherent special skill, shown in the skill box on the partner page. Lower ranks have none. */
+  specialSkill?: { name: string; text: string; short: string };
   goodWith: string;
   watchOut: string;
   stats: Stats;
@@ -65,9 +72,10 @@ export const PARTNERS: PartnerDef[] = [
     name: 'Milo',
     role: 'Plays Spades Early',
     quirk: 'Pounces on the spades the second they hit the table.',
+    backstory: 'Milo is a street cat who wanders the whole neighborhood. The mice fear him. The birds fear him. He naps wherever he wants, and lately he spends his nights watching the old laboratory at the end of the street.',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
     watchOut: 'Watch out: Milo burns spades you might have needed later.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    stats: { bidsBig: 2, savesSpades: 1, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 3 },
     unlockRank: 0,
     price: 0,
     portrait: 'milo',
@@ -75,121 +83,166 @@ export const PARTNERS: PartnerDef[] = [
     icon: 'i-sunhat',
   },
   {
-    id: 'biscuit',
-    name: 'Biscuit',
+    id: 'oldman',
+    name: 'Old Man',
+    short: 'Old Man',
     role: 'The Steady One',
-    quirk: "Sits by your chair and never takes what's yours.",
-    goodWith: "Good with you if you want a partner who always has your back — he covers your zero like it's his own dinner.",
+    quirk: "Dozes off between turns, but never takes what's yours.",
+    backstory: 'He has lived on this street for 50 years. It used to be quiet. Now it is too loud, especially since that strange laboratory showed up. He dozes off between turns, but he never misses a card.',
+    goodWith: "Good with you if you want a partner who always has your back — he covers your zero, even half asleep.",
     watchOut: "Watch out: he won't take a round off you, even when he should.",
-    stats: { bidsBig: 2, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 1, leadsStrong: 2 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 3 },
     // Joins for free once you reach rank 2 (no purchase).
     unlockRank: 2,
     price: 0,
-    portrait: 'biscuit',
+    portrait: 'oldman',
     skill: 'normal',
     icon: 'i-cake',
   },
   {
-    id: 'rocco',
-    name: 'Rocco',
-    role: 'Bold and Sure',
-    quirk: 'Crows before the sun is up. Promises big — sometimes too big.',
-    goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
-    watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 4 },
+    id: 'becky',
+    name: 'Becky & Bronco',
+    short: 'Becky',
+    role: 'The Careful One',
+    quirk: 'Becky counts every card twice. Bronco growls at anyone who touches them.',
+    backstory: 'Becky used to be a scientist at the laboratory down the street. She does not talk about why she left. Bronco appeared one day and never left her side. Nobody knows where Bronco came from. Bronco is not saying.',
+    specialSkill: { name: "Bronco's Nose", text: 'Once a game, Bronco sniffs out how many spades each opponent holds. Ask during your promise.', short: 'Once a game, Bronco sniffs out how many spades each opponent holds.' },
+    goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
+    watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 2, leadsStrong: 5 },
     unlockRank: 3,
     price: 25,
-    portrait: 'rocco',
-    skill: 'hard',
-    icon: 'i-notebook',
+    portrait: 'becky',
+    skill: 'normal',
+    icon: 'i-lemonade',
   },
   {
-    id: 'pip',
-    name: 'Pip',
+    id: 'sparrowman',
+    name: 'Sparrow Man',
+    short: 'Sparrow',
     role: 'The Bold Cover',
-    quirk: 'Curls up around your win so nobody takes it — and pokes first.',
+    quirk: 'A retired hero, still on patrol. Swoops in to guard your win — and strikes first.',
+    backstory: 'He used to be a superhero in a big city. He came to this neighborhood for a slower pace. Lately he has been noticing strange happenings after dark. Old habits die hard.',
+    specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is cut in half, up to 20 points.', short: 'Once a game, he cuts your set penalty in half (up to 20 points).' },
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
-    watchOut: 'Watch out: her strong leads can cost you extras.',
-    stats: { bidsBig: 3, savesSpades: 2, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
-    unlockRank: 5,
-    price: 60,
-    portrait: 'pip',
+    watchOut: 'Watch out: his strong leads can cost you extras.',
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
+    unlockRank: 4,
+    price: 40,
+    portrait: 'sparrowman',
     skill: 'normal',
     icon: 'i-tongs',
   },
   {
-    id: 'clover',
-    name: 'Clover',
-    role: 'The Bunny Who Goes Zero',
-    quirk: 'Freezes stock-still and wants nothing. A zero suits her fine.',
-    goodWith: 'Good with you if you like huge swing games — she will go zero when she can.',
+    id: 'privateeye',
+    name: 'The Private Eye',
+    short: 'Detective',
+    role: 'Lies Low for Zero',
+    quirk: 'Hat down, collar up. Wins nothing, sees everything.',
+    backstory: 'Nobody knows when he showed up. Nobody knows where he lives. He is investigating somebody in the neighborhood. Nobody knows who, and nobody knows why.',
+    specialSkill: { name: 'The Tell', text: 'He notices which suits the other side is out of, and marks them for you. Sneak a card with the Sneaky Sunglasses while he is at the table and he may catch you, and it costs hearts. On Hard and Expert, he also catches opponents who cut or dump while holding the led suit, and proves it later if they play that suit. He cannot read The Monster.', short: 'Spots lies, and flags suits the other side is out of.' },
+    goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
-    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
-    unlockRank: 8,
+    stats: { bidsBig: 4, savesSpades: 5, wontSteal: 3, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
+    unlockRank: 5,
     price: 60,
-    portrait: 'clover',
+    portrait: 'privateeye',
     skill: 'normal',
     icon: 'i-stache',
   },
   {
-    id: 'inkwell',
-    name: 'Inkwell',
-    role: 'The Calculator',
-    quirk: 'Tilts her head and counts every card. Twice.',
-    goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade.',
-    watchOut: 'Watch out: slow, safe, never flashy — no big swings.',
-    stats: { bidsBig: 3, savesSpades: 5, wontSteal: 3, avoidsExtras: 4, lovesZero: 1, leadsStrong: 2 },
+    id: 'nick',
+    name: 'Nick',
+    role: 'The Jolly One',
+    quirk: 'Big laugh, white beard, keeps a list of who’s been naughty at the table. Checks it twice. Never says where he goes every December.',
+    backstory: 'Nick is jolly, loves milk and cookies, and checks his list twice. Every December, he disappears. Nobody asks where he goes.',
+    specialSkill: { name: 'The Gift', text: 'Once a game, Nick quietly takes one extra round off your team’s pile, so it never counts toward the extras penalty. He insists.', short: 'Once a game, he forgives one extra round.' },
+    goodWith: 'Good with you if you play nice — he’s generous, patient, and somehow always knows what’s in your hand.',
+    watchOut: 'Watch out: he plays it safe and almost never goes for zero. Too much of a team player to gamble.',
+    // Patient, precise, generous; rarely daring.
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 3, leadsStrong: 5 },
+    unlockRank: 8,
+    price: 60,
+    portrait: 'nick',
+    skill: 'hard',
+    icon: 'i-notebook',
+  },
+  {
+    id: 'luchador',
+    name: 'The Luchador',
+    short: 'Luchador',
+    role: 'Bold and Sure',
+    quirk: "Plays every deal like it's a title match. Promises big — sometimes too big.",
+    backstory: 'He has lived in the neighborhood about 20 years, with his family. He wrestles on weekends and swears Spades keeps his mind sharp for the ring. Every deal is a title match.',
+    specialSkill: { name: 'Crowd Favorite', text: 'The crowd loves a title match. The first round he wins with a spade each deal scores 5 bonus points for your team.', short: 'His first spade win each deal scores 5 bonus points.' },
+    goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
+    watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 4, leadsStrong: 4 },
     unlockRank: 10,
     price: 120,
-    portrait: 'inkwell',
+    portrait: 'luchador',
     skill: 'hard',
-    icon: 'i-lemonade',
+    icon: 'i-notebook',
   },
   {
-    id: 'hazel',
-    name: 'Hazel',
-    role: 'Hates Extras',
-    quirk: 'Counts every extra like a nut put by for winter.',
-    goodWith: 'Good with you when the game is tight and extras would cost you.',
-    watchOut: 'Watch out: big wins are rare with her — she wins by a little.',
-    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 4, leadsStrong: 2 },
-    unlockRank: 12,
-    price: 120,
-    portrait: 'hazel',
-    skill: 'hard',
-    icon: 'i-clover',
-  },
-  {
-    id: 'gertie',
-    name: 'Gertie',
+    id: 'kay',
+    name: 'Little Kay',
+    short: 'Kay',
     role: 'The Big Swing',
-    quirk: "Huge wins or big misses. The fence doesn't care.",
-    goodWith: 'Good with you if you like high-risk games.',
-    watchOut: 'Watch out: the most stubborn partner — she promises big and means it.',
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
+    quirk: "All in, every time. She's five, and she means it.",
+    backstory: 'Kay is five, and she has been playing cards since she was two. She might be a genius. She has the worst luck in the neighborhood: her good cards keep wandering off. Somehow, that is exactly what she wants. Lately she says there is a monster under her bed.',
+    specialSkill: { name: 'Bad Luck', text: 'Little Kay has terrible luck: her good cards keep wandering off. When her hand is close to a go-zero hand, the card that would spoil it ends up across the table, and a low card comes back. Perfect for going zero. She also cheats: once a deal she may cut in while holding the led suit to steal a round, or to cover your go-zero. If the other side catches her, the card comes back and your team loses 10 points.', short: 'Her good cards wander off. She also cheats, and sometimes gets caught.' },
+    goodWith: 'Good with you if you like high-risk games: when her bad luck strikes, she goes zero and you promise big to cover the team.',
+    watchOut: 'Watch out: the most stubborn partner. When she is not going zero, she promises big and means it.',
+    stats: { bidsBig: 5, savesSpades: 4, wontSteal: 5, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
     unlockRank: 15,
     price: 120,
-    portrait: 'gertie',
+    portrait: 'kay',
     skill: 'hard',
     icon: 'i-chicken',
   },
   {
-    id: 'hoot',
-    name: 'Hoot',
+    id: 'cheryl',
+    name: 'Ms. Cheryl',
+    short: 'Cheryl',
     role: 'The Old Pro',
-    quirk: 'Has watched this backyard for thirty summers. Plays the perfect card.',
-    goodWith: 'Good with you if you want the best partner at the table — he reads the whole game.',
-    watchOut: 'Watch out: he costs the most, and loves going zero.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
+    quirk: "Has seen every hand there is. Wasn't impressed by any of them. Plays the perfect card anyway.",
+    backstory: 'Ms. Cheryl has lived here as long as Old Man. She is unimpressed by everyone, and she does not care for all these new people moving in. Somebody keeps making loud noises in the street at night, and she would like it to stop.',
+    specialSkill: { name: 'Seen It All', text: 'She remembers every card. While you play, she keeps track of which Aces and Kings are still out there. She will sigh, but she will tell you. Once a game, the Old Pro bends a rule: she cuts in while holding the led suit to steal a round, or to cover your go-zero. She almost never gets caught.', short: 'She tracks Aces and Kings still out, and bends one rule a game.' },
+    goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
+    watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
     unlockRank: 20,
     price: 200,
-    portrait: 'hoot',
+    portrait: 'cheryl',
+    skill: 'expert',
+    icon: 'i-clover',
+  },
+  {
+    id: 'monster',
+    name: 'The Monster',
+    short: 'Monster',
+    role: 'Maxed Out',
+    quirk: 'Nobody knows where it came from. It never misses, and it never stops grinning.',
+    backstory: 'It escaped from a secret facility. Nobody knows how it was made, or where it came from. All anyone knows is that it cannot be beaten. It grins, and it waits at Rank 50.',
+    specialSkill: { name: 'Uncatchable', text: 'Once a deal, it breaks the rules: it plays a spade to take a round even while holding the suit that was led, and it will do it to cover your go-zero. Nobody catches it. Not even the Private Eye.', short: 'Once a deal, it breaks the rules and nobody catches it.' },
+    goodWith: 'Good with you if you want everything at once — every style maxed, every card perfect.',
+    watchOut: 'Watch out: it only answers to Rank 50, and it costs 1000 Coins. Items can’t make it any stronger.',
+    // Every style at its maximum.
+    stats: { bidsBig: 5, savesSpades: 5, wontSteal: 5, avoidsExtras: 5, lovesZero: 5, leadsStrong: 5 },
+    unlockRank: 50,
+    price: 1000,
+    portrait: 'monster',
     skill: 'expert',
     icon: 'i-clover',
   },
 ];
 
-/** Free partners join by themselves once your rank reaches theirs (Biscuit at 2). */
+/** How well a partner plays the cards, in plain words for the screens. */
+export const playingLevelLabel = (p: PartnerDef): string =>
+  p.skill === 'expert' ? 'Expert' : p.skill === 'hard' ? 'Hard' : 'Normal';
+
+/** Free partners join by themselves once your rank reaches theirs (Old Man at 2). */
 export const freePartnersAtRank = (rank: number): string[] =>
   PARTNERS.filter((p) => p.price === 0 && p.unlockRank <= rank).map((p) => p.id);
 
@@ -203,7 +256,10 @@ export const ownedWithFreeAtRank = (owned: string[], rank: number): string[] =>
 /** Partners renamed in the new cast (Dec 2026): old id -> new id. Saved
  *  profiles are moved over on load, so nobody loses a partner or history.
  *  The Dec 3 half-animals swap adds a second hop for some saves
- *  (dad -> carol -> hazel, dre -> mikayla -> clover), so currentPartnerId resolves to a fixed point. */
+ *  (dad -> carol -> hazel, dre -> mikayla -> clover), and the Dec 8 people
+ *  cast a third (-> nick, -> privateeye), so currentPartnerId resolves to a fixed point.
+ *  ('sandra' here is the old Mom partner; Neighbour Sandra is a different
+ *  cast id that castById finds directly, before this table.) */
 export const LEGACY_PARTNER_IDS: Record<string, string> = {
   dre: 'mikayla',
   marcus: 'derek',
@@ -222,6 +278,16 @@ export const LEGACY_PARTNER_IDS: Record<string, string> = {
   derek: 'rocco',
   kendall: 'pip',
   sandra: 'inkwell',
+  // People cast (Dec 8): everyone but Milo, slot for slot (the rank-3
+  // and rank-10 people then swapped places; Becky & Bronco hold rank 3).
+  biscuit: 'oldman',
+  rocco: 'becky',
+  pip: 'sparrowman',
+  clover: 'privateeye',
+  inkwell: 'luchador',
+  hazel: 'nick',
+  gertie: 'kay',
+  hoot: 'cheryl',
 };
 export const currentPartnerId = (id: string): string => {
   let current = id;
@@ -245,10 +311,10 @@ export const WIN_COINS = 20;
 export const LOSS_COINS = 5;
 export const GO_ZERO_WIN_COINS_BONUS = 10;
 
-export const MAX_RANK = 20;
+export const MAX_RANK = 50;
 
-/** XP at the start of a rank (rank 1 → 0, rank 20 → 10450). Ranks clamp
- *  to 1–20. Used by the dev-only rank chooser. */
+/** XP at the start of a rank (rank 1 → 0, rank 20 → 10450, rank 50 →
+ *  63700). Ranks clamp to 1–50 (raised from 20 for the Monster, Dec 8 2026). Used by the dev-only rank chooser. */
 export const xpForRank = (rank: number): number => {
   const r = Math.min(MAX_RANK, Math.max(1, Math.floor(rank)));
   const n = r - 1;
@@ -291,14 +357,15 @@ export interface RankAdvantage {
 }
 
 export const RANK_ADVANTAGES: RankAdvantage[] = [
-  { rank: 2, label: 'Biscuit joins the crew (free)' },
-  { rank: 3, label: 'Rocco is ready to buy (25 Coins)' },
-  { rank: 5, label: 'Pip is ready to buy (60 Coins) + See the promise' },
-  { rank: 8, label: 'Clover is ready to buy (60 Coins)' },
-  { rank: 10, label: 'Inkwell is ready to buy (120 Coins) + Favourite partner + partner review' },
-  { rank: 12, label: 'Hazel is ready to buy (120 Coins)' },
-  { rank: 15, label: 'Gertie is ready to buy (120 Coins) + Table themes' },
-  { rank: 20, label: 'Hoot is ready to buy (200 Coins)' },
+  { rank: 2, label: 'Old Man joins the crew (free)' },
+  { rank: 3, label: 'Becky & Bronco are ready to buy (25 Coins)' },
+  { rank: 4, label: 'Sparrow Man is ready to buy (40 Coins)' },
+  { rank: 5, label: 'The Private Eye is ready to buy (60 Coins) + See the promise' },
+  { rank: 8, label: 'Nick is ready to buy (60 Coins)' },
+  { rank: 10, label: 'The Luchador is ready to buy (120 Coins) + Favourite partner + partner review' },
+  { rank: 15, label: 'Little Kay is ready to buy (120 Coins) + Table themes' },
+  { rank: 20, label: 'Ms. Cheryl is ready to buy (200 Coins)' },
+  { rank: 50, label: 'The Monster is ready to buy (1000 Coins)' },
 ];
 
 export const nextUnlockAfter = (rank: number): PartnerDef | null =>
@@ -306,15 +373,16 @@ export const nextUnlockAfter = (rank: number): PartnerDef | null =>
 
 /** Card header colour per partner — design canvas. */
 export const PARTNER_ACCENT: Record<string, string> = {
-  biscuit: '#28857a',
-  clover: '#4a8a3a',
-  rocco: '#2f6f8a',
-  pip: '#e8903a',
+  oldman: '#28857a',
+  privateeye: '#8a3b3b',
+  luchador: '#2f6f8a',
+  sparrowman: '#6a7a2f',
   milo: '#d9631e',
-  inkwell: '#2c9c8f',
-  hazel: '#e3892f',
-  gertie: '#eb6054',
-  hoot: '#634a92',
+  becky: '#3b5b8c',
+  nick: '#225c3e',
+  kay: '#d6a23a',
+  cheryl: '#634a92',
+  monster: '#3a2a4a',
 };
 
 /** Plain-language line for each style value 1..5 (partner detail screen). */

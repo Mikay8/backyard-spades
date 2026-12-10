@@ -32,36 +32,58 @@ SRC = 'src/assets/images'
 OUT = 'src/assets/portraits'
 SIZE = 256
 
-# file -> (portrait stem, layout, backdrop). The backdrop is the stripe
-# colours, (dark, light): each character keeps the colours of the partner slot
-# they took over. A single colour gets a lighter stripe made from it.
+# file -> (portrait stem, layout, backdrop[, eyes]). The backdrop is the
+# stripe colours, (dark, light): each character keeps the colours of the
+# partner slot they took over. A single colour gets a lighter stripe made from it.
+# `eyes` is (centre x, eye line y, distance between the eyes) on the neutral
+# bust, in pixels of its cell: with it, every bust is scaled and placed so the
+# eyes land on EYE_LINE at EYE_GAP apart — the same head size and position in
+# every portrait. Where eyes sit unusually wide or close for the head, the
+# gap given is the one that makes the head the same size as everyone else's
+# (src/constants/itemPlacement.ts has each face's real eye gap). An optional
+# fourth value moves that bust's eye line (default EYE_LINE).
 CAST = {
-    # The all-animals cast (Dec 3 2026): these four took over Mikayla, Derek,
-    # Kendall and Sandra, and keep those partner slots' backdrop colours.
-    'Rabbit.png': ('clover', 'grid-hn', ((138, 59, 59), (146, 72, 72))),
-    'rooster.png': ('rocco', 'grid-hn', ((47, 111, 138), (61, 121, 146))),
-    'Hedgehog.png': ('pip', 'grid-hn', ((106, 122, 47), (116, 131, 61))),
-    'Crow.png': ('inkwell', 'grid-hn', ((59, 91, 140), (72, 102, 148))),
+    # The people cast (Dec 8 2026): everyone but Milo. The eight partners keep
+    # the slots (stats, rank, price) of the animals they replaced; Mary, who
+    # first took Biscuit's slot, moved over to the neighbours for the Old Man.
+    'nick.png': ('nick', 'strip-n', (34, 92, 62), (282, 275, 125)),
+    'OldMan.png': ('oldman', 'strip-n', (19, 119, 105), (270, 323, 108)),
+    'theluchador.png': ('luchador', 'strip-n', (47, 111, 138), (260, 282, 111)),  # the mask's eye holes sit wide: sized as if 111
+    'SparrowMan.png': ('sparrowman', 'strip-n', (106, 122, 47), (269, 290, 108)),
+    'PrivateEye.png': ('privateeye', 'strip-n', (138, 59, 59), (271, 300, 97)),
+    # Framed wider and higher than the rest so Bronco, in her arms, isn't cut off.
+    'Becky&Bronco.png': ('becky', 'strip-n', (59, 91, 140), (268, 300, 130, 0.38)),
+    'littleKay.png': ('kay', 'strip-n', (214, 162, 58), (272, 343, 123)),
+    'MsCheryl.png': ('cheryl', 'strip-n', (88, 60, 135), (292, 289, 128)),
+    # The Monster (Dec 8 2026): the rank-50 partner, every stat maxed.
+    'theMonster.png': ('monster', 'strip-n', (120, 150, 96), (270, 355, 120)),
+    # Neighbours. Sandra (the prosecutor art) was a partner until Dec 8.
+    'TheProsecutor.png': ('sandra', 'strip-n', (196, 118, 44), (272, 308, 117)),
+    'Mary.png': ('mary', 'strip-n', (150, 78, 98), (264, 329, 118)),
+    'jane.png': ('jane', 'strip-n', (109, 165, 210), (262, 320, 111)),
+    'MailWoman.png': ('mailwoman', 'strip-n', (40, 110, 70), (273, 280, 99)),
+    'ken.png': ('ken', 'strip-n', (196, 92, 78), (190, 452, 94)),
+    'george.png': ('george', 'strip-n', (149, 168, 125), (276, 238, 99)),  # close-set eyes: sized as if 99
 }
+# Where the eyes go in a portrait cut with `eyes`, as fractions of its side.
+EYE_LINE = 0.46
+EYE_GAP = 0.2
 # Sheets of several characters: file -> portrait stems, one per row, top down.
-# The backyard animals (Dec 3 2026) took over Grandma, Carol, Mae, Grandpa
-# (Biscuit, Hazel, Gertie, Hoot) and the neighbours Gus, Rita, Bea, Ray
-# (Walter, Dottie, Faye, Bandit).
-SHEETS = {
-    'Animals.PNG': ['biscuit', 'hazel', 'gertie', 'hoot', 'faye', 'bandit', 'walter', 'dottie'],
-}
+SHEETS = {}
 SHEET_ORDER = ['neutral', 'happy', 'wince', 'angry']
 LAYOUTS = {
     'strip': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((2, 0), 'wince'), ((3, 0), 'angry')],
     'grid': [((0, 0), 'neutral'), ((1, 0), 'happy'), ((0, 1), 'wince'), ((1, 1), 'angry')],
     'grid-hn': [((0, 0), 'happy'), ((1, 0), 'neutral'), ((0, 1), 'wince'), ((1, 1), 'angry')],
+    'strip-n': [((0, 0), 'neutral'), ((1, 0), 'happy'), ((2, 0), 'wince'), ((3, 0), 'angry')],
 }
-GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2), 'grid-hn': (2, 2)}
+GRID_SIZE = {'strip': (4, 1), 'grid': (2, 2), 'grid-hn': (2, 2), 'strip-n': (4, 1)}
 
 # Background showing through closed shapes (the fill from the edges can't
 # reach it): points inside each hole, in the source picture's per-bust cell.
 HOLES = {
     'grandma': [(136, 453), (411, 453)],  # inside her hoop earrings
+    'kay': [(441, 290)],  # between her right braid and her face
 }
 
 def present(files):
@@ -170,7 +192,7 @@ def cell_edges(src, n, axis):
     in its own cell. Falls back to the equal split when there is no gap."""
     a = np.array(src.convert('RGB')).astype(int)
     bg = np.abs(a - a[2, 2]).max(axis=2) <= 12
-    empty = bg.all(axis=1 - axis) if axis == 0 else bg.all(axis=1)
+    empty = bg.all(axis=0) if axis == 0 else bg.all(axis=1)
     size = len(empty)
     edges = [0]
     for k in range(1, n):
@@ -184,16 +206,33 @@ def cell_edges(src, n, axis):
     return edges + [size]
 
 
-def cut_character(file, stem, layout, colour):
+def cut_character(file, stem, layout, colour, eyes=None):
     src = Image.open(os.path.join(SRC, file)).convert('RGBA')
     cols, rows = GRID_SIZE[layout]
     W, H = src.size
     xs = cell_edges(src, cols, axis=0)
     ys = cell_edges(src, rows, axis=1)
-    figs = []
+    cells = []
     for (cx, cy), mood in LAYOUTS[layout]:
         # Each bust on its own: trim the empty bottom, then clear the background.
-        cell = clear_bg(trim_bottom(src.crop((xs[cx], ys[cy], xs[cx + 1], ys[cy + 1]))), HOLES.get(stem, ()))
+        cells.append((mood, clear_bg(trim_bottom(src.crop((xs[cx], ys[cy], xs[cx + 1], ys[cy + 1]))), HOLES.get(stem, ()))))
+    if eyes:
+        # Eyes on EYE_LINE, EYE_GAP apart; the same move for all four busts
+        # (they share one pose, so the face doesn't jump between moods).
+        ex, ey, gap = eyes[:3]
+        line = eyes[3] if len(eyes) > 3 else EYE_LINE
+        scale = SIZE * EYE_GAP / gap
+        for mood, cell in cells:
+            fig = cell.resize((round(cell.width * scale), round(cell.height * scale)), Image.LANCZOS)
+            canvas = backdrop(colour).copy()
+            layer = Image.new('RGBA', (SIZE, SIZE))
+            layer.paste(fig, (round(SIZE / 2 - ex * scale), round(SIZE * line - ey * scale)))
+            canvas.alpha_composite(layer)
+            canvas.convert('RGB').save(os.path.join(OUT, f'{stem}-{mood}.png'), optimize=True)
+        print(f'{stem}: {len(cells)} expressions, scale {scale:.3f}')
+        return
+    figs = []
+    for mood, cell in cells:
         box = cell.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
         figs.append((mood, cell.crop(box)))
     fw = max(f.width for _, f in figs)
@@ -213,7 +252,7 @@ def write_index():
     names = sorted(f[:-4] for f in os.listdir(OUT) if re.fullmatch(r'[\w-]+-(happy|neutral|wince|angry)\.png', f))
     lines = ['// Generated by scripts/cut-portraits.py - do not hand-edit.',
              '// Character portraits, one per expression (wince = sad, angry). Characters',
-             '// not listed here fall back to Biscuit (see Avatar in components/ui.tsx).',
+             '// not listed here fall back to Mary (see Avatar in components/ui.tsx).',
              "import type { ImageSourcePropType } from 'react-native';",
              '',
              'export const PORTRAITS: Record<string, ImageSourcePropType> = {']

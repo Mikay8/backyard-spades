@@ -84,8 +84,8 @@ describe('context assembly', () => {
 
   it('most-played partner: most games wins, ties keep roster order, none before any game', () => {
     expect(mostPlayedPartnerId({})).toBeNull();
-    expect(mostPlayedPartnerId({ pip: { played: 3, won: 1 }, biscuit: { played: 3, won: 2 } })).toBe('biscuit');
-    expect(mostPlayedPartnerId({ pip: { played: 4, won: 1 }, biscuit: { played: 3, won: 2 } })).toBe('pip');
+    expect(mostPlayedPartnerId({ sparrowman: { played: 3, won: 1 }, oldman: { played: 3, won: 2 } })).toBe('oldman');
+    expect(mostPlayedPartnerId({ sparrowman: { played: 4, won: 1 }, oldman: { played: 3, won: 2 } })).toBe('sparrowman');
     const fresh = buildSurveyContext(input({ gamesWithPartner: {}, gamesPlayed: 0, wins: 0 }), 'x');
     expect(fresh.most_played_partner).toBe('none');
     expect(fresh.win_rate_bucket).toBe('no games');

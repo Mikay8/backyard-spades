@@ -36,6 +36,10 @@ export interface CompletedRoundContext {
   /** The four plays of the finished round, in play order. */
   plays: Play[];
   promises: (number | null)[];
+  /** Hard/Expert: opponent seats stay quiet. Their yells ("uh oh, my
+   *  zero") hand the player hints the difficulty is meant to withhold.
+   *  Your partner still talks; the deal-sheet quotes are unaffected. */
+  quietOpponents?: boolean;
   /** Seats that promised zero blind this deal (house rule). */
   blindZeros?: boolean[];
   /** Rounds won per seat AFTER this round. */
@@ -51,7 +55,10 @@ export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | n
   const { plays, promises, wonRounds, roundIndex } = ctx;
   const blind = ctx.blindZeros ?? [];
   const out: TalkEvent[] = [];
-  const add = (seat: number, trigger: TalkTrigger, priority: number) => out.push({ seat, trigger, priority, roundIndex });
+  const add = (seat: number, trigger: TalkTrigger, priority: number) => {
+    if (ctx.quietOpponents && (seat === LEFT || seat === RIGHT)) return;
+    out.push({ seat, trigger, priority, roundIndex });
+  };
   // The moments themselves live in roundEvents (shared with the chemistry
   // stats); here each one becomes a yell with its priority. A blind zero
   // (house rule) yells its own louder flavor of the zero moments.
@@ -105,6 +112,9 @@ export interface LivePlaysContext {
   /** Cards on the table right now (1–3; the round is still going). */
   plays: Play[];
   promises: (number | null)[];
+  /** Hard/Expert: opponent seats stay quiet (see CompletedRoundContext).
+   *  The mid-round zero-danger yell is the actionable hint this removes. */
+  quietOpponents?: boolean;
   /** Seats that promised zero blind this deal (house rule). */
   blindZeros?: boolean[];
   wonRounds: number[];
@@ -117,6 +127,7 @@ export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
   if (plays.length === 0 || plays.length >= 4) return null;
   const out: TalkEvent[] = [];
   const winning = roundWinner(plays);
+  if (ctx.quietOpponents && (winning === LEFT || winning === RIGHT)) return null;
   if (promises[winning] === 0 && wonRounds[winning] === 0) {
     const isBlind = ctx.blindZeros?.[winning] === true;
     out.push({
@@ -180,6 +191,8 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'dealMade':
     case 'zeroMade':
     case 'oppDealMade':
+    case 'caughtYou':
+    case 'redraw':
       return 'happy';
     case 'steal':
     case 'stealYou':
@@ -196,6 +209,7 @@ export const talkMood = (trigger: TalkTrigger): 'happy' | 'wince' | null => {
     case 'dealMissedClose':
     case 'dealMissed':
     case 'oppDealMissed':
+    case 'caughtYell':
       return 'wince';
     default:
       return null;

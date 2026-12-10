@@ -189,6 +189,41 @@ describe('mid-round yells', () => {
   it('nothing mid-round on an ordinary round', () => {
     expect(live([play(YOU, '9H'), play(LEFT, '3H')])).toBeNull();
   });
+
+  it('Hard/Expert: an opponent zero in danger stays quiet', () => {
+    const ev = live([play(YOU, '2C'), play(LEFT, '9C')], { promises: [3, 0, 3, 3], quietOpponents: true });
+    expect(ev).toBeNull();
+  });
+
+  it('Hard/Expert: your partner still warns you about your zero', () => {
+    const ev = live([play(RIGHT, '5C'), play(YOU, '9C')], { promises: [0, 3, 3, 3], quietOpponents: true });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'zeroDangerYou' });
+  });
+});
+
+describe('quiet opponents (Hard/Expert)', () => {
+  const completed = (plays: Play[], over: Partial<Parameters<typeof analyzeCompletedRound>[0]> = {}) =>
+    analyzeCompletedRound({
+      plays,
+      promises: P3,
+      wonRounds: [0, 0, 0, 0],
+      roundIndex: 0,
+      ...over,
+    });
+
+  it('an opponent busting their zero does not yell', () => {
+    const plays = [play(YOU, '2C'), play(LEFT, '9C'), play(PARTNER, '3C'), play(RIGHT, '4C')];
+    const loud = completed(plays, { promises: [3, 0, 3, 3], wonRounds: [0, 1, 0, 0] });
+    expect(loud).toMatchObject({ seat: LEFT, trigger: 'zeroBusted' });
+    const quiet = completed(plays, { promises: [3, 0, 3, 3], wonRounds: [0, 1, 0, 0], quietOpponents: true });
+    expect(quiet).toBeNull();
+  });
+
+  it('your partner still yells about your busted zero', () => {
+    const plays = [play(RIGHT, '2C'), play(YOU, '9C'), play(LEFT, '3C'), play(PARTNER, '4C')];
+    const ev = completed(plays, { promises: [0, 3, 3, 3], wonRounds: [1, 0, 0, 0], quietOpponents: true });
+    expect(ev).toMatchObject({ seat: PARTNER, trigger: 'zeroBustedYou' });
+  });
 });
 
 describe('one yell per round', () => {
@@ -243,8 +278,8 @@ describe('deal yells', () => {
 
 describe('line banks', () => {
   const castIds = [...CAST.map((c) => c.id), 'nobody'];
-  it('every cast member has a voice bank (13 at the table)', () => {
-    expect(CAST).toHaveLength(13);
+  it('every cast member has a voice bank (16 at the table)', () => {
+    expect(CAST).toHaveLength(16);
     expect(TALK_CAST_IDS.sort()).toEqual(CAST.map((c) => c.id).sort());
   });
   it('every trigger has words for every cast member', () => {
@@ -288,17 +323,17 @@ describe('line banks', () => {
     }
     // At chemistry level 1+ the partner can yell a personal line; at 0, never.
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 0 };
-    const warm = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 1 });
-    const pool = [...talkLines('clover', 'save'), ...chemistryLines('clover', 'save')];
+    const warm = createGame({ partnerId: 'privateeye', seed: 7, chemistryLevel: 1 });
+    const pool = [...talkLines('privateeye', 'save'), ...chemistryLines('privateeye', 'save')];
     expect(pool).toContain(lineForTalk(warm, ev));
-    const cold = createGame({ partnerId: 'clover', seed: 7, chemistryLevel: 0 });
-    expect(talkLines('clover', 'save')).toContain(lineForTalk(cold, ev));
+    const cold = createGame({ partnerId: 'privateeye', seed: 7, chemistryLevel: 0 });
+    expect(talkLines('privateeye', 'save')).toContain(lineForTalk(cold, ev));
   });
   it('the same moment yells the same line on a replay', () => {
-    const g = createGame({ partnerId: 'pip', seed: 42 });
+    const g = createGame({ partnerId: 'sparrowman', seed: 42 });
     const ev = { seat: PARTNER, trigger: 'save' as const, priority: 70, roundIndex: 2 };
     expect(lineForTalk(g, ev)).toBe(lineForTalk(g, ev));
-    expect(talkLines('pip', 'save')).toContain(lineForTalk(g, ev));
+    expect(talkLines('sparrowman', 'save')).toContain(lineForTalk(g, ev));
   });
   it('moods match the moment', () => {
     expect(talkMood('save')).toBe('happy');

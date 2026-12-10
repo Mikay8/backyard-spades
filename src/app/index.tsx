@@ -12,7 +12,7 @@ import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, TileRow, Wordmark, coinsText } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
-import { ITEMS } from '../constants/items';
+import { ITEMS, partnerFirstName } from '../constants/items';
 import { useApp } from '../state/store';
 
 export default function Home() {
@@ -77,7 +77,7 @@ export default function Home() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
-        <T size={13}>Playing with {picked.name.split(' ')[0]}</T>
+        <T size={13}>Playing with {partnerFirstName(picked.id)}</T>
         <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} />
       </View>
 
@@ -85,7 +85,10 @@ export default function Home() {
           rows instead of pooling below the last section. */}
       <View style={{ flex: 1 }} />
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
-      <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
+      {firstRun ? (
+        <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
+      ) : null}
+      <BtnS label="Play a Shared Game" sub="A friend sent you their cards? Paste the code" onPress={() => router.push('/challenge')} testID="shared-game-button" />
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 4 }}>
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />

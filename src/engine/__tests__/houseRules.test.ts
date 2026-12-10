@@ -116,7 +116,7 @@ describe('lead spades anytime', () => {
 
   it('the game lets you lead a spade first when the rule is on', () => {
     const g = createGame({
-      partnerId: 'biscuit',
+      partnerId: 'oldman',
       rules: rules({ leadSpadesAnytime: true }),
       fixedHands: [hand(['AS', '3H']), hand(['4H', '5H']), hand(['6H', '7H']), hand(['8H', '9H'])],
       dealerSeat: RIGHT, // YOU lead
@@ -139,18 +139,18 @@ describe('first round: 2 of clubs starts', () => {
   ];
 
   it('the 2♣ holder leads the first round', () => {
-    const g = createGame({ partnerId: 'biscuit', rules: rules({ firstRoundClub: true }), fixedHands, dealerSeat: YOU, seed: 3 });
+    const g = createGame({ partnerId: 'oldman', rules: rules({ firstRoundClub: true }), fixedHands, dealerSeat: YOU, seed: 3 });
     expect(g.leaderSeat).toBe(PARTNER);
     expect(g.turnSeat).toBe(PARTNER);
   });
 
   it('standard rules keep the dealer rotation', () => {
-    const g = createGame({ partnerId: 'biscuit', fixedHands, dealerSeat: YOU, seed: 3 });
+    const g = createGame({ partnerId: 'oldman', fixedHands, dealerSeat: YOU, seed: 3 });
     expect(g.leaderSeat).toBe(LEFT);
   });
 
   it('round winners lead after the first round, as always', () => {
-    let g = createGame({ partnerId: 'biscuit', rules: rules({ firstRoundClub: true }), fixedHands, dealerSeat: YOU, seed: 3 });
+    let g = createGame({ partnerId: 'oldman', rules: rules({ firstRoundClub: true }), fixedHands, dealerSeat: YOU, seed: 3 });
     g = setPlayerPromise(g, 1);
     g = playCard(g, PARTNER, parseCard('2C'));
     g = playCard(g, RIGHT, parseCard('8H'));
@@ -170,7 +170,7 @@ describe('first round: 2 of clubs starts', () => {
 
 describe('blind go zero: promise flow', () => {
   it('going blind records the blind zero and starts play', () => {
-    const g = createGame({ partnerId: 'biscuit', rules: rules({ blindGoZero: true }), seed: 11 });
+    const g = createGame({ partnerId: 'oldman', rules: rules({ blindGoZero: true }), seed: 11 });
     const started = setPlayerPromise(g, 0, true);
     expect(started.promises[YOU]).toBe(0);
     expect(isBlindZero(started, YOU)).toBe(true);
@@ -178,16 +178,16 @@ describe('blind go zero: promise flow', () => {
   });
 
   it('blind only counts on a zero promise with the rule on', () => {
-    const on = createGame({ partnerId: 'biscuit', rules: rules({ blindGoZero: true }), seed: 11 });
+    const on = createGame({ partnerId: 'oldman', rules: rules({ blindGoZero: true }), seed: 11 });
     expect(isBlindZero(setPlayerPromise(on, 3, true), YOU)).toBe(false);
-    const off = createGame({ partnerId: 'biscuit', seed: 11 });
+    const off = createGame({ partnerId: 'oldman', seed: 11 });
     expect(isBlindZero(setPlayerPromise(off, 0, true), YOU)).toBe(false);
   });
 
   it('a blind zero scores ±200 at deal end and is named in the deal record', () => {
     // You hold only low cards and a tiny spade; partner covers everything.
     let g = createGame({
-      partnerId: 'biscuit',
+      partnerId: 'oldman',
       rules: rules({ blindGoZero: true }),
       fixedHands: [
         hand(['2H', '3D', '4C']),
@@ -236,13 +236,13 @@ describe('AI blind zeros', () => {
     expect(blindsOver(traits, 'expert')).toBeLessThan(blindsOver(traits, 'easy'));
   });
 
-  it('at createGame, Clover sometimes goes blind and Biscuit never does', () => {
+  it('at createGame, Private Eye sometimes goes blind and Old Man never does', () => {
     let juneBlind = 0;
     let grandmaBlind = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const j = createGame({ partnerId: 'clover', rules: rules({ blindGoZero: true }), seed });
+      const j = createGame({ partnerId: 'privateeye', rules: rules({ blindGoZero: true }), seed });
       if (isBlindZero(j, PARTNER)) juneBlind += 1;
-      const gm = createGame({ partnerId: 'biscuit', rules: rules({ blindGoZero: true }), seed });
+      const gm = createGame({ partnerId: 'oldman', rules: rules({ blindGoZero: true }), seed });
       if (isBlindZero(gm, PARTNER)) grandmaBlind += 1;
     }
     expect(juneBlind).toBeGreaterThan(0);
@@ -251,20 +251,20 @@ describe('AI blind zeros', () => {
 
   it('with the rule off, nobody ever goes blind', () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const g = createGame({ partnerId: 'clover', seed });
+      const g = createGame({ partnerId: 'privateeye', seed });
       expect(g.blindZeros.every((b) => !b)).toBe(true);
     }
   });
 
-  it('opponents go blind too: Bandit the gambler sometimes, Walter never', () => {
+  it('opponents go blind too: George the gambler sometimes, Jane never', () => {
     let banditBlind = 0;
     let walterBlind = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const g = createGame({
-        partnerId: 'biscuit',
+        partnerId: 'oldman',
         rules: rules({ blindGoZero: true }),
         seed,
-        opponents: ['bandit', 'walter'],
+        opponents: ['george', 'jane'],
       });
       if (isBlindZero(g, LEFT)) banditBlind += 1;
       if (isBlindZero(g, RIGHT)) walterBlind += 1;
@@ -340,7 +340,7 @@ describe('blind-zero table talk', () => {
   });
 
   it('a made blind zero gets its own deal quote', () => {
-    const g: GameState = createGame({ partnerId: 'clover', rules: rules({ blindGoZero: true }), seed: 2 });
+    const g: GameState = createGame({ partnerId: 'privateeye', rules: rules({ blindGoZero: true }), seed: 2 });
     const deal = {
       deal: 1,
       usPromise: 5,
@@ -365,12 +365,12 @@ describe('blind-zero table talk', () => {
 
 describe('rules snapshot', () => {
   it('a game keeps the rules it started with, deal after deal', () => {
-    const g = createGame({ partnerId: 'biscuit', rules: rules({ extras: 'off', firstRoundClub: true }), seed: 9 });
+    const g = createGame({ partnerId: 'oldman', rules: rules({ extras: 'off', firstRoundClub: true }), seed: 9 });
     expect(g.rules).toEqual(rules({ extras: 'off', firstRoundClub: true }));
   });
 
   it('no rules passed → standard rules', () => {
-    const g = createGame({ partnerId: 'biscuit', seed: 9 });
+    const g = createGame({ partnerId: 'oldman', seed: 9 });
     expect(g.rules).toEqual(DEFAULT_HOUSE_RULES);
     expect(g.blindZeros).toEqual([false, false, false, false]);
   });

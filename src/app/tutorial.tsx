@@ -82,14 +82,14 @@ const createTutorialGame = (): GameState => {
 type Stage = 'intro' | 'promise' | 'play' | 'scoring';
 
 export default function Tutorial() {
-  const { markTutorialDone, settings } = useApp();
+  const { markTutorialDone, settings, profile, setPendingChallenge } = useApp();
   const playSfx = useSfx();
   const buzz = useHaptics();
   const short = useWindowDimensions().height < 760;
 
   // Warm the tutorial cast's portraits so mood switches never flash.
   useEffect(() => {
-    preloadPortraits(['milo', 'walter', 'dottie']);
+    preloadPortraits(['milo', 'jane', 'george']);
   }, []);
 
   const [game, setGame] = useState<GameState>(createTutorialGame);
@@ -472,18 +472,37 @@ export default function Tutorial() {
                 </T>
               ))}
             </Panel>
-            <BtnP
-              label="PLAY A REAL GAME"
-              size={12}
-              onPress={() => {
-                markTutorialDone();
-                router.push('/pick');
-              }}
-            />
+            <Panel style={{ gap: 4 }}>
+              <T x size={15}>Before your first real game</T>
+              <T size={12}>• Pick your partner: every crew member plays their own way and brings a special skill.</T>
+              <T size={12}>• Items from the Shed change how a partner plays, boosting their weak spots.</T>
+              <T size={12}>• Win games for Coins to unlock more of the crew.</T>
+            </Panel>
+            {profile.pendingChallengeCode ? (
+              <BtnP
+                label="PLAY YOUR CHALLENGE"
+                size={12}
+                onPress={() => {
+                  markTutorialDone();
+                  router.replace({ pathname: '/challenge', params: { c: profile.pendingChallengeCode } });
+                }}
+                testID="tutorial-play-challenge"
+              />
+            ) : (
+              <BtnP
+                label="PLAY A REAL GAME"
+                size={12}
+                onPress={() => {
+                  markTutorialDone();
+                  router.push('/pick');
+                }}
+              />
+            )}
             <BtnS
               label="Back to Home"
               onPress={() => {
                 markTutorialDone();
+                setPendingChallenge(null);
                 router.replace('/');
               }}
             />

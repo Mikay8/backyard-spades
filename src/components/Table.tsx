@@ -197,6 +197,12 @@ export interface SeatWho {
   mood?: 'happy' | 'neutral' | 'wince';
   /** Table talk: this opponent is yelling right now (portrait pops). */
   speaking?: boolean;
+  /** The Tell: suits this opponent is proven out of (suit letters), shown
+   *  as small badges under the seat tag. Only with the Private Eye as
+   *  your partner. */
+  voids?: string[];
+  /** Caught-lie fallout: this seat just lost a heart. */
+  heartLost?: boolean;
 }
 
 const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who, info, left }) => (
@@ -222,6 +228,49 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
         {info.thinking ? '\nthinking…' : ''}
       </T>
     </View>
+    {who.heartLost ? (
+      <View
+        style={{
+          marginTop: 4,
+          marginHorizontal: 4,
+          width: 84,
+          backgroundColor: '#F6C6C6',
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 6,
+          padding: 3,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+        }}
+        accessibilityLabel={`${who.name} lost a heart`}
+      >
+        <Pix uri={IMAGES['s-H']} size={13} />
+        <T x size={10} fixed>
+          −1 heart
+        </T>
+      </View>
+    ) : null}
+    {who.voids && who.voids.length > 0 ? (
+      <View
+        style={{
+          marginTop: 4,
+          marginHorizontal: 4,
+          width: 84,
+          backgroundColor: COLORS.sun,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 6,
+          padding: 3,
+        }}
+        accessibilityLabel={`The Private Eye noticed: ${who.name} has no ${who.voids.map((s) => SUIT_NAME[s as keyof typeof SUIT_NAME]).join(', no ')}`}
+      >
+        <T x size={10} fixed center style={{ lineHeight: 13 }}>
+          {who.voids.map((s) => `No ${SUIT_NAME[s as keyof typeof SUIT_NAME]}`).join('\n')}
+        </T>
+      </View>
+    ) : null}
   </View>
 );
 
@@ -271,8 +320,8 @@ export const TableScene: React.FC<{
       />
     )}
     <View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252 }}>
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'walter' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'dottie' }} info={right} left={298} />
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
     {plays.map((p) => (
       <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
         <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
@@ -295,11 +344,13 @@ export const Hand: React.FC<{
   large?: boolean;
   /** One overlapped row (short screens, e.g. tutorial promise step). */
   singleRow?: boolean;
+  /** Tall phone with spare height: bigger normal cards. */
+  roomy?: boolean;
   isLegal: (c: Card) => boolean | null;
   pulse?: (c: Card) => boolean;
   onTap: (c: Card) => void;
   disabled?: boolean;
-}> = ({ cards, large, singleRow, isLegal, pulse, onTap, disabled }) => {
+}> = ({ cards, large, singleRow, roomy, isLegal, pulse, onTap, disabled }) => {
   const col = useColumnWidth();
   const { wide } = useLayout();
   const { settings } = useApp();
@@ -320,7 +371,7 @@ export const Hand: React.FC<{
     loop.start();
     return () => loop.stop();
   }, [anyPulse, bounce, settings.reducedMotion]);
-  const lay = handLayout(cards.length, col, { large, singleRow, wide });
+  const lay = handLayout(cards.length, col, { large, singleRow, wide, roomy });
   return (
     <View style={{ height: lay.height, width: col, alignSelf: 'center' }}>
       {cards.map((c, i) => {

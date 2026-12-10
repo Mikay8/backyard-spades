@@ -447,7 +447,7 @@ export const Avatar: React.FC<{
   grey?: boolean;
   label?: string;
 }> = ({ stem, size, mood = 'neutral', item, grey, label }) => {
-  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['biscuit-neutral'];
+  const artFor = (m: 'happy' | 'neutral' | 'wince') => PORTRAITS[`${stem}-${m}`] ?? PORTRAITS[`${stem}-neutral`] ?? PORTRAITS['mary-neutral'];
   const place = item && ITEM_ART[item] ? itemRect(placeItem(stem, item), ITEM_BOX[item]) : null;
   // Which of this stem's moods have decoded. Derived during render (no
   // effects): the shown mood is the requested one once it has loaded,
@@ -664,6 +664,30 @@ export const Pill: React.FC<{ label: string; open?: boolean; style?: StyleProp<V
     </T>
   </View>
 );
+
+/** A partner's playing level as a colour chip: green Normal, sun Hard,
+ *  tomato Expert. The word carries the meaning; colour just makes it pop. */
+export const PlayingLevelChip: React.FC<{ level: string }> = ({ level }) => {
+  const bg = level === 'Expert' ? COLORS.tomato : level === 'Hard' ? COLORS.sun : '#bfe3cd';
+  return (
+    <View
+      accessibilityLabel={`Playing level: ${level}`}
+      style={{
+        paddingVertical: 2,
+        paddingHorizontal: 9,
+        borderWidth: 2.5,
+        borderColor: COLORS.ink,
+        backgroundColor: bg,
+        borderRadius: 20,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <T px fixed size={10} color={level === 'Expert' ? COLORS.paper : COLORS.ink}>
+        {level.toUpperCase()}
+      </T>
+    </View>
+  );
+};
 
 /** Yellow callout box. */
 export const Note: React.FC<{ children: React.ReactNode; style?: StyleProp<ViewStyle> }> = ({ children, style }) => (

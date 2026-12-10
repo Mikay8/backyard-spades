@@ -181,13 +181,13 @@ describe('round event detection (the live counters feed on this)', () => {
 
 describe('signature item pricing', () => {
   it('half price at Best Friend, full price before', () => {
-    const glasses = itemById('cake');
+    const glasses = itemById('headphones');
     expect(glasses).not.toBeNull();
     if (!glasses) return;
     expect(itemPrice(glasses, {})).toBe(glasses.price);
-    expect(itemPrice(glasses, { biscuit: { chemistry: 79 } })).toBe(glasses.price);
-    expect(itemPrice(glasses, { biscuit: { chemistry: 80 } })).toBe(Math.ceil(glasses.price / 2));
-    // Another partner's chemistry does not discount Biscuit's item.
-    expect(itemPrice(glasses, { clover: { chemistry: 100 } })).toBe(glasses.price);
+    expect(itemPrice(glasses, { oldman: { chemistry: 79 } })).toBe(glasses.price);
+    expect(itemPrice(glasses, { oldman: { chemistry: 80 } })).toBe(Math.ceil(glasses.price / 2));
+    // Another partner's chemistry does not discount Old Man's item.
+    expect(itemPrice(glasses, { privateeye: { chemistry: 100 } })).toBe(glasses.price);
   });
 });
