@@ -99,6 +99,10 @@ export interface Profile {
   welcomed: boolean;
   /** The new-player intro popup on the Pick screen has been dismissed. */
   seenPickIntro: boolean;
+  /** The Hard/Expert "Spades, but different" popup has been dismissed.
+   *  Separate flag: it shows once on a player's first Hard/Expert pick,
+   *  even if they started on Easy or Normal. */
+  seenHardIntro: boolean;
   /** Experience level picked on the welcome screen (sets starting difficulty). */
   experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
@@ -140,6 +144,7 @@ export const EMPTY_PROFILE: Profile = {
   tutorialDone: false,
   welcomed: false,
   seenPickIntro: false,
+  seenHardIntro: false,
   experience: null,
   items: {},
   equip: {},
@@ -489,6 +494,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           // Anyone with history is not a new player: no intro popup.
           seenPickIntro: p.seenPickIntro ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
+          seenHardIntro: p.seenHardIntro ?? false,
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // On the dev website, a profile carried over from prod gets
           // everyone plus the bottomless balance (profileSeed.ts).
@@ -793,7 +799,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const markPickIntroSeen = useCallback(() => {
     const p = profileRef.current;
-    if (!p.seenPickIntro) saveProfile({ ...p, seenPickIntro: true });
+    if (!p.seenPickIntro || !p.seenHardIntro) saveProfile({ ...p, seenPickIntro: true, seenHardIntro: true });
   }, [saveProfile]);
 
   const completeWelcome = useCallback(
