@@ -1,13 +1,17 @@
 // The Shed — the item shop. Buy items with Coins; your balance sits top right
 // and opens the Coin Shop. Items you wear go on a partner from their card on
 // Pick Your Partner; one-use items (Mirror, Clover, Sunglasses) stack up and
-// are used during a game.
+// are used during a game. Rows match Pick Items: unowned items greyed out
+// with a red Buy Now, short on Coins opens the earn-or-buy popup.
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
-import { BtnS, CoinsPill, DevBadge, Frame, Header, ItemIcon, Panel, Screen, T, Toast } from '../components/ui';
+import { Coin, CoinsPill, DevBadge, Header, ItemIcon, Screen, T, Toast, coinsText, usePalette } from '../components/ui';
+import { NotEnoughCoins } from '../components/sheets';
 import { useLayout } from '../components/Scaled';
+import { COLORS } from '../constants/theme';
 import { ITEMS, boostLabel, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { useApp, type Profile } from '../state/store';
 
@@ -25,14 +29,21 @@ const effectOf = (it: ItemDef): string =>
         : boostLabel(it, ' • ');
 
 export default function Shed() {
-  const { profile, buyItem } = useApp();
+  const { profile, buyItem, startGame } = useApp();
+  const pal = usePalette();
   const { wide } = useLayout();
   const [toast, setToast] = useState<string | null>(null);
+  const [shortItem, setShortItem] = useState<ItemDef | null>(null);
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(null), 1800);
     return () => clearTimeout(t);
   }, [toast]);
+
+  const buy = (it: ItemDef) => {
+    if (buyItem(it.id)) setToast(`${it.name} is yours.`);
+    else setShortItem(it);
+  };
 
   const row = (it: ItemDef) => {
     const stock = stockOf(profile, it);
@@ -40,9 +51,11 @@ export default function Shed() {
     const wornBy = Object.keys(profile.equip).find((k) => profile.equip[k] === it.id);
     const price = itemPrice(it, profile.partnerStats);
     // Best Friend chemistry halves a partner's signature item. The
-    // button shows it (old price struck through) — no extra note on the card.
+    // price line shows it (old price struck through).
     const discounted = price < it.price;
-    const canAfford = profile.coins >= price;
+    // Greyed until it is yours: unowned wearables, and one-use items with
+    // none in stock.
+    const grey = it.once ? stock === 0 : !owned;
     const status = it.once
       ? `You have ${stock} ${it.lucky ? (stock === 1 ? 'clover' : 'clovers') : it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : stock === 1 ? 'peek' : 'peeks'}`
       : owned
@@ -50,42 +63,59 @@ export default function Shed() {
           ? `Owned · on ${partnerFirstName(wornBy)}`
           : 'Owned · not on anyone yet'
         : '';
-    const label = owned
-      ? 'Owned'
-      : canAfford
-        ? discounted
-          ? `Buy — ${price}, was ${it.price}`
-          : `Buy — ${price}`
-        : 'Get Coins';
-    const buyBtn = (
-      <BtnS
-        label={label}
-        size={13}
-        disabled={owned}
-        style={{ width: wide ? '100%' : 124, minHeight: 44, paddingHorizontal: 6 }}
-        onPress={() => {
-          if (!canAfford) router.push('/coins');
-          else if (buyItem(it.id)) setToast(`${it.name} is yours.`);
+    const buyBtn = owned ? (
+      <View
+        style={{
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 8,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          backgroundColor: COLORS.paper,
+          alignItems: 'center',
         }}
       >
-        {discounted && canAfford && !owned ? (
-          <T x size={13} center numberOfLines={1}>
-            Buy —{' '}
-            <T x size={13} style={{ textDecorationLine: 'line-through', opacity: 0.55 }}>
-              {it.price}
-            </T>{' '}
-            {price}
-          </T>
-        ) : (
-          <T x size={13} center numberOfLines={1}>
-            {label}
-          </T>
-        )}
-      </BtnS>
+        <T px size={11}>
+          OWNED
+        </T>
+      </View>
+    ) : (
+      <Pressable
+        onPress={() => buy(it)}
+        accessibilityRole="button"
+        accessibilityLabel={`Buy ${it.name} now for ${price} Coins`}
+        testID={`buy-${it.id}`}
+        style={{
+          backgroundColor: pal.tomato,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 8,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          boxShadow: `0 3px 0 ${COLORS.ink}`,
+          alignItems: 'center',
+        }}
+      >
+        <T px size={11} color={COLORS.paper}>
+          BUY NOW
+        </T>
+      </Pressable>
     );
     const textCol = (
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T x size={15}>{it.name}</T>
+      <View style={{ flex: 1, minWidth: 0, opacity: grey ? 0.55 : 1 }}>
+        <T x size={15}>
+          {it.name} ·{' '}
+          {discounted && !owned ? (
+            <>
+              <T x size={15} style={{ textDecorationLine: 'line-through' }}>
+                {it.price}
+              </T>{' '}
+              {price} Coins
+            </>
+          ) : (
+            `${price} Coins`
+          )}
+        </T>
         <T size={12}>{effectOf(it)}</T>
         {it.note ? (
           <T size={11} style={{ marginTop: 2 }}>
@@ -99,41 +129,94 @@ export default function Shed() {
         ) : null}
       </View>
     );
+    const iconCol = (
+      <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: grey ? 0.55 : 1 }}>
+        <ItemIcon id={it.id} size={40} />
+      </View>
+    );
+    const cardStyle = {
+      borderWidth: 3,
+      borderColor: COLORS.ink,
+      borderRadius: 8,
+      backgroundColor: grey ? '#ddd6c4' : COLORS.paper,
+      boxShadow: `0 3px 0 ${COLORS.ink}`,
+    } as const;
     if (wide) {
       // Two-column grid cards: icon + text on top, full-width button below.
       return (
-        <Panel key={it.id} style={{ width: '49%', padding: 12, gap: 10 }}>
+        <View key={it.id} style={{ ...cardStyle, width: '49%', padding: 12, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-            <Frame size={48}>
-              <ItemIcon id={it.id} size={40} />
-            </Frame>
+            {iconCol}
             {textCol}
           </View>
           {buyBtn}
-        </Panel>
+        </View>
       );
     }
     return (
-      <Panel key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, width: '100%' }}>
-        <Frame size={48}>
-          <ItemIcon id={it.id} size={40} />
-        </Frame>
+      <View key={it.id} style={{ ...cardStyle, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, width: '100%' }}>
+        {iconCol}
         {textCol}
         {buyBtn}
-      </Panel>
+      </View>
     );
   };
 
   const wearable = ITEMS.filter((it) => !it.once);
   const oneUse = ITEMS.filter((it) => it.once);
+  const pickedId = profile.owned.includes(profile.picked) ? profile.picked : 'milo';
 
   return (
     <Screen
       header={<Header title="THE SHED" subtitle="Items for your partners and your game" onBack={() => goBack('/pick')} right={<CoinsPill />} />}
       contentStyle={{ paddingTop: 2, gap: 10 }}
-      overlay={<Toast text={toast} />}
+      overlay={
+        <>
+          <Toast text={toast} />
+          <NotEnoughCoins
+            itemName={shortItem?.name ?? null}
+            price={shortItem ? itemPrice(shortItem, profile.partnerStats) : 0}
+            coins={profile.coins}
+            onClose={() => setShortItem(null)}
+            onBuyCoins={() => {
+              setShortItem(null);
+              router.push('/coins');
+            }}
+            onEarn={() => {
+              setShortItem(null);
+              startGame(pickedId);
+              router.push('/game');
+            }}
+          />
+        </>
+      }
     >
       <DevBadge />
+      {/* Big Coins draw, same as Pick Items. */}
+      <Pressable
+        onPress={() => router.push('/coins')}
+        accessibilityRole="button"
+        accessibilityLabel="Need more Coins? Open the Coin Shop"
+        testID="coins-banner"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          padding: 14,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 10,
+          backgroundColor: COLORS.gold,
+          boxShadow: `0 4px 0 ${COLORS.ink}`,
+        }}
+      >
+        <Coin size={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T px size={14}>NEED MORE COINS?</T>
+          <T size={13}>You have {coinsText(profile.coins)} Coins. Top up to unlock partners and items.</T>
+        </View>
+        <T x size={22}>›</T>
+      </Pressable>
       <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         FOR YOUR PARTNERS
       </T>

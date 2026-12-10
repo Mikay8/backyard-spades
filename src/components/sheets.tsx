@@ -1,9 +1,68 @@
 // Shared bottom sheets — Rank details and Buy partner.
 import React from 'react';
-import { View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
+import { Pressable } from './Pressable';
+import { COLORS, PHONE_W } from '../constants/theme';
 import { MAX_RANK, PARTNERS, partnerById, xpProgressPct, xpToNextRank } from '../constants/partners';
 import { useApp } from '../state/store';
-import { Avatar, Bar, BtnP, BtnS, Divider, IconBtn, Note, Sheet, T, coinsText } from './ui';
+import { Avatar, Bar, BtnP, BtnS, Coin, Divider, IconBtn, LinkBtn, Note, Sheet, T, coinsText } from './ui';
+
+/** "Not enough Coins" popup: names the shortfall, offers buying Coins or
+ *  earning them in a game. Shared by Pick Items and the Shed. */
+export const NotEnoughCoins: React.FC<{
+  itemName: string | null;
+  price: number;
+  coins: number;
+  onClose: () => void;
+  onBuyCoins: () => void;
+  onEarn: () => void;
+}> = ({ itemName, price, coins, onClose, onBuyCoins, onEarn }) => (
+  <Modal transparent visible={itemName !== null} animationType="fade" onRequestClose={onClose}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: COLORS.scrim,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 18,
+      }}
+    >
+      <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" testID="short-coins-backdrop" />
+      <View
+        style={{
+          width: '100%',
+          maxWidth: PHONE_W - 36,
+          backgroundColor: COLORS.paper,
+          borderWidth: 4,
+          borderColor: COLORS.ink,
+          borderRadius: 14,
+          boxShadow: `0 6px 0 ${COLORS.ink}`,
+          padding: 18,
+          gap: 10,
+        }}
+        accessibilityViewIsModal
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+          <Coin size={48} />
+        </View>
+        <T px size={16} center accessibilityRole="header">
+          NOT ENOUGH COINS
+        </T>
+        <T size={15} center>
+          {itemName ? `The ${itemName} costs ${price} Coins. You have ${coinsText(coins)}, so you need ${price - coins} more.` : ''}
+        </T>
+        <T size={14} center>
+          Earn Coins by winning games, or top up in the Coin Shop.
+        </T>
+        <BtnP label="BUY COINS" size={12} onPress={onBuyCoins} testID="short-coins-buy" />
+        <BtnS label="Earn them: play a game" onPress={onEarn} testID="short-coins-earn" />
+        <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+          <LinkBtn label="Not now" onPress={onClose} />
+        </View>
+      </View>
+    </View>
+  </Modal>
+);
 
 export const rankLine = (rank: number, xp: number) =>
   rank >= MAX_RANK ? `Rank ${rank} — top rank` : `Rank ${rank} — ${xpToNextRank(xp)} XP to Rank ${rank + 1}`;
