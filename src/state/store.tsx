@@ -117,6 +117,7 @@ export interface Profile {
   clover: number;
   /** Sneaky Sunglasses uses left (one per deal). */
   shades: number;
+  cloak: number;
   /** Partner currently picked (Home, Pick, Shed equip target). */
   picked: string;
   /** Highest survey version whose completion Coins are in this balance.
@@ -154,6 +155,7 @@ export const EMPTY_PROFILE: Profile = {
   mirror: 0,
   clover: 0,
   shades: 0,
+  cloak: 0,
   picked: 'milo',
   surveyRewardVersion: 0,
   lastShareRewardDate: null,
@@ -261,6 +263,7 @@ export interface GameResult {
   chemistryLevel: number;
   seePartnerPromise: boolean;
   cloverDeals: number[];
+  liesEnabled: boolean;
 }
 
 /** Points needed to win a game with these settings. */
@@ -325,6 +328,7 @@ interface AppContextValue {
   spendClover: () => void;
   /** Spend one pair of Sneaky Sunglasses. */
   spendShades: () => void;
+  spendCloak: () => void;
   /** Add Coins (Coin Shop — mock purchases for now, no payment taken). */
   addCoins: (n: number) => void;
   /** Pay today's share Coins after a completed share. Resolves to the
@@ -669,6 +673,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           chemistryLevel: g.chemistryLevel,
           seePartnerPromise: g.seePartnerPromise,
           cloverDeals: g.cloverDeals,
+          liesEnabled: g.liesEnabled,
         };
         setResult(res);
         setLastResult(res);
@@ -782,6 +787,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         chemistryLevel: g.chemistryLevel,
         seePartnerPromise: g.seePartnerPromise,
         cloverDeals: g.cloverDeals,
+        liesEnabled: g.liesEnabled,
       };
       setResult(res);
       setLastResult(res);
@@ -860,7 +866,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (p.coins < price) return false;
       if (item.once) {
         const stock =
-          item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : { mirror: p.mirror + 1 };
+          item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : item.id === 'cloak' ? { cloak: p.cloak + 1 } : { mirror: p.mirror + 1 };
         saveProfile({ ...p, coins: p.coins - price, ...stock });
         return true;
       }
@@ -975,6 +981,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (p.shades > 0) saveProfile({ ...p, shades: p.shades - 1 });
   }, [saveProfile]);
 
+  const spendCloak = useCallback(() => {
+    const p = profileRef.current;
+    if (p.cloak > 0) saveProfile({ ...p, cloak: p.cloak - 1 });
+  }, [saveProfile]);
+
   const setPicked = useCallback(
     (partnerId: string) => {
       const p = profileRef.current;
@@ -1082,6 +1093,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       spendMirror,
       spendClover,
       spendShades,
+      spendCloak,
       addCoins,
       grantShareReward,
       maybeRequestReview,
@@ -1093,7 +1105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

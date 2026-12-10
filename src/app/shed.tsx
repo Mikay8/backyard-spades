@@ -14,22 +14,25 @@ import { useLayout } from '../components/Scaled';
 import { COLORS } from '../constants/theme';
 import { ITEMS, boostLabel, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { useApp, type Profile } from '../state/store';
+import { effectiveDifficulty } from '../constants/difficulty';
 
 /** How many of a one-use item you have. */
 const stockOf = (profile: Profile, it: ItemDef): number =>
-  it.id === 'clover' ? profile.clover : it.id === 'shades' ? profile.shades : profile.mirror;
+  it.id === 'clover' ? profile.clover : it.id === 'shades' ? profile.shades : it.id === 'cloak' ? profile.cloak : profile.mirror;
 
 const effectOf = (it: ItemDef): string =>
   it.lucky
     ? 'A reshuffle that deals you a stronger hand — one deal'
     : it.id === 'shades'
-      ? 'Play any card for one deal'
+      ? 'Halve your catch risk for one deal'
+      : it.id === 'cloak'
+        ? 'Your lies cannot be caught for one deal'
       : it.once
         ? 'Look at every hand — one time'
         : boostLabel(it, ' • ');
 
 export default function Shed() {
-  const { profile, buyItem, startGame } = useApp();
+  const { profile, settings, rank, buyItem, startGame } = useApp();
   const pal = usePalette();
   const { wide } = useLayout();
   const [toast, setToast] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export default function Shed() {
     // none in stock.
     const grey = it.once ? stock === 0 : !owned;
     const status = it.once
-      ? `You have ${stock} ${it.lucky ? (stock === 1 ? 'clover' : 'clovers') : it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : stock === 1 ? 'peek' : 'peeks'}`
+      ? `You have ${stock} ${it.lucky ? (stock === 1 ? 'clover' : 'clovers') : it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : it.id === 'cloak' ? (stock === 1 ? 'cloak' : 'cloaks') : stock === 1 ? 'peek' : 'peeks'}`
       : owned
         ? wornBy
           ? `Owned · on ${partnerFirstName(wornBy)}`
@@ -163,7 +166,10 @@ export default function Shed() {
   };
 
   const wearable = ITEMS.filter((it) => !it.once);
-  const oneUse = ITEMS.filter((it) => it.once);
+  // Sunglasses and the Shadow Cloak only work where lying exists: hide
+  // them below Hard instead of labelling the cards.
+  const lyingLevel = effectiveDifficulty(settings.difficulty, rank) === 'hard' || effectiveDifficulty(settings.difficulty, rank) === 'expert';
+  const oneUse = ITEMS.filter((it) => it.once && (lyingLevel || (it.id !== 'shades' && it.id !== 'cloak')));
   const pickedId = profile.owned.includes(profile.picked) ? profile.picked : 'milo';
 
   return (

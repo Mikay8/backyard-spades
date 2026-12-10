@@ -450,7 +450,9 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Expert: the other team made its promise. Feed them rounds: duck with
   // the highest card that still loses so they keep collecting extras.
-  if (skill === 'expert' && ctx.enemyMadePromise && !partnerWinning) {
+  // Only when our own team no longer needs rounds: feeding while short
+  // hands away rounds worth 10 points each.
+  if (skill === 'expert' && ctx.enemyMadePromise && !partnerWinning && (ctx.teamNeeds ?? 0) <= 0) {
     return loses.length > 0 ? highest(loses) : lowest(legal);
   }
 
