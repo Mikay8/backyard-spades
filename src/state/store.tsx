@@ -312,6 +312,8 @@ interface AppContextValue {
   resetAll: () => void;
   /** Buy a Shed item. Returns false when short of Coins. */
   buyItem: (itemId: string) => boolean;
+  /** Buy a Shed item and put it on a partner in one step. False when short. */
+  buyAndEquipItem: (itemId: string, partnerId: string) => boolean;
   /** Equip (or take off, if already on) an item on a partner. */
   equipItem: (itemId: string, partnerId: string) => void;
   /** Spend one Cheater's Mirror peek. */
@@ -879,6 +881,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [saveProfile],
   );
 
+  const buyAndEquipItem = useCallback(
+    (itemId: string, partnerId: string): boolean => {
+      const p = profileRef.current;
+      const item = itemById(itemId);
+      if (!item || item.once) return false;
+      const price = itemPrice(item, p.partnerStats);
+      if (!p.items[itemId] && p.coins < price) return false;
+      const equip = { ...p.equip };
+      for (const k of Object.keys(equip)) if (equip[k] === itemId) delete equip[k];
+      equip[partnerId] = itemId;
+      saveProfile({
+        ...p,
+        coins: p.items[itemId] ? p.coins : p.coins - price,
+        items: { ...p.items, [itemId]: true },
+        equip,
+      });
+      return true;
+    },
+    [saveProfile],
+  );
+
   const addCoins = useCallback(
     (n: number) => {
       const p = profileRef.current;
@@ -1047,6 +1070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setExperience,
       resetAll,
       buyItem,
+      buyAndEquipItem,
       equipItem,
       spendMirror,
       spendClover,
@@ -1062,7 +1086,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
