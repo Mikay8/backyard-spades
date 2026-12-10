@@ -425,9 +425,6 @@ export default function Result() {
       {res.liesCaught > 0 ? (
         <T size={13}>
           The Private Eye caught you sneaking a card {res.liesCaught === 1 ? 'once' : `${res.liesCaught} times`}.
-          {res.heartsLost.length > 0
-            ? ` Hearts lost: ${res.heartsLost.map((h) => `${partnerFirstName(h.id)}${h.hearts > 1 ? ` ×${h.hearts}` : ''}`).join(', ')}.`
-            : ''}
         </T>
       ) : null}
 

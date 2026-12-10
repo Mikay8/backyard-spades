@@ -92,7 +92,7 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
 };
 
 export default function Game() {
-  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades, spendCloak, heartLoss } = useApp();
+  const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades, spendCloak } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
   const insets = useSafeAreaInsets();
@@ -190,10 +190,9 @@ export default function Game() {
   }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
 
   // The Private Eye caught a lie: the card came back. The moment plays
-  // out at the table (bubbles, angry faces, heart chips) instead of a
-  // text panel; the sequence is scheduled after showTalk below.
+  // out at the table (overlay, long haptic, bubbles); the sequence is
+  // scheduled after showTalk below.
   const lastCaughtRef = useRef(0);
-  const [caughtLosers, setCaughtLosers] = useState<number[]>([]);
   const caughtTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Table talk: the crew yells on big moments (first spade, a save, a
@@ -275,11 +274,11 @@ export default function Game() {
       show('They caught Ms. Cheryl bending a rule! −10 points', false, game.cherylCaught.card, null);
     } else if (game.caughtLie && game.caughtLie.id !== lastCaughtLieIdRef.current) {
       lastCaughtLieIdRef.current = game.caughtLie.id;
-      buzz('nope');
+      buzz('caught');
       setCallResult({
         good: false,
         title: 'CAUGHT!',
-        text: `${game.partnerId === 'privateeye' || game.opponents.includes('privateeye') ? 'The Private Eye caught you lying.' : 'They caught you lying.'} The card goes back: play a fair one. You lose a heart with your partner and any crew at the table.`,
+        text: `${game.partnerId === 'privateeye' || game.opponents.includes('privateeye') ? 'The Private Eye caught you lying.' : 'They caught you lying.'} The card goes back: play a fair one.`,
         card: game.caughtLie.card,
         ledSuit: null,
         points: '−10',
@@ -289,22 +288,16 @@ export default function Game() {
     }
   }, [game, clearBannerTimer]);
 
-  // Caught-lie sequence: the Eye yells "Caught you!", then "Redraw",
-  // then everyone who lost a heart yells back with an angry face.
+  // Caught-lie sequence: the Eye yells "Caught you!", then "Redraw".
   useEffect(() => {
     if (!game?.caughtLie || game.caughtLie.id === lastCaughtRef.current) return;
-    if (!heartLoss || heartLoss.id !== game.caughtLie.id) return;
     lastCaughtRef.current = game.caughtLie.id;
-    buzz('nope');
     const g = game;
     const cl = g.caughtLie;
     if (!cl) return;
     const catchId = cl.id;
     const peSeat = cl.byPartner ? PARTNER : g.opponents[0] === 'privateeye' ? LEFT : g.opponents[1] === 'privateeye' ? RIGHT : null;
-    const loserSeats = heartLoss.ids.map((id) =>
-      id === g.partnerId ? PARTNER : id === g.opponents[0] ? LEFT : RIGHT,
-    );
-    setCaughtLosers(loserSeats);
+    if (peSeat === null) return;
     const say = (seat: number, trigger: TalkTrigger, text: string, dur: number) => {
       const cast = castById(castIdForSeat(g, seat));
       setTalk({ seat, trigger, text, speakerName: cast.name, accent: accentForSeat(g, seat), id: `caught-${catchId}-${trigger}-${seat}` });
@@ -313,22 +306,15 @@ export default function Game() {
     };
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
-    if (peSeat !== null) {
-      at(0, () => say(peSeat, 'caughtYou', lineForTalk(g, { seat: peSeat, trigger: 'caughtYou', priority: 99, roundIndex: 0 }), 1700));
-      at(1800, () =>
-        say(peSeat, 'redraw', `The ${cardWords(cl.card)} goes back. Redraw, fair this time.`, 2000),
-      );
-    }
-    loserSeats.forEach((seat, i) => {
-      at((peSeat !== null ? 4000 : 400) + i * 1200, () =>
-        say(seat, 'caughtYell', lineForTalk(g, { seat, trigger: 'caughtYell', priority: 99, roundIndex: 0 }), 1300),
-      );
-    });
+    at(0, () => say(peSeat, 'caughtYou', lineForTalk(g, { seat: peSeat, trigger: 'caughtYou', priority: 99, roundIndex: 0 }), 1700));
+    at(1800, () =>
+      say(peSeat, 'redraw', `The ${cardWords(cl.card)} goes back. Redraw, fair this time.`, 2000),
+    );
     caughtTimersRef.current = timers;
     return () => {
       timers.forEach(clearTimeout);
     };
-  }, [game, heartLoss, buzz, clearTalkTimer]);
+  }, [game, clearTalkTimer]);
 
   useEffect(() => {
     const prev = prevGameRef.current;
@@ -424,20 +410,6 @@ export default function Game() {
     return () => clearTimeout(t);
   }, [hint]);
 
-  // The heart chips and angry faces linger until the round ends, so a
-  // fast redraw cannot erase the consequence before it registers. This
-  // hook lives above the no-game return: hooks after a conditional
-  // return change count when the game clears (quit or finish), which
-  // blanked the screen with a hooks-order error.
-  useEffect(() => {
-    if (!game || caughtLosers.length === 0) return;
-    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
-      caughtTimersRef.current.forEach(clearTimeout);
-      caughtTimersRef.current = [];
-      setCaughtLosers([]);
-    }
-  }, [game, banner, caughtLosers.length]);
-
   if (!game) {
     return (
       <Screen contentStyle={{ paddingTop: 40, gap: 12 }}>
@@ -486,7 +458,7 @@ export default function Game() {
   // While someone yells, their face matches the yell.
   const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
   const partnerMood: 'happy' | 'neutral' | 'wince' =
-    talkMoodFor(PARTNER) ?? (caughtLosers.includes(PARTNER) ? 'wince' : partnerMoodBase);
+    talkMoodFor(PARTNER) ?? partnerMoodBase;
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
   // Shared-game challenges lock the Shed: one-use items would change the
   // cards or the information mid-game, and the cards are the promise.
@@ -712,10 +684,7 @@ export default function Game() {
   // Opponents smile when their side takes the round or makes its promise.
   const oppMood = (s: number): 'happy' | 'neutral' | 'wince' =>
     talkMoodFor(s) ??
-    (caughtLosers.includes(s)
-      ? 'wince'
-      :
-    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral'));
+    (dealDone && d ? (d.themWon >= d.themPromise ? 'happy' : 'wince') : winnerSeat === s || winnerSeat === (s === LEFT ? RIGHT : LEFT) ? 'happy' : 'neutral');
   // Deal-score quotes: your partner and one opponent react to the deal.
   const dealQuotes =
     settings.tableTalk && d
@@ -1274,8 +1243,8 @@ export default function Game() {
             winnerSeat={winnerSeat}
             maxH={budget.tableMaxH}
             sceneH={wide ? undefined : budget.sceneH}
-            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, heartLost: caughtLosers.includes(LEFT) }}
-            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, heartLost: caughtLosers.includes(RIGHT) }}
+            leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT }}
+            rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT }}
             talk={
               visibleTalk
                 ? {
@@ -1296,27 +1265,6 @@ export default function Game() {
             ) : null}
             {game.crowdFavoriteThisDeal ? (
               <Pill label="Crowd Favorite: +5 bonus points this deal" open />
-            ) : null}
-            {caughtLosers.includes(PARTNER) ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  backgroundColor: '#F6C6C6',
-                  borderWidth: 3,
-                  borderColor: COLORS.ink,
-                  borderRadius: 20,
-                  paddingVertical: 3,
-                  paddingHorizontal: 10,
-                }}
-                accessibilityLabel={`${first} lost a heart`}
-              >
-                <Pix uri={IMAGES['s-H']} size={14} />
-                <T x size={12}>
-                  {first} −1 heart
-                </T>
-              </View>
             ) : null}
             {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
               <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">

@@ -16,7 +16,6 @@ import {
   type GameState,
 } from '../game';
 import { parseCard } from '../cards';
-import { applyCaughtLieHeartLoss } from '../../constants/chemistry';
 
 const hands = (rows: string[][]) => rows.map((h) => h.map(parseCard));
 
@@ -136,21 +135,6 @@ describe("the Private Eye's Tell", () => {
 
 
 
-});
-
-describe('caught-lie heart loss', () => {
-  it('takes one heart from the partner and crew opponents with hearts', () => {
-    const stats = {
-      becky: { chemistry: 85 },
-      nick: { chemistry: 20 },
-      kay: { chemistry: 10 },
-    } as never;
-    const { partnerStats, losses } = applyCaughtLieHeartLoss(stats, 'becky', ['nick', 'mary']);
-    expect(partnerStats.becky.chemistry).toBe(65);
-    expect(partnerStats.nick.chemistry).toBe(0);
-    expect(partnerStats.kay.chemistry).toBe(10); // no full heart yet, untouched
-    expect(losses.map((l) => l.id).sort()).toEqual(['becky', 'nick']);
-  });
 });
 
 describe("Right on the Nose (Becky & Bronco)", () => {

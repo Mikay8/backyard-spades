@@ -238,7 +238,7 @@ export default function PartnerDetail() {
         </T>
         <T size={12} style={{ marginTop: 6, opacity: 0.9 }}>
           Chemistry grows when you finish games together, make your promises, save each other’s go-zeros, and win
-          close ones. The only way it drops is getting caught cheating.
+          close ones. It never goes down: getting caught cheating costs points, not hearts.
         </T>
         {CHEMISTRY_LEVELS.slice(1).map((l) => (
           <T key={l.at} size={12} style={{ marginTop: 4, opacity: rec.chemistry >= l.at ? 1 : 0.55 }}>

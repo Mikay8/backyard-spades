@@ -6,6 +6,7 @@ import {
   PARTNER,
   RIGHT,
   YOU,
+  applyClover,
   applySunglasses,
   challengeLie,
   createGame,
@@ -21,7 +22,6 @@ import {
 } from '../game';
 import { parseCard } from '../cards';
 import { BALANCED } from '../ai';
-import { EMPTY_PARTNER_STATS, applyCaughtLieHeartLoss, heartLossTargets } from '../../constants/chemistry';
 
 // You lead; you hold spades, hearts and one club; spades aren't open yet.
 // Leading the Ace of spades under the sunglasses is a lie.
@@ -85,6 +85,25 @@ describe('player catch chance', () => {
     expect(playerCatchChance(applySunglasses(rank1))).toBe(0.25);
     // The rank rides along to the next deal.
     expect(nextDeal({ ...rank1, phase: 'dealScore' }).playerRank).toBe(1);
+  });
+
+  it('rank band edges: Eye clamp at the top, partner blunting, Clover carry', () => {
+    const atRank = (rank: number, difficulty: 'hard' | 'expert', partnerId: string, opponents: [string, string]) =>
+      playerCatchChance(setPlayerPromise(createGame({ partnerId, seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
+    // The ceiling is 70%, so the Eye across sharpens every band:
+    // Expert rank 1-4 base 60% + 10 = 70%; rank 5-9 base 55% + 10 = 65%.
+    expect(atRank(1, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.7);
+    expect(atRank(7, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.65);
+    // The Eye as partner blunts the band by 10 points.
+    expect(atRank(1, 'hard', 'privateeye', ['mary', 'ken'])).toBe(0.4);
+    expect(atRank(3, 'expert', 'privateeye', ['mary', 'ken'])).toBe(0.5);
+    // Sunglasses halve after the Eye shift and the cap.
+    const capped = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['privateeye', 'mary'], difficulty: 'expert', playerRank: 2 }), 3);
+    expect(playerCatchChance(applySunglasses(capped))).toBe(0.35);
+    // A Lucky Clover redeal keeps the rank snapshot from game start.
+    const clovered = applyClover(createGame({ partnerId: 'oldman', seed: 7, difficulty: 'hard', playerRank: 3 }));
+    expect(clovered.playerRank).toBe(3);
+    expect(playerCatchChance(setPlayerPromise(clovered, 3))).toBe(0.5);
   });
 
   it('is halved by Sneaky Sunglasses and zero on Easy/Normal or with lying off', () => {
@@ -246,33 +265,6 @@ describe("The Monster's lie", () => {
   });
 });
 
-
-describe('heart loss for a caught lie', () => {
-  const stats = {
-    oldman: { ...EMPTY_PARTNER_STATS, chemistry: 50 },
-    becky: { ...EMPTY_PARTNER_STATS, chemistry: 30 },
-    nick: { ...EMPTY_PARTNER_STATS, chemistry: 0 },
-    kay: { ...EMPTY_PARTNER_STATS, chemistry: 10 },
-  };
-
-  it('takes one heart from the partner and table crew with chemistry, floored at 0', () => {
-    const { partnerStats, losses } = applyCaughtLieHeartLoss(stats, 'oldman', ['becky', 'mary']);
-    expect(losses).toEqual([
-      { id: 'oldman', from: 50, to: 30 },
-      { id: 'becky', from: 30, to: 10 },
-    ]);
-    expect(partnerStats.oldman.chemistry).toBe(30);
-    // Neighbours (no record) and crew at 0 are untouched; input is unchanged.
-    expect(stats.oldman.chemistry).toBe(50);
-    const floored = applyCaughtLieHeartLoss(stats, 'kay', ['nick', 'mary']);
-    expect(floored.losses).toEqual([{ id: 'kay', from: 10, to: 0 }]);
-  });
-
-  it('targets dedupe and skip ids without chemistry', () => {
-    expect(heartLossTargets(stats, 'becky', ['becky', 'nick'])).toEqual(['becky']);
-    expect(heartLossTargets(stats, 'milo', ['mary', 'ken'])).toEqual([]);
-  });
-});
 
 // Expert opponents cut and dump while holding the led suit; the player
 // can call it out before the next card lands.

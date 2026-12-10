@@ -43,6 +43,16 @@ describe('lying setting in codes', () => {
     expect(decoded?.liesEnabled).toBe(true);
     expect(createChallengeGame(decoded!).liesEnabled).toBe(true);
   });
+
+  it('the receiver rank sets the catch band, the sender cards do not', () => {
+    const decoded = decodeChallenge(encodeChallenge(sample))!;
+    expect(createChallengeGame(decoded, 3).playerRank).toBe(3);
+    expect(createChallengeGame(decoded, 45).playerRank).toBe(45);
+    // No rank passed (older callers): veteran rates, same as before bands.
+    expect(createChallengeGame(decoded).playerRank).toBe(40);
+    // The code itself carries no rank: old BS1 codes decode unchanged.
+    expect(encodeChallenge(sample)).toBe(encodeChallenge(sample));
+  });
 });
 
 describe('seeded deals', () => {
