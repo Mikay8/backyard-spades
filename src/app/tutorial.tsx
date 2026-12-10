@@ -82,7 +82,7 @@ const createTutorialGame = (): GameState => {
 type Stage = 'intro' | 'promise' | 'play' | 'scoring';
 
 export default function Tutorial() {
-  const { markTutorialDone, settings } = useApp();
+  const { markTutorialDone, settings, profile, setPendingChallenge } = useApp();
   const playSfx = useSfx();
   const buzz = useHaptics();
   const short = useWindowDimensions().height < 760;
@@ -478,18 +478,31 @@ export default function Tutorial() {
               <T size={12}>• Items from the Shed change how a partner plays, boosting their weak spots.</T>
               <T size={12}>• Win games for Coins to unlock more of the crew.</T>
             </Panel>
-            <BtnP
-              label="PLAY A REAL GAME"
-              size={12}
-              onPress={() => {
-                markTutorialDone();
-                router.push('/pick');
-              }}
-            />
+            {profile.pendingChallengeCode ? (
+              <BtnP
+                label="PLAY YOUR CHALLENGE"
+                size={12}
+                onPress={() => {
+                  markTutorialDone();
+                  router.replace({ pathname: '/challenge', params: { c: profile.pendingChallengeCode } });
+                }}
+                testID="tutorial-play-challenge"
+              />
+            ) : (
+              <BtnP
+                label="PLAY A REAL GAME"
+                size={12}
+                onPress={() => {
+                  markTutorialDone();
+                  router.push('/pick');
+                }}
+              />
+            )}
             <BtnS
               label="Back to Home"
               onPress={() => {
                 markTutorialDone();
+                setPendingChallenge(null);
                 router.replace('/');
               }}
             />

@@ -17,7 +17,7 @@ import { useApp } from '../state/store';
 
 export default function Challenge() {
   const params = useLocalSearchParams<{ c?: string }>();
-  const { startChallenge } = useApp();
+  const { startChallenge, profile, loaded, markWelcomed, setPendingChallenge } = useApp();
   const [typed, setTyped] = useState('');
   const [tried, setTried] = useState(false);
   const data = decodeChallenge(params.c ?? typed);
@@ -80,8 +80,58 @@ export default function Challenge() {
   const left = castById(data.opponents[0]);
   const right = castById(data.opponents[1]);
 
+  const code = (params.c ?? typed).trim();
+  const showWelcome = loaded && !profile.welcomed;
+
   return (
-    <Screen contentStyle={{ paddingTop: 40, gap: 14, flexGrow: 1 }}>
+    <Screen
+      contentStyle={{ paddingTop: 40, gap: 14, flexGrow: 1 }}
+      overlay={
+        showWelcome ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(20, 24, 40, 0.72)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+            }}
+          >
+            <Panel style={{ padding: 18, gap: 12, width: '100%', maxWidth: 420 }}>
+              <T x size={20} center accessibilityRole="header">
+                Welcome to the neighborhood!
+              </T>
+              <T size={14} center>
+                A friend challenged you to play their exact cards. {partner.name} is your partner, and the score to
+                beat is {data.senderUs} to {data.senderThem}.
+              </T>
+              <BtnP
+                label="PLAY THE CHALLENGE"
+                onPress={() => {
+                  markWelcomed();
+                  startChallenge(data);
+                  router.replace('/game');
+                }}
+                testID="welcome-play-challenge"
+              />
+              <BtnS
+                label="New to Spades? Play the 2-minute tutorial"
+                onPress={() => {
+                  markWelcomed();
+                  setPendingChallenge(code);
+                  router.push('/tutorial');
+                }}
+                testID="welcome-tutorial"
+              />
+            </Panel>
+          </View>
+        ) : null
+      }
+    >
       <T px size={13} center>
         BACKYARD SPADES • SHARED GAME
       </T>
