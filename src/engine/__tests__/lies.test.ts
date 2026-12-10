@@ -325,18 +325,26 @@ describe('opponent lies and challenges', () => {
     expect(wrong.challengeable).toBeNull();
   });
 
-  it('a lie played last in a round cannot be called', () => {
+  it('an off-suit play that closes the round stays callable until the next lead', () => {
+    // Right is void in hearts and trumps in last. The prompt pauses the
+    // game, so the call is still open; letting it go closes it.
+    const voidRight = [
+      ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['2H', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+      ['3H', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS', 'AD'],
+      ['3S', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC', '2S'],
+    ].map((h) => h.map(parseCard));
     let g = setPlayerPromise(
-      createGame({ partnerId: 'oldman', seed: 7, fixedHands: lieHands(false), dealerSeat: 3, difficulty: 'expert' }),
+      createGame({ partnerId: 'oldman', seed: 7, fixedHands: voidRight, dealerSeat: 3, difficulty: 'expert' }),
       3,
     );
     g = playCard(g, YOU, parseCard('AH'));
     g = playAiTurn(g);
     g = playAiTurn(g);
     g = playAiTurn(g);
-    // The round is over; whatever Right played, there is no call to make.
     expect(g.currentPlays).toHaveLength(0);
-    expect(g.challengeable).toBeNull();
+    expect(g.challengeable?.seat).toBe(RIGHT);
+    expect(g.challengeable?.wasLie).toBe(false);
   });
 
   it('Little Kay lies for your team and may be caught', () => {
