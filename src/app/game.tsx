@@ -485,9 +485,12 @@ export default function Game() {
   const partnerMood: 'happy' | 'neutral' | 'wince' =
     talkMoodFor(PARTNER) ?? (caughtLosers.includes(PARTNER) ? 'wince' : partnerMoodBase);
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
-  const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
+  // Shared-game challenges lock the Shed: one-use items would change the
+  // cards or the information mid-game, and the cards are the promise.
+  const inChallenge = !!game.challenge;
+  const canPeek = !inChallenge && profile.mirror > 0 && game.phase === 'play' && !banner;
   // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
-  const canClover = profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
+  const canClover = !inChallenge && profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
   const playClover = () => {
     const next = applyClover(game);
     if (next === game) return;
@@ -500,7 +503,7 @@ export default function Game() {
     setGame(next);
   };
   // Sneaky Sunglasses: once per deal, any time before the deal ends.
-  const canShades = profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
+  const canShades = !inChallenge && profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
   const putOnShades = () => {
     const next = applySunglasses(game);
     if (next === game) return;

@@ -10,7 +10,7 @@ import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Scr
 import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT, PHONE_W } from '../constants/theme';
 import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, partnerById, xpProgressPct } from '../constants/partners';
-import { partnerFirstName } from '../constants/items';
+import { itemById, partnerFirstName } from '../constants/items';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SURVEY_PROMPT_BODY, SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
 import { useApp } from '../state/store';
@@ -23,12 +23,14 @@ import {
 } from '../services/shareResult';
 import { REVIEW_PROMPT_DELAY_MS } from '../services/reviewPrompt';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
+import { buildChallengeShareText, encodeChallenge, type ChallengeData } from '../engine/challenge';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Result() {
-  const { result, lastResult, profile, surveyState, recordSurveyPromptShown, grantShareReward, maybeRequestReview } = useApp();
+  const { result, lastResult, profile, surveyState, recordSurveyPromptShown, grantShareReward, maybeRequestReview, startChallenge } = useApp();
   const [share, setShare] = useState(false);
+  const [shareGame, setShareGame] = useState(false);
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [surveyDismissed, setSurveyDismissed] = useState(false);
@@ -41,7 +43,7 @@ export default function Result() {
   // Every dismiss path (Not now, backdrop tap, system back) behaves the
   // same: the ask was already counted when the pop-up showed.
   const [surveyDue] = useState(
-    () => result !== null && shouldShowSurveyPrompt(surveyState, result.rankAfter, new Date()),
+    () => result !== null && !result.challenge && shouldShowSurveyPrompt(surveyState, result.rankAfter, new Date()),
   );
   const surveyRecorded = useRef(false);
   useEffect(() => {
@@ -62,7 +64,7 @@ export default function Result() {
   }, [share]);
   const reviewAttempted = useRef(false);
   useEffect(() => {
-    if (!result || reviewAttempted.current) return undefined;
+    if (!result || result.challenge || reviewAttempted.current) return undefined;
     const t = setTimeout(() => {
       reviewAttempted.current = true;
       void maybeRequestReview({
@@ -105,7 +107,59 @@ export default function Result() {
   const levelUp = floorAfter !== floorBefore ? floorAfter : null;
   const unlock = res.newlyBuyable[0] ?? null;
   const joined = res.newlyJoined?.[0] ?? null;
-  const item = profile.equip[p.id];
+  const item = res.itemId ?? undefined;
+  const inChallenge = !!res.challenge;
+  // The code that deals this exact game again, with this result as the
+  // score to beat.
+  const gameData: ChallengeData = {
+    seed: res.seed,
+    partnerId: res.partnerId,
+    itemId: res.itemId,
+    opponents: res.opponents,
+    difficulty: res.difficulty,
+    rules: res.rules,
+    target: res.target,
+    senderWon: res.won,
+    senderUs: res.finalUs,
+    senderThem: res.finalThem,
+    chemistryLevel: res.chemistryLevel,
+    seePartnerPromise: res.seePartnerPromise,
+    cloverDeals: res.cloverDeals,
+  };
+  const gameCode = encodeChallenge(gameData);
+  const openGameShare = () => {
+    setShareText(buildChallengeShareText(gameData, gameCode));
+    setShareGame(true);
+    setShare(true);
+  };
+  const openResultShare = () => {
+    setShareText(
+      buildResultShareText({ partnerName: p.name, won: res.won, finalUs: res.finalUs, finalThem: res.finalThem, lastDeal }),
+    );
+    setShareGame(false);
+    setShare(true);
+  };
+  const playChallengeAgain = () => {
+    if (!res.challenge) return;
+    startChallenge({
+      ...gameData,
+      senderWon: res.challenge.senderWon,
+      senderUs: res.challenge.senderUs,
+      senderThem: res.challenge.senderThem,
+    });
+    router.replace('/game');
+  };
+  const challengeVerdict = res.challenge
+    ? res.won && !res.challenge.senderWon
+      ? 'You took a game they could not. The backyard is yours.'
+      : !res.won && res.challenge.senderWon
+        ? 'They keep the crown. Same cards, better day.'
+        : res.finalUs - res.finalThem > res.challenge.senderUs - res.challenge.senderThem
+          ? 'Same cards, bigger win. You take it.'
+          : res.finalUs - res.finalThem < res.challenge.senderUs - res.challenge.senderThem
+            ? 'Same cards, and they still edge it.'
+            : 'Dead even. Run it back?'
+    : null;
   const missedBy = lastDeal ? Math.max(0, lastDeal.usPromise - lastDeal.usWon) : 0;
 
   const doShare = async () => {
@@ -117,7 +171,9 @@ export default function Result() {
     setShare(false);
     if (Platform.OS !== 'web') await new Promise((resolve) => setTimeout(resolve, 350));
     const { status } = await shareResultText(shareText);
-    const reward = await grantShareReward(status);
+    // Shared games earn no Coins, and that includes the share reward:
+    // Share Back from a challenge result never pays.
+    const reward = inChallenge ? 0 : await grantShareReward(status);
     if (reward > 0) setToast(`+${reward} Coins`);
     else if (status === 'copied') setToast('Copied');
     else if (status === 'failed') setToast('Couldn’t share — copy the text instead');
@@ -132,19 +188,26 @@ export default function Result() {
           <Sheet visible={share} onClose={() => setShare(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <T x size={18}>
-                Share your result
+                {shareGame ? 'Share this game' : 'Share your result'}
               </T>
               <IconBtn icon="close" label="Close" onPress={() => setShare(false)} />
             </View>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-              <View style={{ width: 128, height: 160, backgroundColor: COLORS.cream, borderWidth: 4, borderColor: COLORS.ink, padding: 8, alignItems: 'center', gap: 6 }}>
-                <Avatar stem={p.portrait} size={80} mood={res.won ? 'happy' : 'wince'} item={item} />
-                <T px size={12}>
+              <View style={{ width: 128, minHeight: 160, backgroundColor: COLORS.cream, borderWidth: 4, borderColor: COLORS.ink, padding: 8, alignItems: 'center', gap: 6 }}>
+                <Avatar stem={p.portrait} size={shareGame ? 72 : 80} mood={res.won ? 'happy' : 'wince'} item={item} />
+                <T px size={shareGame ? 10 : 12}>
                   {res.finalUs} to {res.finalThem}
                 </T>
-                <T size={10} center>
-                  +{res.coinsEarned} Coins
-                </T>
+                {shareGame ? (
+                  <T size={9} center>
+                    {p.name}
+                    {res.itemId ? ` · ${itemById(res.itemId)?.name}` : ''}
+                  </T>
+                ) : (
+                  <T size={10} center>
+                    +{res.coinsEarned} Coins
+                  </T>
+                )}
               </View>
               <TextInput
                 multiline
@@ -154,8 +217,12 @@ export default function Result() {
                 style={{ flex: 1, minHeight: 160, borderWidth: 3, borderColor: COLORS.ink, padding: 8, fontFamily: FONT.body, fontSize: 15, lineHeight: 20, color: COLORS.ink, backgroundColor: '#fff', textAlignVertical: 'top' }}
               />
             </View>
-            <T size={12}>Tap the text to edit it before sending. The share never shows card order or the deck.</T>
-            {shareRewardAvailable(profile.lastShareRewardDate, shareRewardDay(new Date())) ? (
+            <T size={12}>
+              {shareGame
+                ? 'Whoever opens this plays the same cards with the same partner and item. Tap the text to edit it before sending.'
+                : 'Tap the text to edit it before sending. The share never shows card order or the deck.'}
+            </T>
+            {!inChallenge && shareRewardAvailable(profile.lastShareRewardDate, shareRewardDay(new Date())) ? (
               <T size={12}>{SHARE_REWARD_LINE}</T>
             ) : null}
             <BtnP label="SHARE" size={12} onPress={() => void doShare()} />
@@ -284,6 +351,30 @@ export default function Result() {
         ) : null}
       </Panel>
 
+      {res.challenge ? (
+        <Panel style={{ padding: 12, borderRadius: 6 }}>
+          <T px size={12}>SHARED GAME</T>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+            <T size={14}>You</T>
+            <T px size={13}>
+              {res.won ? 'Won' : 'Lost'} {res.finalUs} to {res.finalThem}
+            </T>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+            <T size={14}>Them</T>
+            <T px size={13}>
+              {res.challenge.senderWon ? 'Won' : 'Lost'} {res.challenge.senderUs} to {res.challenge.senderThem}
+            </T>
+          </View>
+          <T x size={14} style={{ marginTop: 8 }}>
+            {challengeVerdict}
+          </T>
+          <T size={12} style={{ marginTop: 4 }}>
+            Shared games earn no Coins, XP, or chemistry. Bragging rights only.
+          </T>
+        </Panel>
+      ) : null}
+
       {rankedUp ? (
         <View style={{ backgroundColor: COLORS.sun, borderWidth: 4, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }}>
           <T x size={15}>
@@ -301,8 +392,10 @@ export default function Result() {
         </View>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <Coin size={27} />
+      {!inChallenge ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Coin size={27} />
         <T px size={13}>
           +{res.coinsEarned} Coins
         </T>
@@ -365,6 +458,8 @@ export default function Result() {
           </View>
         ) : null}
       </Panel>
+        </>
+      ) : null}
 
       {!readOnly && unlock && !profile.owned.includes(unlock.id) ? (
         <Panel style={{ flexDirection: 'row', gap: 10, padding: 10, alignItems: 'center' }}>
@@ -382,11 +477,17 @@ export default function Result() {
 
       {/* Buttons settle at the bottom on tall screens. */}
       <View style={{ flex: 1 }} />
-      {!readOnly ? (
+      {!readOnly && inChallenge ? (
+        <>
+          <BtnP label="PLAY IT AGAIN" onPress={playChallengeAgain} testID="play-challenge-again" />
+          <BtnS label="Share Back" onPress={openGameShare} testID="share-back" />
+        </>
+      ) : !readOnly ? (
         <BtnP label="PLAY AGAIN" onPress={() => router.push({ pathname: '/pick', params: { partner: res.partnerId } })} testID="play-again" />
       ) : null}
+      {!inChallenge ? <BtnS label="Share This Game" onPress={openGameShare} testID="share-this-game" /> : null}
       <BtnS label="Back to Home" onPress={() => router.replace('/')} />
-      <BtnS label="Share Result" onPress={() => setShare(true)} />
+      {!inChallenge ? <BtnS label="Share Result" onPress={openResultShare} /> : null}
     </Screen>
   );
 }
