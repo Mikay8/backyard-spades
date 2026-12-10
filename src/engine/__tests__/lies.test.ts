@@ -59,25 +59,28 @@ describe('player catch chance', () => {
   it('falls as rank rises: new liars are caught about half the time', () => {
     const atRank = (rank: number, difficulty: 'hard' | 'expert' = 'hard', opponents: [string, string] = ['mary', 'ken']) =>
       playerCatchChance(setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
-    // Hard bands: 50 / 45 / 40 / 35 / 30 / 25 / 20.
+    // Hard bands drop every two ranks: 50 / 45 / 40 / 35 / 30 / 25 / 20,
+    // reaching the veteran 20% at rank 13, before the Expert floor.
     expect(atRank(1)).toBe(0.5);
-    expect(atRank(4)).toBe(0.5);
-    expect(atRank(5)).toBe(0.45);
-    expect(atRank(9)).toBe(0.45);
-    expect(atRank(10)).toBe(0.4);
-    expect(atRank(14)).toBe(0.4);
-    expect(atRank(15)).toBe(0.35);
-    expect(atRank(19)).toBe(0.35);
-    expect(atRank(20)).toBe(0.3);
-    expect(atRank(29)).toBe(0.3);
-    expect(atRank(30)).toBe(0.25);
-    expect(atRank(39)).toBe(0.25);
+    expect(atRank(2)).toBe(0.5);
+    expect(atRank(3)).toBe(0.45);
+    expect(atRank(4)).toBe(0.45);
+    expect(atRank(5)).toBe(0.4);
+    expect(atRank(6)).toBe(0.4);
+    expect(atRank(7)).toBe(0.35);
+    expect(atRank(8)).toBe(0.35);
+    expect(atRank(9)).toBe(0.3);
+    expect(atRank(10)).toBe(0.3);
+    expect(atRank(11)).toBe(0.25);
+    expect(atRank(12)).toBe(0.25);
+    expect(atRank(13)).toBe(0.2);
+    expect(atRank(14)).toBe(0.2);
     expect(atRank(40)).toBe(0.2);
     expect(atRank(50)).toBe(0.2);
     // Expert runs 10 points higher in every band.
     expect(atRank(1, 'expert')).toBe(0.6);
-    expect(atRank(12, 'expert')).toBe(0.5);
-    expect(atRank(17, 'expert')).toBe(0.45);
+    expect(atRank(12, 'expert')).toBe(0.35);
+    expect(atRank(17, 'expert')).toBe(0.3);
     expect(atRank(40, 'expert')).toBe(0.3);
     // The Eye still shifts the band, and sunglasses still halve it.
     expect(atRank(1, 'hard', ['privateeye', 'mary'])).toBe(0.6);
@@ -91,19 +94,19 @@ describe('player catch chance', () => {
     const atRank = (rank: number, difficulty: 'hard' | 'expert', partnerId: string, opponents: [string, string]) =>
       playerCatchChance(setPlayerPromise(createGame({ partnerId, seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
     // The ceiling is 70%, so the Eye across sharpens every band:
-    // Expert rank 1-4 base 60% + 10 = 70%; rank 5-9 base 55% + 10 = 65%.
+    // Expert rank 1-2 base 60% + 10 = 70%; rank 7-8 base 45% + 10 = 55%.
     expect(atRank(1, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.7);
-    expect(atRank(7, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.65);
+    expect(atRank(7, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.55);
     // The Eye as partner blunts the band by 10 points.
     expect(atRank(1, 'hard', 'privateeye', ['mary', 'ken'])).toBe(0.4);
-    expect(atRank(3, 'expert', 'privateeye', ['mary', 'ken'])).toBe(0.5);
+    expect(atRank(3, 'expert', 'privateeye', ['mary', 'ken'])).toBe(0.45);
     // Sunglasses halve after the Eye shift and the cap.
     const capped = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['privateeye', 'mary'], difficulty: 'expert', playerRank: 2 }), 3);
     expect(playerCatchChance(applySunglasses(capped))).toBe(0.35);
     // A Lucky Clover redeal keeps the rank snapshot from game start.
     const clovered = applyClover(createGame({ partnerId: 'oldman', seed: 7, difficulty: 'hard', playerRank: 3 }));
     expect(clovered.playerRank).toBe(3);
-    expect(playerCatchChance(setPlayerPromise(clovered, 3))).toBe(0.5);
+    expect(playerCatchChance(setPlayerPromise(clovered, 3))).toBe(0.45);
   });
 
   it('is halved by Sneaky Sunglasses and zero on Easy/Normal or with lying off', () => {
