@@ -245,6 +245,11 @@ export interface GameResult {
   target: number;
   /** Set when this result came from a shared-game challenge. */
   challenge: { senderWon: boolean; senderUs: number; senderThem: number } | null;
+  /** Teamwork perks and Clover redeals the game was played with, so a
+   *  shared code replays them for the receiver. */
+  chemistryLevel: number;
+  seePartnerPromise: boolean;
+  cloverDeals: number[];
 }
 
 /** Points needed to win a game with these settings. */
@@ -629,6 +634,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             senderUs: g.challenge.senderUs,
             senderThem: g.challenge.senderThem,
           },
+          chemistryLevel: g.chemistryLevel,
+          seePartnerPromise: g.seePartnerPromise,
+          cloverDeals: g.cloverDeals,
         };
         setResult(res);
         setLastResult(res);
@@ -739,6 +747,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         itemId: p.equip[g.partnerId] ?? null,
         target: g.target,
         challenge: null,
+        chemistryLevel: g.chemistryLevel,
+        seePartnerPromise: g.seePartnerPromise,
+        cloverDeals: g.cloverDeals,
       };
       setResult(res);
       setLastResult(res);

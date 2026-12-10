@@ -1,4 +1,4 @@
-import { advanceAi, createGame, nextDeal, playCard, setPlayerPromise, type GameState } from '../game';
+import { advanceAi, applyClover, createGame, nextDeal, playCard, setPlayerPromise, type GameState } from '../game';
 import { cardId, type Card } from '../cards';
 import { DEFAULT_HOUSE_RULES } from '../../constants/houseRules';
 import { effectiveStats, itemById } from '../../constants/items';
@@ -21,6 +21,9 @@ const sample: ChallengeData = {
   senderWon: true,
   senderUs: 250,
   senderThem: 180,
+  chemistryLevel: 2,
+  seePartnerPromise: true,
+  cloverDeals: [1, 3],
 };
 
 const handIds = (g: GameState) => g.hands.map((h) => h.map(cardId).join(','));
@@ -99,7 +102,8 @@ describe('challenge codes', () => {
 
   it('rejects tampered and nonsense codes', () => {
     const code = encodeChallenge(sample);
-    const tampered = code.slice(0, -1) + (code.endsWith('0') ? '1' : '0');
+    const mid = 12;
+    const tampered = code.slice(0, mid) + (code[mid] === '0' ? '1' : '0') + code.slice(mid + 1);
     expect(decodeChallenge(tampered)).toBeNull();
     expect(decodeChallenge('hello')).toBeNull();
     expect(decodeChallenge('')).toBeNull();
@@ -118,7 +122,38 @@ describe('challenge games', () => {
     // The locked item's boosts are in the dots the AI plays from.
     expect(g.partnerTraits).toEqual(effectiveStats(partnerById('milo'), itemById('mouse')));
     expect(g.partnerTraits.savesSpades).toBeGreaterThan(partnerById('milo').stats.savesSpades);
-    expect(g.chemistryLevel).toBe(0);
+    // The sender's teamwork perks ride along.
+    expect(g.chemistryLevel).toBe(2);
+    expect(g.seePartnerPromise).toBe(true);
+  });
+
+  it('replays the sender’s Lucky Clover redeals deal for deal', () => {
+    const sender = applyClover(createGame({ partnerId: 'milo', seed: 777 }));
+    expect(sender.cloverDeals).toEqual([1]);
+    const data: ChallengeData = {
+      ...sample,
+      seed: 777,
+      itemId: null,
+      difficulty: sender.difficulty,
+      opponents: sender.opponents,
+      rules: sender.rules,
+      target: sender.target,
+      chemistryLevel: sender.chemistryLevel,
+      seePartnerPromise: sender.seePartnerPromise,
+      cloverDeals: sender.cloverDeals,
+    };
+    const receiver = createChallengeGame(data);
+    expect(handIds(receiver)).toEqual(handIds(sender));
+    expect(receiver.promises).toEqual(sender.promises);
+    expect(receiver.cloverUsed).toBe(true);
+    expect(receiver.challenge).not.toBeNull();
+  });
+
+  it('records Clover deals as they are used', () => {
+    const g = applyClover(createGame({ partnerId: 'milo', seed: 5 }));
+    expect(g.cloverDeals).toEqual([1]);
+    const scored: GameState = { ...g, phase: 'dealScore' };
+    expect(nextDeal(scored).cloverDeals).toEqual([1]);
   });
 
   it('challenge info survives into the next deal', () => {

@@ -7,7 +7,7 @@ import { ITEMS, effectiveStats, itemById } from '../constants/items';
 import { PARTNERS, partnerById } from '../constants/partners';
 import type { Difficulty } from '../constants/difficulty';
 import type { HouseRules } from '../constants/houseRules';
-import { createGame, type GameState } from './game';
+import { createGame, replayCloverIfNeeded, type GameState } from './game';
 
 export interface ChallengeData {
   seed: number;
@@ -22,6 +22,12 @@ export interface ChallengeData {
   senderWon: boolean;
   senderUs: number;
   senderThem: number;
+  /** The sender's chemistry level (0-3) and promise visibility, so the
+   *  receiver's partner plays with the same teamwork perks. */
+  chemistryLevel: number;
+  seePartnerPromise: boolean;
+  /** Deals where the sender used a Lucky Clover; replayed exactly. */
+  cloverDeals: number[];
 }
 
 const WEARABLES = ITEMS.filter((i) => !i.once);
@@ -85,6 +91,7 @@ export const encodeChallenge = (d: ChallengeData): string => {
   const itemIdx = d.itemId ? WEARABLES.findIndex((i) => i.id === d.itemId) : 255;
   const oppL = CAST.findIndex((c) => c.id === d.opponents[0]);
   const oppR = CAST.findIndex((c) => c.id === d.opponents[1]);
+  const cloverMask = d.cloverDeals.reduce((m, deal) => (deal >= 1 && deal <= 24 ? m | (1 << (deal - 1)) : m), 0);
   const bytes = [
     VERSION,
     ...u32(d.seed >>> 0),
@@ -98,6 +105,10 @@ export const encodeChallenge = (d: ChallengeData): string => {
     d.senderWon ? 1 : 0,
     ...u16(Math.max(0, Math.min(65535, d.senderUs))),
     ...u16(Math.max(0, Math.min(65535, d.senderThem))),
+    (Math.max(0, Math.min(3, d.chemistryLevel)) & 3) | (d.seePartnerPromise ? 4 : 0),
+    cloverMask & 255,
+    (cloverMask >> 8) & 255,
+    (cloverMask >> 16) & 255,
   ];
   const body = toBase32([...bytes, checksum(bytes)]);
   const grouped = body.match(/.{1,4}/g)?.join('-') ?? body;
@@ -109,9 +120,9 @@ export const decodeChallenge = (raw: string): ChallengeData | null => {
   const cleaned = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const body = cleaned.startsWith('BS1') ? cleaned.slice(3) : cleaned;
   const bytes = fromBase32(body);
-  if (!bytes || bytes.length !== 18) return null;
-  const payload = bytes.slice(0, 17);
-  if (checksum(payload) !== bytes[17]) return null;
+  if (!bytes || bytes.length !== 22) return null;
+  const payload = bytes.slice(0, 21);
+  if (checksum(payload) !== bytes[21]) return null;
   if (payload[0] !== VERSION) return null;
   const partner = PARTNERS[payload[5]];
   const item = payload[6] === 255 ? null : WEARABLES[payload[6]];
@@ -138,30 +149,39 @@ export const decodeChallenge = (raw: string): ChallengeData | null => {
     senderWon: payload[12] === 1,
     senderUs: readU16(payload, 13),
     senderThem: readU16(payload, 15),
+    chemistryLevel: payload[17] & 3,
+    seePartnerPromise: (payload[17] & 4) !== 0,
+    cloverDeals: Array.from({ length: 24 }, (_, i) => i + 1).filter(
+      (deal) => ((payload[18] | (payload[19] << 8) | (payload[20] << 16)) >> (deal - 1)) & 1,
+    ),
   };
 };
 
 /** Start the shared game: same seed, same partner wearing the locked
- *  item, same opponents, difficulty, and rules. Chemistry perks stay off
- *  so the cards are the only home-field advantage either side had. */
+ *  item, same opponents, difficulty, rules, chemistry perks, and promise
+ *  visibility the sender played with. The sender's Lucky Clover redeals
+ *  replay exactly (they are seeded), so the cards match deal for deal. */
 export const createChallengeGame = (d: ChallengeData): GameState =>
-  createGame({
-    partnerId: d.partnerId,
-    seed: d.seed,
-    opponents: d.opponents,
-    difficulty: d.difficulty,
-    rules: d.rules,
-    target: d.target,
-    partnerTraits: effectiveStats(partnerById(d.partnerId), itemById(d.itemId)),
-    chemistryLevel: 0,
-    seePartnerPromise: false,
-    challenge: {
-      itemId: d.itemId,
-      senderWon: d.senderWon,
-      senderUs: d.senderUs,
-      senderThem: d.senderThem,
-    },
-  });
+  replayCloverIfNeeded(
+    createGame({
+      partnerId: d.partnerId,
+      seed: d.seed,
+      opponents: d.opponents,
+      difficulty: d.difficulty,
+      rules: d.rules,
+      target: d.target,
+      partnerTraits: effectiveStats(partnerById(d.partnerId), itemById(d.itemId)),
+      chemistryLevel: d.chemistryLevel,
+      seePartnerPromise: d.seePartnerPromise,
+      cloverDeals: d.cloverDeals,
+      challenge: {
+        itemId: d.itemId,
+        senderWon: d.senderWon,
+        senderUs: d.senderUs,
+        senderThem: d.senderThem,
+      },
+    }),
+  );
 
 export const challengeLink = (code: string): string =>
   `https://backyard-spades-production.up.railway.app/challenge?c=${encodeURIComponent(code)}`;

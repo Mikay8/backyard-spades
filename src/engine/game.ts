@@ -125,6 +125,9 @@ export interface GameState {
   opponents: [string, string];
   /** A Lucky Clover was used this deal (one per deal; resets on the next). */
   cloverUsed: boolean;
+  /** Deal numbers where a Lucky Clover redealt the hands. Carried into
+   *  shared-game codes so the receiver's game replays the same redeals. */
+  cloverDeals: number[];
   /** Sneaky Sunglasses on: you may play any card this deal (resets on the next). */
   shades: boolean;
   /** The Monster has used its one lie this deal. */
@@ -223,6 +226,8 @@ export interface NewGameOptions {
   dealerSeat?: number;
   /** Shared-game challenge info, when this game came from a code. */
   challenge?: ChallengeInfo;
+  /** Deals where the sender used a Lucky Clover (shared games replay them). */
+  cloverDeals?: number[];
 }
 
 const dealHands = (seed: number, deal: number, fixedHands?: Card[][]): Card[][] => {
@@ -287,8 +292,11 @@ export const applyClover = (state: GameState): GameState => {
       if (score >= old + CLOVER_GAIN) break;
     }
   }
+  const cloverDeals = state.cloverDeals.includes(state.dealNumber)
+    ? state.cloverDeals
+    : [...state.cloverDeals, state.dealNumber];
   // Nothing beat your hand (very rare): keep it rather than make it worse.
-  if (!best) return { ...state, cloverUsed: true };
+  if (!best) return { ...state, cloverUsed: true, cloverDeals };
   const fresh = createGame({
     partnerId: state.partnerId,
     seePartnerPromise: state.seePartnerPromise,
@@ -317,7 +325,9 @@ export const applyClover = (state: GameState): GameState => {
     secondWindUsed: state.secondWindUsed,
     nickGiftUsed: state.nickGiftUsed,
     cloverUsed: true,
+    cloverDeals,
     shades: state.shades,
+    challenge: state.challenge,
   };
 };
 
@@ -480,8 +490,15 @@ export const createGame = (opts: NewGameOptions): GameState => {
     crowdFavoriteThisDeal: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
     challenge: opts.challenge ?? null,
+    cloverDeals: opts.cloverDeals ?? [],
   };
 };
+
+/** Deal a shared game's opening deal, replaying the sender's Lucky
+ *  Clover redeal when they used one on this deal. The redeal is seeded,
+ *  so the replay lands on the exact hands the sender played. */
+export const replayCloverIfNeeded = (state: GameState): GameState =>
+  state.cloverDeals.includes(state.dealNumber) && !state.cloverUsed ? applyClover(state) : state;
 
 /** Whole-game partner counters carry into the next deal; the per-deal
  *  promise/won fields come from the fresh deal. */
@@ -1232,8 +1249,9 @@ export const nextDeal = (state: GameState): GameState => {
     kayLieBanned: state.kayLieBanned,
     cherylLieUsed: state.cherylLieUsed,
     challenge: state.challenge ?? undefined,
+    cloverDeals: state.cloverDeals,
   });
-  return {
+  return replayCloverIfNeeded({
     ...fresh,
     dealNumber: state.dealNumber + 1,
     scores: state.scores,
@@ -1245,7 +1263,7 @@ export const nextDeal = (state: GameState): GameState => {
     broncoNoseUsed: state.broncoNoseUsed,
     secondWindUsed: state.secondWindUsed,
     nickGiftUsed: state.nickGiftUsed,
-  };
+  });
 };
 
 /** Fixed tutorial deal — brief §13. Hands: [you, left, partner, right]. */

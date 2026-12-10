@@ -122,6 +122,9 @@ export default function Result() {
     senderWon: res.won,
     senderUs: res.finalUs,
     senderThem: res.finalThem,
+    chemistryLevel: res.chemistryLevel,
+    seePartnerPromise: res.seePartnerPromise,
+    cloverDeals: res.cloverDeals,
   };
   const gameCode = encodeChallenge(gameData);
   const openGameShare = () => {
@@ -168,7 +171,9 @@ export default function Result() {
     setShare(false);
     if (Platform.OS !== 'web') await new Promise((resolve) => setTimeout(resolve, 350));
     const { status } = await shareResultText(shareText);
-    const reward = await grantShareReward(status);
+    // Shared games earn no Coins, and that includes the share reward:
+    // Share Back from a challenge result never pays.
+    const reward = inChallenge ? 0 : await grantShareReward(status);
     if (reward > 0) setToast(`+${reward} Coins`);
     else if (status === 'copied') setToast('Copied');
     else if (status === 'failed') setToast('Couldn’t share — copy the text instead');
@@ -189,12 +194,12 @@ export default function Result() {
             </View>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
               <View style={{ width: 128, minHeight: 160, backgroundColor: COLORS.cream, borderWidth: 4, borderColor: COLORS.ink, padding: 8, alignItems: 'center', gap: 6 }}>
-                <Avatar stem={p.portrait} size={80} mood={res.won ? 'happy' : 'wince'} item={item} />
-                <T px size={12}>
+                <Avatar stem={p.portrait} size={shareGame ? 72 : 80} mood={res.won ? 'happy' : 'wince'} item={item} />
+                <T px size={shareGame ? 10 : 12}>
                   {res.finalUs} to {res.finalThem}
                 </T>
                 {shareGame ? (
-                  <T size={10} center>
+                  <T size={9} center>
                     {p.name}
                     {res.itemId ? ` · ${itemById(res.itemId)?.name}` : ''}
                   </T>
@@ -217,7 +222,7 @@ export default function Result() {
                 ? 'Whoever opens this plays the same cards with the same partner and item. Tap the text to edit it before sending.'
                 : 'Tap the text to edit it before sending. The share never shows card order or the deck.'}
             </T>
-            {shareRewardAvailable(profile.lastShareRewardDate, shareRewardDay(new Date())) ? (
+            {!inChallenge && shareRewardAvailable(profile.lastShareRewardDate, shareRewardDay(new Date())) ? (
               <T size={12}>{SHARE_REWARD_LINE}</T>
             ) : null}
             <BtnP label="SHARE" size={12} onPress={() => void doShare()} />
