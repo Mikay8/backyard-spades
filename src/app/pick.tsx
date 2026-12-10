@@ -8,17 +8,17 @@
 // NEXT goes to Pick Items. On a short phone the page scrolls as a whole.
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
 import { Lock } from '../components/PartnerCard';
 import { BuySheet } from '../components/sheets';
-import { Avatar, BtnP, BtnS, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
-import { COLORS } from '../constants/theme';
+import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
+import { COLORS, PHONE_W } from '../constants/theme';
 import { CAST } from '../constants/cast';
 import { boostLabel, effectiveStats, itemById } from '../constants/items';
-import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, stripLead, type PartnerDef } from '../constants/partners';
+import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { chemistryLevelName } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { useApp } from '../state/store';
@@ -72,11 +72,21 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; o
 };
 
 export default function Pick() {
-  const { profile, rank, setPicked, settings } = useApp();
+  const { profile, rank, setPicked, settings, loaded, markPickIntroSeen } = useApp();
   const pal = usePalette();
   const { wide, height } = useLayout();
   const short = height < 760;
   const level = effectiveDifficulty(settings.difficulty, rank);
+  // First-pick intro popup, once per player, and only for players who
+  // skipped the interactive tutorial (its end screen covers partners and
+  // items). Hard/Expert starters get the "Spades, but different" version;
+  // Easy starters get "New to the Backyard?". Normal starters know the
+  // basics: no popup. Anyone with a past save skips it via the migration.
+  const showIntro =
+    loaded &&
+    ((level === 'hard' || level === 'expert')
+      ? !profile.seenHardIntro && (!profile.tutorialDone || profile.gamesPlayed > 0)
+      : !profile.seenPickIntro && !profile.tutorialDone && profile.gamesPlayed === 0 && level === 'easy');
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -146,6 +156,99 @@ export default function Pick() {
             }}
           />
           <Toast text={toast} bottom={150} />
+          <Modal transparent visible={showIntro} animationType="fade" onRequestClose={markPickIntroSeen}>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: COLORS.scrim,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 18,
+              }}
+            >
+              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={markPickIntroSeen} accessibilityLabel="Close" testID="pick-intro-backdrop" />
+              <View
+                style={{
+                  width: '100%',
+                  maxWidth: PHONE_W - 36,
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.ink,
+                  borderRadius: 14,
+                  boxShadow: `0 6px 0 ${COLORS.ink}`,
+                  padding: 18,
+                  gap: 10,
+                }}
+                accessibilityViewIsModal
+              >
+                <T px size={16} center accessibilityRole="header">
+                  {level === 'hard' || level === 'expert' ? 'SPADES, BUT DIFFERENT' : 'NEW TO THE BACKYARD?'}
+                </T>
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+                  {['milo', 'kay', 'cheryl', 'monster'].map((id) => (
+                    <Avatar key={id} stem={partnerById(id).portrait} size={62} label={partnerById(id).name} />
+                  ))}
+                </View>
+                <T size={15} center>
+                  {level === 'hard' || level === 'expert'
+                    ? 'Your partner is crew. Each plays their own way. Pick wisely.'
+                    : 'Spades with the neighborhood crew. Pick your partner.'}
+                </T>
+                <View style={{ gap: 10 }}>
+                  {(level === 'hard' || level === 'expert'
+                    ? [
+                        { visual: <Avatar stem={partnerById('kay').portrait} size={44} />, head: 'Styles + skills', body: 'Some promise big. Some chase zero.' },
+                        { visual: <ItemIcon id="goggles" size={44} />, head: 'Items change play', body: "Boost a partner's weak spots in the Shed." },
+                        {
+                          visual: (
+                            <View
+                              style={{
+                                backgroundColor: COLORS.sun,
+                                borderWidth: 3,
+                                borderColor: COLORS.ink,
+                                borderRadius: 10,
+                                paddingVertical: 5,
+                                paddingHorizontal: 7,
+                              }}
+                            >
+                              <T x size={11} center>
+                                Call it!
+                              </T>
+                            </View>
+                          ),
+                          head: 'Call it!',
+                          body: 'Opponents may cut or dump while holding the suit. Tap Call it! to catch them: +10 if you are right, −10 if you are wrong.',
+                        },
+                        { visual: <Avatar stem={partnerById('luchador').portrait} size={44} />, head: 'Some will cut you', body: "A partner or opponent can trump your winning card. Watch who's out of the suit." },
+                      ]
+                    : [
+                        { visual: <Avatar stem={partnerById('milo').portrait} size={44} />, head: 'Promise your rounds', body: "Say how many you'll win. Spades beat everything." },
+                        {
+                          visual: (
+                            <T x size={30} center>
+                              ♠
+                            </T>
+                          ),
+                          head: 'Extras cost you',
+                          body: 'Win too many and it counts against you.',
+                        },
+                        { visual: <Avatar stem={partnerById('kay').portrait} size={44} />, head: 'Go zero for +100', body: 'Win none and pull it off. Win one: −100.' },
+                        { visual: <Coin size={40} />, head: 'Grow the crew', body: 'Win Coins. Unlock new partners.' },
+                      ]
+                  ).map((row) => (
+                    <View key={row.head} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <View style={{ width: 48, alignItems: 'center' }}>{row.visual}</View>
+                      <View style={{ flex: 1 }}>
+                        <T x size={14}>{row.head}</T>
+                        <T size={13}>{row.body}</T>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+                <BtnP label="LET'S PLAY" size={12} onPress={markPickIntroSeen} testID="pick-intro-play" />
+              </View>
+            </View>
+          </Modal>
         </>
       }
     >
@@ -196,6 +299,31 @@ export default function Pick() {
               </View>
             </View>
             <T size={14}>“{p.quirk}”</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <T size={12} style={{ opacity: 0.85 }}>
+                Playing level:
+              </T>
+              <PlayingLevelChip level={playingLevelLabel(p)} />
+            </View>
+            {p.specialSkill ? (
+              <View
+                style={{
+                  backgroundColor: COLORS.sun,
+                  borderWidth: 3,
+                  borderColor: COLORS.ink,
+                  borderRadius: 8,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  gap: 2,
+                }}
+                accessibilityLabel={`Skill: ${p.specialSkill.name}. ${p.specialSkill.short}`}
+              >
+                <T px size={10}>
+                  SKILL: {p.specialSkill.name.toUpperCase()}
+                </T>
+                <T size={13}>{p.specialSkill.short}</T>
+              </View>
+            ) : null}
             {item ? (
               <View
                 style={{
@@ -267,20 +395,6 @@ export default function Pick() {
           </View>
         ) : null}
 
-        <View style={{ gap: 4 }}>
-          <T size={13}>
-            <T x size={13} color={pal.ok}>
-              Good with you if…{' '}
-            </T>
-            {stripLead(p.goodWith)}
-          </T>
-          <T size={13}>
-            <T x size={13} color={pal.bad}>
-              Watch out…{' '}
-            </T>
-            {stripLead(p.watchOut)}
-          </T>
-        </View>
       </View>
     </Screen>
   );
