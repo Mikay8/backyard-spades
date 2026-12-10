@@ -97,6 +97,8 @@ export interface Profile {
   tutorialDone: boolean;
   /** The welcome screen has been through (first run only). */
   welcomed: boolean;
+  /** A shared-game code waiting while a first-timer plays the tutorial. */
+  pendingChallengeCode: string | null;
   /** The new-player intro popup on the Pick screen has been dismissed. */
   seenPickIntro: boolean;
   /** The Hard/Expert "Spades, but different" popup has been dismissed.
@@ -143,6 +145,7 @@ export const EMPTY_PROFILE: Profile = {
   lastGame: null,
   tutorialDone: false,
   welcomed: false,
+  pendingChallengeCode: null,
   seenPickIntro: false,
   seenHardIntro: false,
   experience: null,
@@ -302,6 +305,8 @@ interface AppContextValue {
   markTutorialDone: () => void;
   /** Finish the welcome screen: record experience, set starting difficulty. */
   completeWelcome: (experience: ExperienceLevel) => void;
+  markWelcomed: () => void;
+  setPendingChallenge: (code: string | null) => void;
   /** Change experience later (Settings) — also resets the difficulty choice. */
   setExperience: (experience: ExperienceLevel) => void;
   resetAll: () => void;
@@ -531,6 +536,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void setJSON(PROFILE_KEY, p);
   }, []);
 
+  const setPendingChallenge = useCallback(
+    (code: string | null) => {
+      const p = profileRef.current;
+      if (p.pendingChallengeCode !== code) saveProfile({ ...p, pendingChallengeCode: code });
+    },
+    [saveProfile],
+  );
+
   const updateSettings = useCallback(
     (patch: Partial<Settings>) => {
       setSettings((prev) => {
@@ -584,13 +597,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [saveProfile]);
 
-  const startChallenge = useCallback((data: ChallengeData) => {
-    setResult(null);
-    setHeartLoss(null);
-    lastCaughtLieRef.current = 0;
-    heartLossLogRef.current = [];
-    setGameState(createChallengeGame(data));
-  }, []);
+  const startChallenge = useCallback(
+    (data: ChallengeData) => {
+      setResult(null);
+      setHeartLoss(null);
+      lastCaughtLieRef.current = 0;
+      heartLossLogRef.current = [];
+      setPendingChallenge(null);
+      setGameState(createChallengeGame(data));
+    },
+    [setPendingChallenge],
+  );
 
   const finishGame = useCallback(
     (g: GameState): GameResult => {
@@ -811,6 +828,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [saveProfile, updateSettings],
   );
 
+  const markWelcomed = useCallback(() => {
+    const p = profileRef.current;
+    if (!p.welcomed) saveProfile({ ...p, welcomed: true });
+  }, [saveProfile]);
+
   const setExperience = useCallback(
     (experience: ExperienceLevel) => {
       const p = profileRef.current;
@@ -1020,6 +1042,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateSettings,
       markTutorialDone,
       completeWelcome,
+      markWelcomed,
+      setPendingChallenge,
       setExperience,
       resetAll,
       buyItem,
@@ -1038,7 +1062,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

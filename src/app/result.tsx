@@ -188,7 +188,7 @@ export default function Result() {
           <Sheet visible={share} onClose={() => setShare(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <T x size={18}>
-                {shareGame ? 'Share this game' : 'Share your result'}
+                {shareGame ? 'Challenge friends with this deck' : 'Share your result'}
               </T>
               <IconBtn icon="close" label="Close" onPress={() => setShare(false)} />
             </View>
@@ -480,12 +480,19 @@ export default function Result() {
       {!readOnly && inChallenge ? (
         <>
           <BtnP label="PLAY IT AGAIN" onPress={playChallengeAgain} testID="play-challenge-again" />
-          <BtnS label="Share Back" onPress={openGameShare} testID="share-back" />
+          <BtnS label="Share Back" onPress={openGameShare} testID="share-back" style={{ backgroundColor: COLORS.gold }} />
         </>
       ) : !readOnly ? (
         <BtnP label="PLAY AGAIN" onPress={() => router.push({ pathname: '/pick', params: { partner: res.partnerId } })} testID="play-again" />
       ) : null}
-      {!inChallenge ? <BtnS label="Share This Game" onPress={openGameShare} testID="share-this-game" /> : null}
+      {!inChallenge ? (
+        <BtnS
+          label="Challenge Friends With This Deck"
+          onPress={openGameShare}
+          testID="share-this-game"
+          style={{ backgroundColor: COLORS.gold }}
+        />
+      ) : null}
       <BtnS label="Back to Home" onPress={() => router.replace('/')} />
       {!inChallenge ? <BtnS label="Share Result" onPress={openResultShare} /> : null}
     </Screen>
