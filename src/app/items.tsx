@@ -3,11 +3,12 @@
 // stats, then START GAME. Coins sit top right; more items are in the Shed.
 import { router } from 'expo-router';
 import React from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
-import { BtnP, BtnS, Coin, CoinsPill, Frame, Header, ItemIcon, LinkBtn, Screen, StatBars, T, Toast, coinsText, usePalette } from '../components/ui';
-import { COLORS, PHONE_W } from '../constants/theme';
+import { BtnP, BtnS, Coin, CoinsPill, Frame, Header, ItemIcon, Screen, StatBars, T, Toast, coinsText, usePalette } from '../components/ui';
+import { NotEnoughCoins } from '../components/sheets';
+import { COLORS } from '../constants/theme';
 import { ITEMS, SIGNATURE_ITEM, boostLabel, effectiveStats, itemById, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { partnerById } from '../constants/partners';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
@@ -181,69 +182,21 @@ export default function PickItems() {
       overlay={
         <>
           <Toast text={toast} bottom={150} />
-          <Modal transparent visible={shortItem !== null} animationType="fade" onRequestClose={() => setShortItem(null)}>
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: COLORS.scrim,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: 18,
-              }}
-            >
-              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={() => setShortItem(null)} accessibilityLabel="Close" testID="short-coins-backdrop" />
-              <View
-                style={{
-                  width: '100%',
-                  maxWidth: PHONE_W - 36,
-                  backgroundColor: COLORS.paper,
-                  borderWidth: 4,
-                  borderColor: COLORS.ink,
-                  borderRadius: 14,
-                  boxShadow: `0 6px 0 ${COLORS.ink}`,
-                  padding: 18,
-                  gap: 10,
-                }}
-                accessibilityViewIsModal
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-                  <Coin size={48} />
-                </View>
-                <T px size={16} center accessibilityRole="header">
-                  NOT ENOUGH COINS
-                </T>
-                <T size={15} center>
-                  {shortItem
-                    ? `The ${shortItem.name} costs ${itemPrice(shortItem, profile.partnerStats)} Coins. You have ${coinsText(profile.coins)}, so you need ${itemPrice(shortItem, profile.partnerStats) - profile.coins} more.`
-                    : ''}
-                </T>
-                <T size={14} center>
-                  Earn Coins by winning games, or top up in the Coin Shop.
-                </T>
-                <BtnP
-                  label="BUY COINS"
-                  size={12}
-                  onPress={() => {
-                    setShortItem(null);
-                    router.push('/coins');
-                  }}
-                  testID="short-coins-buy"
-                />
-                <BtnS
-                  label="Earn them: play a game"
-                  onPress={() => {
-                    setShortItem(null);
-                    startGame(partner.id);
-                    router.push('/game');
-                  }}
-                  testID="short-coins-earn"
-                />
-                <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-                  <LinkBtn label="Not now" onPress={() => setShortItem(null)} />
-                </View>
-              </View>
-            </View>
-          </Modal>
+          <NotEnoughCoins
+            itemName={shortItem?.name ?? null}
+            price={shortItem ? itemPrice(shortItem, profile.partnerStats) : 0}
+            coins={profile.coins}
+            onClose={() => setShortItem(null)}
+            onBuyCoins={() => {
+              setShortItem(null);
+              router.push('/coins');
+            }}
+            onEarn={() => {
+              setShortItem(null);
+              startGame(partner.id);
+              router.push('/game');
+            }}
+          />
         </>
       }
     >
