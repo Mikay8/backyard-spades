@@ -261,52 +261,90 @@ const playToRight = (rightVoid: boolean, seed = 7): GameState => {
 };
 
 describe('opponent lies and challenges', () => {
+  // Left holds the Queen of hearts and the Queen of spades. You lead the
+  // Ace of hearts; following loses, so an Expert Left may cut in with the
+  // spade. The King and Ace of spades are already played, so the Queen is
+  // unbeatable. Challenges only work mid-round: you cannot call a
+  // previous round.
+  const leftLieHands = [
+    ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+    ['QH', 'QS', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'KH', '2D', '3D'],
+    ['3H', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'AD', '4D', '5D', '6D'],
+    ['2H', '3S', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AC', '2S', '4H', '5H'],
+  ].map((h) => h.map(parseCard));
+  const playToLeft = (seed: number): GameState => {
+    let g = setPlayerPromise(
+      createGame({ partnerId: 'oldman', seed, fixedHands: leftLieHands, dealerSeat: 3, difficulty: 'expert' }),
+      3,
+    );
+    g = { ...g, playedCards: [parseCard('KS'), parseCard('AS')] };
+    return playCard(g, YOU, parseCard('AH'));
+  };
+
   it('an Expert opponent cuts while holding the led suit, and a call catches it', () => {
-    // Expert lies are gated per deal; find a seed where Right takes the lie.
     let g: GameState | null = null;
     for (let seed = 1; seed <= 60; seed++) {
-      const tryG = playAiTurn(playToRight(false, seed));
-      if (tryG.challengeable?.wasLie) {
+      const tryG = playAiTurn(playToLeft(seed));
+      if (tryG.challengeable?.wasLie && tryG.challengeable.seat === LEFT) {
         g = tryG;
         break;
       }
     }
     expect(g).not.toBeNull();
     g = g as GameState;
-    // Right trumped in with the 3 of spades while holding hearts, closing
-    // the round. The lie stays challengeable into the next lead.
-    expect(g.lastRoundPlays.some((p) => p.seat === RIGHT && p.card.suit === 'S')).toBe(true);
-    expect(g.challengeable?.wasLie).toBe(true);
+    expect(g.currentPlays.some((p) => p.seat === LEFT && p.card.suit === 'S')).toBe(true);
     const caught = challengeLie(g);
     expect(caught.challengeBonus.us).toBe(10);
-    expect(caught.turnSeat).toBe(RIGHT);
-    expect(caught.hands[RIGHT].some((c) => c.suit === 'S' && c.rank === 3)).toBe(true);
-    expect(caught.currentPlays.some((p) => p.seat === RIGHT)).toBe(false);
+    expect(caught.turnSeat).toBe(LEFT);
+    expect(caught.hands[LEFT].some((c) => c.suit === 'S' && c.rank === 12)).toBe(true);
+    expect(caught.currentPlays.some((p) => p.seat === LEFT)).toBe(false);
     // The replay must follow suit.
     const replayed = playAiTurn(caught);
-    expect(replayed.lastRoundPlays.some((p) => p.seat === RIGHT && p.card.suit === 'H')).toBe(true);
+    expect(replayed.currentPlays.some((p) => p.seat === LEFT && p.card.suit === 'H')).toBe(true);
   });
 
   it('a wrong call costs 10 and closes challenges for the deal', () => {
-    let g: GameState | null = null;
-    for (let seed = 1; seed <= 60; seed++) {
-      const tryG = playAiTurn(playToRight(true, seed));
-      if (tryG.challengeable) {
-        g = tryG;
-        break;
-      }
-    }
-    expect(g).not.toBeNull();
-    g = g as GameState;
-    // Right is genuinely out of hearts only if the 4H..KH are absent; here
-    // the void hand still holds hearts, so instead verify the honest path:
-    // force a challengeable honest play by removing hearts from Right.
+    // Left is genuinely out of hearts here: the spade is honest.
+    const voidHands = [
+      ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['QS', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', '2D', '3D'],
+      ['3H', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'AD', '4D', '5D', '6D'],
+      ['2H', '3S', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AC', '2S', '4H', '5H'],
+    ].map((h) => h.map(parseCard));
+    let g = setPlayerPromise(
+      createGame({ partnerId: 'oldman', seed: 7, fixedHands: voidHands, dealerSeat: 3, difficulty: 'expert' }),
+      3,
+    );
+    g = playCard(g, YOU, parseCard('AH'));
+    g = playAiTurn(g);
     expect(g.challengeable).not.toBeNull();
-    const honest: GameState = { ...g, challengeable: { seat: RIGHT, card: parseCard('3S'), wasLie: false, ledSuit: 'H' } };
-    const called = challengeLie(honest);
-    expect(called.challengeBonus.us).toBe(-10);
-    expect(called.challengeClosed).toBe(true);
-    expect(challengeLie(called)).toBe(called);
+    expect(g.challengeable?.wasLie).toBe(false);
+    const wrong = challengeLie(g);
+    expect(wrong.challengeBonus.us).toBe(-10);
+    expect(wrong.challengeClosed).toBe(true);
+    expect(wrong.challengeable).toBeNull();
+  });
+
+  it('an off-suit play that closes the round stays callable until the next lead', () => {
+    // Right is void in hearts and trumps in last. The prompt pauses the
+    // game, so the call is still open; letting it go closes it.
+    const voidRight = [
+      ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
+      ['2H', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD'],
+      ['3H', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS', 'AD'],
+      ['3S', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC', '2S'],
+    ].map((h) => h.map(parseCard));
+    let g = setPlayerPromise(
+      createGame({ partnerId: 'oldman', seed: 7, fixedHands: voidRight, dealerSeat: 3, difficulty: 'expert' }),
+      3,
+    );
+    g = playCard(g, YOU, parseCard('AH'));
+    g = playAiTurn(g);
+    g = playAiTurn(g);
+    g = playAiTurn(g);
+    expect(g.currentPlays).toHaveLength(0);
+    expect(g.challengeable?.seat).toBe(RIGHT);
+    expect(g.challengeable?.wasLie).toBe(false);
   });
 
   it('Little Kay lies for your team and may be caught', () => {

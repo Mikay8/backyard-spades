@@ -139,7 +139,7 @@ export interface GameState {
   /** Suits each opponent has lied about this deal (for later exposure). */
   oppLiedSuits: Record<number, Suit[]>;
   /** The latest opponent off-suit play the player may challenge. */
-  challengeable: { seat: number; card: Card; wasLie: boolean; ledSuit: Suit } | null;
+  challengeable: { seat: number; card: Card; wasLie: boolean; ledSuit: Suit; id: number } | null;
   /** A wrong call was made this deal: no more challenges until next deal. */
   challengeClosed: boolean;
   /** Challenge bonus points for this deal, by team (can be negative). */
@@ -621,6 +621,8 @@ const resolveCatch = (state: GameState): GameState => {
     ...state,
     hands,
     wonRounds,
+    lastRoundPlays: roundClosed ? [] : state.lastRoundPlays,
+    lastRoundWinner: roundClosed ? null : state.lastRoundWinner,
     rounds: roundClosed ? state.rounds.slice(0, -1) : state.rounds,
     leaderSeat: roundClosed ? state.lastRoundPlays[0].seat : state.leaderSeat,
     currentPlays: (roundClosed ? state.lastRoundPlays : state.currentPlays).filter((p) => !(p.seat === ch.seat && p.card.suit === ch.card.suit && p.card.rank === ch.card.rank)),
@@ -749,7 +751,7 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
     }
     if (card.suit !== ledSuit && ledSuit !== 'S' && (state.difficulty === 'hard' || state.difficulty === 'expert')) {
       const wasLie = state.hands[seat].some((c) => c.suit === ledSuit);
-      next.challengeable = { seat, card, wasLie, ledSuit };
+      next.challengeable = { seat, card, wasLie, ledSuit, id: state.dealNumber * 1000 + state.rounds.length * 13 + state.playedCards.length + state.currentPlays.length + 1 };
       if (wasLie) {
         next.oppLiedSuits = { ...state.oppLiedSuits, [seat]: [...(state.oppLiedSuits[seat] ?? []), ledSuit] };
       }
@@ -757,10 +759,10 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       next.challengeable = state.challengeable;
     }
   }
-  // The challenge window closes when the next seat plays. A lie played
-  // last in a round stays challengeable into the next round's lead, and
-  // a catch then unwinds the finished round.
-  if (state.challengeable && seat !== state.challengeable.seat) next.challengeable = null;
+  // The challenge window closes when the next seat plays. A play that
+  // closes the round stays challengeable until the next lead, because
+  // the prompt pauses the game before the next card lands; a catch then
+  // unwinds the finished round.
 
   if (next.currentPlays.length < 4) {
     next.turnSeat = (seat + 1) % 4;
