@@ -759,10 +759,10 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       next.challengeable = state.challengeable;
     }
   }
-  // The challenge window closes when the next seat plays. A lie played
-  // last in a round stays challengeable into the next round's lead, and
-  // a catch then unwinds the finished round.
+  // The challenge window closes when the next seat plays, and at the
+  // end of the round: you cannot call a previous round.
   if (state.challengeable && seat !== state.challengeable.seat) next.challengeable = null;
+  if (next.currentPlays.length === 4) next.challengeable = null;
 
   if (next.currentPlays.length < 4) {
     next.turnSeat = (seat + 1) % 4;
