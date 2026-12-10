@@ -702,12 +702,69 @@ export default function Game() {
           {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
           {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
           {/* Easy: ask your partner which card to play, and why. */}
+          {/* One Modal for both the off-suit prompt and the call result:
+              swapping two Modals in the same commit drops the second one
+              on iOS, which hid the CAUGHT overlay after a catch. */}
           <Modal
             transparent
-            visible={!!game.challengeable && !game.challengeClosed && game.phase === 'play' && game.challengeable.id !== dismissedChallengeId && !callResult}
+            visible={(!!game.challengeable && !game.challengeClosed && game.phase === 'play' && game.challengeable.id !== dismissedChallengeId) || !!callResult}
             animationType="fade"
-            onRequestClose={() => { if (game.challengeable) setDismissedChallengeId(game.challengeable.id); }}
+            onRequestClose={() => { if (callResult) setCallResult(null); else if (game.challengeable) setDismissedChallengeId(game.challengeable.id); }}
           >
+            {callResult ? (
+            <Pressable
+              onPress={() => setCallResult(null)}
+              style={{ flex: 1, backgroundColor: 'rgba(20,16,12,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+              accessibilityLabel="Call result"
+            >
+              <View
+                style={{
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.ink,
+                  borderRadius: 18,
+                  padding: 20,
+                  alignItems: 'center',
+                  gap: 10,
+                  maxWidth: 340,
+                  width: '100%',
+                }}
+                testID="call-result"
+              >
+                <T x size={22} style={{ color: callResult?.good ? '#2E7D4F' : '#C9432A' }}>
+                  {callResult?.title}
+                </T>
+                {callResult?.card ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <View style={{ borderWidth: 4, borderColor: COLORS.sun, borderRadius: 10, padding: 3, backgroundColor: '#FFF3C4' }}>
+                      <MiniCard card={callResult.card} />
+                    </View>
+                    {callResult.ledSuit ? (
+                      <T x size={13}>
+                        {`led: ${{ S: '♠', H: '♥', D: '♦', C: '♣' }[callResult.ledSuit]} ${SUIT_NAME[callResult.ledSuit]}`}
+                      </T>
+                    ) : null}
+                  </View>
+                ) : null}
+                <T size={14} style={{ textAlign: 'center' }}>
+                  {callResult?.text}
+                </T>
+                {callResult?.points ? (
+                  <T x size={20} style={{ color: callResult.good ? '#2E7D4F' : '#C9432A' }}>
+                    {callResult.points}
+                  </T>
+                ) : null}
+                {game.challengeBonus.us !== 0 ? (
+                  <T size={12} style={{ color: COLORS.inkSoft }}>
+                    {`Calls this deal: ${game.challengeBonus.us > 0 ? '+' : ''}${game.challengeBonus.us} points`}
+                  </T>
+                ) : null}
+                <T size={11} style={{ color: COLORS.inkSoft }}>
+                  Tap to continue
+                </T>
+              </View>
+            </Pressable>
+            ) : (
             <View style={{ flex: 1, backgroundColor: 'rgba(20,16,12,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
               <View
                 style={{
@@ -777,60 +834,7 @@ export default function Game() {
                 </View>
               </View>
             </View>
-          </Modal>
-          <Modal transparent visible={!!callResult} animationType="fade" onRequestClose={() => setCallResult(null)}>
-            <Pressable
-              onPress={() => setCallResult(null)}
-              style={{ flex: 1, backgroundColor: 'rgba(20,16,12,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}
-              accessibilityLabel="Call result"
-            >
-              <View
-                style={{
-                  backgroundColor: COLORS.paper,
-                  borderWidth: 4,
-                  borderColor: COLORS.ink,
-                  borderRadius: 18,
-                  padding: 20,
-                  alignItems: 'center',
-                  gap: 10,
-                  maxWidth: 340,
-                  width: '100%',
-                }}
-                testID="call-result"
-              >
-                <T x size={22} style={{ color: callResult?.good ? '#2E7D4F' : '#C9432A' }}>
-                  {callResult?.title}
-                </T>
-                {callResult?.card ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                    <View style={{ borderWidth: 4, borderColor: COLORS.sun, borderRadius: 10, padding: 3, backgroundColor: '#FFF3C4' }}>
-                      <MiniCard card={callResult.card} />
-                    </View>
-                    {callResult.ledSuit ? (
-                      <T x size={13}>
-                        {`led: ${{ S: '♠', H: '♥', D: '♦', C: '♣' }[callResult.ledSuit]} ${SUIT_NAME[callResult.ledSuit]}`}
-                      </T>
-                    ) : null}
-                  </View>
-                ) : null}
-                <T size={14} style={{ textAlign: 'center' }}>
-                  {callResult?.text}
-                </T>
-                {callResult?.points ? (
-                  <T x size={20} style={{ color: callResult.good ? '#2E7D4F' : '#C9432A' }}>
-                    {callResult.points}
-                  </T>
-                ) : null}
-                {game.challengeBonus.us !== 0 ? (
-                  <T size={12} style={{ color: COLORS.inkSoft }}>
-                    {`Calls this deal: ${game.challengeBonus.us > 0 ? '+' : ''}${game.challengeBonus.us} points`}
-                  </T>
-                ) : null}
-                <T size={11} style={{ color: COLORS.inkSoft }}>
-                  Tap to continue
-                </T>
-              </View>
-            </Pressable>
+            )}
           </Modal>
           <Modal transparent visible={askOpen && game.phase === 'play' && game.turnSeat === YOU} animationType="fade" onRequestClose={() => setAskOpen(false)}>
             <View style={{ flex: 1, backgroundColor: COLORS.scrim, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 }}>
@@ -903,6 +907,7 @@ export default function Game() {
                 {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is cut in half (up to 20 points).</T> : null}
                 {d.nickGift ? <T size={13}>Nick&rsquo;s Gift: one extra round is forgiven, off the pile.</T> : null}
                 {d.crowdFavorite ? <T size={13}>Crowd Favorite: the Luchador&rsquo;s spade win scored 5 bonus points.</T> : null}
+                {game.challengeBonus.us !== 0 ? <T size={13}>Calls this deal: {fmt(game.challengeBonus.us)} points from caught lies and calls.</T> : null}
                 <T x size={17}>
                   They promised {d.themPromise}, won {d.themWon} — {fmt(d.themPoints)}
                 </T>
@@ -1037,7 +1042,10 @@ export default function Game() {
         </>
       }
     >
-      <TopBar us={game.scores.us} them={game.scores.them} deal={game.dealNumber} target={game.target} compact={!wide && (tiny || playW < 390)} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+      {/* Live score: call bonuses count the moment they happen, not at
+          deal scoring. At dealScore the bonus is already inside scores,
+          so it is only added while the deal is live. */}
+      <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={!wide && (tiny || playW < 390)} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
       {/* During the promise step the picker sheet covers the board at the
           top (it states the partner's promise itself), so the partner row
           steps aside and the hand stays on screen below the sheet. */}
