@@ -56,6 +56,37 @@ describe('player catch chance', () => {
     expect(playerCatchChance(start(7, 'privateeye', ['mary', 'ken'], 'expert'))).toBe(0.2);
   });
 
+  it('falls as rank rises: new liars are caught about half the time', () => {
+    const atRank = (rank: number, difficulty: 'hard' | 'expert' = 'hard', opponents: [string, string] = ['mary', 'ken']) =>
+      playerCatchChance(setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
+    // Hard bands: 50 / 45 / 40 / 35 / 30 / 25 / 20.
+    expect(atRank(1)).toBe(0.5);
+    expect(atRank(4)).toBe(0.5);
+    expect(atRank(5)).toBe(0.45);
+    expect(atRank(9)).toBe(0.45);
+    expect(atRank(10)).toBe(0.4);
+    expect(atRank(14)).toBe(0.4);
+    expect(atRank(15)).toBe(0.35);
+    expect(atRank(19)).toBe(0.35);
+    expect(atRank(20)).toBe(0.3);
+    expect(atRank(29)).toBe(0.3);
+    expect(atRank(30)).toBe(0.25);
+    expect(atRank(39)).toBe(0.25);
+    expect(atRank(40)).toBe(0.2);
+    expect(atRank(50)).toBe(0.2);
+    // Expert runs 10 points higher in every band.
+    expect(atRank(1, 'expert')).toBe(0.6);
+    expect(atRank(12, 'expert')).toBe(0.5);
+    expect(atRank(17, 'expert')).toBe(0.45);
+    expect(atRank(40, 'expert')).toBe(0.3);
+    // The Eye still shifts the band, and sunglasses still halve it.
+    expect(atRank(1, 'hard', ['privateeye', 'mary'])).toBe(0.6);
+    const rank1 = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['mary', 'ken'], difficulty: 'hard', playerRank: 1 }), 3);
+    expect(playerCatchChance(applySunglasses(rank1))).toBe(0.25);
+    // The rank rides along to the next deal.
+    expect(nextDeal({ ...rank1, phase: 'dealScore' }).playerRank).toBe(1);
+  });
+
   it('is halved by Sneaky Sunglasses and zero on Easy/Normal or with lying off', () => {
     expect(playerCatchChance(applySunglasses(start(7)))).toBe(0.15);
     expect(playerCatchChance(start(7, 'oldman', ['privateeye', 'mary'], 'normal'))).toBe(0);
