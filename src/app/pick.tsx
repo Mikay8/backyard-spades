@@ -84,10 +84,9 @@ export default function Pick() {
   // basics: no popup. Anyone with a past save skips it via the migration.
   const showIntro =
     loaded &&
-    !profile.seenPickIntro &&
-    !profile.tutorialDone &&
-    profile.gamesPlayed === 0 &&
-    (level === 'hard' || level === 'expert' || level === 'easy');
+    ((level === 'hard' || level === 'expert')
+      ? !profile.seenHardIntro && (!profile.tutorialDone || profile.gamesPlayed > 0)
+      : !profile.seenPickIntro && !profile.tutorialDone && profile.gamesPlayed === 0 && level === 'easy');
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);

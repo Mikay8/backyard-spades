@@ -24,7 +24,7 @@ import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
 import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
-import { SUIT_NAME, rankLabel, sortHand, type Card } from '../engine/cards';
+import { SUIT_NAME, rankLabel, sortHand, type Card, type Suit } from '../engine/cards';
 import {
   accentForSeat,
   analyzeCompletedRound,
@@ -242,35 +242,49 @@ export default function Game() {
   const lastExposedRef = useRef(0);
   const lastKayCaughtRef = useRef(0);
   const lastCherylCaughtRef = useRef(0);
+  const [callResult, setCallResult] = useState<{ good: boolean; title: string; text: string; card: Card | null; ledSuit: Suit | null; points: string | null } | null>(null);
+  const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
+  const lastCaughtLieIdRef = useRef(0);
+  const callResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!game) return;
     const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
-    const show = (text: string) => {
-      setBanner(text);
-      clearBannerTimer();
-      bannerTimerRef.current = setTimeout(() => {
-        bannerTimerRef.current = null;
-        setBanner(null);
-      }, 2600);
+    const show = (text: string, good: boolean, card: Card | null = null, ledSuit: Suit | null = null) => {
+      setCallResult({ good, title: 'CAUGHT!', text, card, ledSuit, points: good ? '+10 points' : '−10 points' });
+      if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
     };
     if (game.peCatch && game.peCatch.id !== lastPeCatchRef.current) {
       lastPeCatchRef.current = game.peCatch.id;
       const liar = castById(castIdForSeat(game, game.peCatch.seat));
       buzz('round');
-      show(`The Private Eye caught ${liar.name} lying! Card back, +10.`);
+      show(`The Private Eye caught ${liar.name} lying! +10 points`, true, game.peCatch.card, game.peCatch.card.suit === 'S' ? null : game.peCatch.card.suit);
     } else if (game.exposedLie && game.exposedLie.id !== lastExposedRef.current) {
       lastExposedRef.current = game.exposedLie.id;
       const liar = castById(castIdForSeat(game, game.exposedLie.seat));
       buzz('round');
-      show(`${liar.name} just played ${suitName[game.exposedLie.suit]}... they lied earlier! +10.`);
+      show(`${liar.name} just played ${suitName[game.exposedLie.suit]}... they lied earlier! +10 points`, true);
     } else if (game.kayCaught && game.kayCaught.id !== lastKayCaughtRef.current) {
       lastKayCaughtRef.current = game.kayCaught.id;
       buzz('nope');
-      show('They caught Little Kay cutting! Card back, −10.');
+      show('They caught Little Kay cutting! −10 points', false, game.kayCaught.card, null);
     } else if (game.cherylCaught && game.cherylCaught.id !== lastCherylCaughtRef.current) {
       lastCherylCaughtRef.current = game.cherylCaught.id;
       buzz('nope');
-      show('They caught Ms. Cheryl bending a rule! Card back, −10.');
+      show('They caught Ms. Cheryl bending a rule! −10 points', false, game.cherylCaught.card, null);
+    } else if (game.caughtLie && game.caughtLie.id !== lastCaughtLieIdRef.current) {
+      lastCaughtLieIdRef.current = game.caughtLie.id;
+      buzz('nope');
+      setCallResult({
+        good: false,
+        title: 'CAUGHT!',
+        text: 'The Private Eye caught you lying. The card goes back: play a fair one. You lose a heart with your partner and any crew at the table.',
+        card: game.caughtLie.card,
+        ledSuit: null,
+        points: null,
+      });
+      if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), 6000);
     }
   }, [game, clearBannerTimer]);
 
@@ -382,11 +396,16 @@ export default function Game() {
   );
 
   // AI turns, one at a time, paused while the round banner or a sheet shows.
+  // While an opponent's off-suit play can be challenged, the next AI play
+  // waits 2.6s so the Call it! button is actually tappable. The pause
+  // applies to honest off-suit plays too, so it never leaks whether the
+  // play was a lie.
   useEffect(() => {
-    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet || !focused) return undefined;
+    const promptOpen = !!game?.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+    if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet || callResult || promptOpen || !focused) return undefined;
     const t = setTimeout(() => setGame(playAiTurn(game)), AI_DELAY_MS);
     return () => clearTimeout(t);
-  }, [game, banner, sheet, focused, setGame]);
+  }, [game, banner, sheet, callResult, dismissedChallengeId, focused, setGame]);
 
   // Card sound whenever anyone plays a card (a hand gets smaller).
   const cardsInHands = game ? game.hands.reduce((n, h) => n + h.length, 0) : 0;
@@ -676,6 +695,136 @@ export default function Game() {
           {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
           {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
           {/* Easy: ask your partner which card to play, and why. */}
+          <Modal
+            transparent
+            visible={!!game.challengeable && !game.challengeClosed && game.phase === 'play' && game.challengeable.id !== dismissedChallengeId && !callResult}
+            animationType="fade"
+            onRequestClose={() => { if (game.challengeable) setDismissedChallengeId(game.challengeable.id); }}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(20,16,12,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+              <View
+                style={{
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.ink,
+                  borderRadius: 18,
+                  padding: 20,
+                  alignItems: 'center',
+                  gap: 10,
+                  maxWidth: 340,
+                  width: '100%',
+                }}
+                testID="call-prompt"
+              >
+                <T x size={18}>
+                  {game.challengeable ? `${castById(castIdForSeat(game, game.challengeable.seat)).name} played off-suit` : ''}
+                </T>
+                {game.challengeable ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <View style={{ borderWidth: 4, borderColor: COLORS.sun, borderRadius: 10, padding: 3, backgroundColor: '#FFF3C4' }}>
+                      <MiniCard card={game.challengeable.card} />
+                    </View>
+                    <T x size={13}>
+                      {`led: ${{ S: '♠', H: '♥', D: '♦', C: '♣' }[game.challengeable.ledSuit]} ${SUIT_NAME[game.challengeable.ledSuit]}`}
+                    </T>
+                  </View>
+                ) : null}
+                <T size={14} style={{ textAlign: 'center' }}>
+                  Do you think they are lying? Right: +10 points and the card goes back. Wrong: −10 points.
+                </T>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <BtnS
+                    onPress={() => {
+                      const ch = game.challengeable;
+                      if (!ch) return;
+                      const next = challengeLie(game);
+                      const liar = castById(castIdForSeat(game, ch.seat));
+                      const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' }[ch.ledSuit];
+                      if (next.challengeBonus.us > game.challengeBonus.us) {
+                        buzz('round');
+                        setCallResult({ good: true, title: 'CAUGHT!', text: `${liar.name} was holding ${suitName}. The card goes back and they replay.`, card: ch.card, ledSuit: ch.ledSuit, points: '+10 points' });
+                      } else {
+                        buzz('nope');
+                        setCallResult({ good: false, title: 'NOPE', text: `${liar.name} was really out of ${suitName}.`, card: ch.card, ledSuit: ch.ledSuit, points: '−10 points' });
+                      }
+                      if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
+                      callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
+                      setGame(next);
+                    }}
+                    style={{ minHeight: 44, paddingHorizontal: 16, backgroundColor: COLORS.sun }}
+                    testID="call-it"
+                  >
+                    <T x size={14}>
+                      Call it!
+                    </T>
+                  </BtnS>
+                  <BtnS
+                    onPress={() => { if (game.challengeable) setDismissedChallengeId(game.challengeable.id); }}
+                    style={{ minHeight: 44, paddingHorizontal: 16 }}
+                    testID="let-it-go"
+                  >
+                    <T x size={14}>
+                      Let it go
+                    </T>
+                  </BtnS>
+                </View>
+              </View>
+            </View>
+          </Modal>
+          <Modal transparent visible={!!callResult} animationType="fade" onRequestClose={() => setCallResult(null)}>
+            <Pressable
+              onPress={() => setCallResult(null)}
+              style={{ flex: 1, backgroundColor: 'rgba(20,16,12,0.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+              accessibilityLabel="Call result"
+            >
+              <View
+                style={{
+                  backgroundColor: COLORS.paper,
+                  borderWidth: 4,
+                  borderColor: COLORS.ink,
+                  borderRadius: 18,
+                  padding: 20,
+                  alignItems: 'center',
+                  gap: 10,
+                  maxWidth: 340,
+                  width: '100%',
+                }}
+                testID="call-result"
+              >
+                <T x size={22} style={{ color: callResult?.good ? '#2E7D4F' : '#C9432A' }}>
+                  {callResult?.title}
+                </T>
+                {callResult?.card ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <View style={{ borderWidth: 4, borderColor: COLORS.sun, borderRadius: 10, padding: 3, backgroundColor: '#FFF3C4' }}>
+                      <MiniCard card={callResult.card} />
+                    </View>
+                    {callResult.ledSuit ? (
+                      <T x size={13}>
+                        {`led: ${{ S: '♠', H: '♥', D: '♦', C: '♣' }[callResult.ledSuit]} ${SUIT_NAME[callResult.ledSuit]}`}
+                      </T>
+                    ) : null}
+                  </View>
+                ) : null}
+                <T size={14} style={{ textAlign: 'center' }}>
+                  {callResult?.text}
+                </T>
+                {callResult?.points ? (
+                  <T x size={20} style={{ color: callResult.good ? '#2E7D4F' : '#C9432A' }}>
+                    {callResult.points}
+                  </T>
+                ) : null}
+                {game.challengeBonus.us !== 0 ? (
+                  <T size={12} style={{ color: COLORS.inkSoft }}>
+                    {`Calls this deal: ${game.challengeBonus.us > 0 ? '+' : ''}${game.challengeBonus.us} points`}
+                  </T>
+                ) : null}
+                <T size={11} style={{ color: COLORS.inkSoft }}>
+                  Tap to continue
+                </T>
+              </View>
+            </Pressable>
+          </Modal>
           <Modal transparent visible={askOpen && game.phase === 'play' && game.turnSeat === YOU} animationType="fade" onRequestClose={() => setAskOpen(false)}>
             <View style={{ flex: 1, backgroundColor: COLORS.scrim, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 }}>
               <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={() => setAskOpen(false)} accessibilityLabel="Close" testID="ask-backdrop" />
@@ -1085,36 +1234,7 @@ export default function Game() {
               </View>
             ) : null}
             {shadesBtn}
-            {game.challengeable && !game.challengeClosed && game.phase === 'play' ? (
-              <BtnS
-                onPress={() => {
-                  const ch = game.challengeable;
-                  if (!ch) return;
-                  const next = challengeLie(game);
-                  const liar = castById(castIdForSeat(game, ch.seat));
-                  const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' }[ch.ledSuit];
-                  if (next.challengeBonus.us > game.challengeBonus.us) {
-                    buzz('round');
-                    setBanner(`Caught! ${liar.name} was holding ${suitName}. Card back, +10.`);
-                  } else {
-                    buzz('nope');
-                    setBanner(`Nope, ${liar.name} was really out of ${suitName}. −10.`);
-                  }
-                  clearBannerTimer();
-                  bannerTimerRef.current = setTimeout(() => {
-                    bannerTimerRef.current = null;
-                    setBanner(null);
-                  }, 2600);
-                  setGame(next);
-                }}
-                style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0, backgroundColor: COLORS.sun }}
-                testID="call-it"
-              >
-                <T x size={12}>
-                  Call it!
-                </T>
-              </BtnS>
-            ) : null}
+{null}
             {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
               <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
