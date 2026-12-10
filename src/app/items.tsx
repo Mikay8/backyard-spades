@@ -123,14 +123,89 @@ const ShedItemRow: React.FC<{
   );
 };
 
+/** A one-use item (Sunglasses, Clover, Mirror): stock count + red Buy Now. */
+const OneUseRow: React.FC<{
+  it: ItemDef;
+  price: number;
+  stock: number;
+  onBuy: () => void;
+}> = ({ it, price, stock, onBuy }) => {
+  const pal = usePalette();
+  const effect =
+    it.id === 'shades'
+      ? 'Play any card for one deal'
+      : it.id === 'clover'
+        ? 'Redeal a stronger hand, before you promise'
+        : 'Look at every hand, one time';
+  const stockLabel = `You have ${stock} ${it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : it.id === 'clover' ? (stock === 1 ? 'clover' : 'clovers') : stock === 1 ? 'peek' : 'peeks'}`;
+  return (
+    <View
+      accessibilityLabel={`${it.name}. ${effect}. ${price} Coins. ${stockLabel}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        padding: 10,
+        minHeight: 64,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 8,
+        backgroundColor: stock > 0 ? COLORS.paper : '#ddd6c4',
+        boxShadow: `0 3px 0 ${COLORS.ink}`,
+      }}
+    >
+      <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: stock > 0 ? 1 : 0.55 }}>
+        <ItemIcon id={it.id} size={40} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, opacity: stock > 0 ? 1 : 0.55 }}>
+        <T x size={15}>
+          {it.name} · {price} Coins
+        </T>
+        <T size={12}>{effect}</T>
+        <T x size={11} style={{ marginTop: 2 }}>
+          {stockLabel}
+        </T>
+      </View>
+      <Pressable
+        onPress={onBuy}
+        accessibilityRole="button"
+        accessibilityLabel={`Buy ${it.name} now for ${price} Coins`}
+        testID={`buy-${it.id}`}
+        style={{
+          backgroundColor: pal.tomato,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 8,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          boxShadow: `0 3px 0 ${COLORS.ink}`,
+        }}
+      >
+        <T px size={11} color={COLORS.paper}>
+          BUY NOW
+        </T>
+      </Pressable>
+    </View>
+  );
+};
+
 export default function PickItems() {
-  const { profile, rank, settings, equipItem, buyAndEquipItem, startGame } = useApp();
+  const { profile, rank, settings, equipItem, buyItem, buyAndEquipItem, startGame } = useApp();
   const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const first = partnerFirstName(partner.id);
   const equipped = itemById(profile.equip[partner.id]);
   const level = effectiveDifficulty(settings.difficulty, rank);
   const owned = ITEMS.filter((it) => !it.once && profile.items[it.id]);
   const inShed = ITEMS.filter((it) => !it.once && !profile.items[it.id]);
+  const oneUse = ITEMS.filter((it) => it.once);
+  const stockOf = (it: ItemDef): number => (it.id === 'shades' ? profile.shades : it.id === 'clover' ? profile.clover : profile.mirror);
+  const buyOneUse = (it: ItemDef) => {
+    if (buyItem(it.id)) {
+      setToast(`${it.name} is yours. Use it during the game.`);
+    } else {
+      setShortItem(it);
+    }
+  };
   const stats = effectiveStats(partner, equipped);
   // Buy Now on a Shed item: enough Coins buys and wears it on the spot;
   // short on Coins opens the earn-or-buy popup. No previews of unowned items.
@@ -261,6 +336,15 @@ export default function PickItems() {
           </View>
         </>
       ) : null}
+      <T px size={12} accessibilityRole="header" style={{ marginTop: 10 }}>
+        ONE-USE ITEMS
+      </T>
+      <T size={12}>Stock up here, use them during the game. Each one works once, then it is gone.</T>
+      <View style={{ gap: 8 }}>
+        {oneUse.map((it) => (
+          <OneUseRow key={it.id} it={it} price={itemPrice(it, profile.partnerStats)} stock={stockOf(it)} onBuy={() => buyOneUse(it)} />
+        ))}
+      </View>
       {/* Spare height pools above the Shed button, next to the footer. */}
       <View style={{ flex: 1 }} />
       {/* Big Coins draw: the Coin Shop is one tap away. */}
