@@ -85,7 +85,9 @@ export default function Home() {
           rows instead of pooling below the last section. */}
       <View style={{ flex: 1 }} />
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
-      <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
+      {firstRun ? (
+        <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
+      ) : null}
       <BtnS label="Play a Shared Game" sub="A friend sent you their cards? Paste the code" onPress={() => router.push('/challenge')} testID="shared-game-button" />
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 4 }}>
