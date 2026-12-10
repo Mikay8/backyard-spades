@@ -6,7 +6,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
-import { BtnP, BtnS, CoinsPill, Frame, Header, ItemIcon, Screen, StatBars, T, usePalette } from '../components/ui';
+import { BtnP, BtnS, Coin, CoinsPill, Frame, Header, ItemIcon, Screen, StatBars, T, coinsText, usePalette } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS, SIGNATURE_ITEM, boostLabel, effectiveStats, itemById, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { partnerById } from '../constants/partners';
@@ -21,14 +21,16 @@ const ItemOption: React.FC<{
   title: string;
   sub: string;
   note?: string;
-}> = ({ selected, onPress, icon, title, sub, note }) => {
+  /** Shed items you have not bought yet: greyed out until previewed. */
+  grey?: boolean;
+}> = ({ selected, onPress, icon, title, sub, note, grey }) => {
   const pal = usePalette();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${title}. ${sub}`}
+      accessibilityLabel={`${title}. ${sub}${grey ? '. Not bought yet' : ''}`}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -38,8 +40,9 @@ const ItemOption: React.FC<{
         borderWidth: 3,
         borderColor: COLORS.ink,
         borderRadius: 8,
-        backgroundColor: selected ? COLORS.sun : COLORS.paper,
+        backgroundColor: selected ? COLORS.sun : grey ? '#ddd6c4' : COLORS.paper,
         boxShadow: selected ? `0 0 0 3px ${pal.tomato}` : `0 3px 0 ${COLORS.ink}`,
+        opacity: grey && !selected ? 0.55 : 1,
       }}
     >
       <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
@@ -125,6 +128,45 @@ export default function PickItems() {
             : `No item — ${first} plays from their own dots.`}
       </T>
 
+      {/* Big Coins draw: the Coin Shop is one tap away, and when a previewed
+          item costs more than the balance, it says exactly how short you are. */}
+      <Pressable
+        onPress={() => router.push('/coins')}
+        accessibilityRole="button"
+        accessibilityLabel={
+          preview && itemPrice(preview, profile.partnerStats) > profile.coins
+            ? `Need ${itemPrice(preview, profile.partnerStats) - profile.coins} more Coins for the ${preview.name}. Open the Coin Shop`
+            : 'Need more Coins? Open the Coin Shop'
+        }
+        testID="coins-banner"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          padding: 14,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 10,
+          backgroundColor: COLORS.gold,
+          boxShadow: `0 4px 0 ${COLORS.ink}`,
+        }}
+      >
+        <Coin size={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T px size={14}>
+            {preview && itemPrice(preview, profile.partnerStats) > profile.coins
+              ? `NEED ${itemPrice(preview, profile.partnerStats) - profile.coins} MORE COINS?`
+              : 'NEED MORE COINS?'}
+          </T>
+          <T size={13}>
+            {preview && itemPrice(preview, profile.partnerStats) > profile.coins
+              ? `The ${preview.name} costs ${itemPrice(preview, profile.partnerStats)}. You have ${coinsText(profile.coins)}.`
+              : `You have ${coinsText(profile.coins)} Coins. Top up to unlock partners and items.`}
+          </T>
+        </View>
+        <T x size={22}>›</T>
+      </Pressable>
+
       <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         YOUR ITEMS
       </T>
@@ -160,6 +202,7 @@ export default function PickItems() {
                 <ItemOption
                   key={it.id}
                   selected={previewId === it.id}
+                  grey
                   onPress={() => setPreviewId(previewId === it.id ? null : it.id)}
                   icon={it.id}
                   title={`${it.name} · ${price} Coins`}
