@@ -280,11 +280,25 @@ export default function Pick() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const indexFromOffset = (x: number) => Math.max(0, Math.min(PARTNERS.length - 1, Math.round(x / step)));
+  // Snap hard onto the nearest card: the carousel may never rest between
+  // partners. snapToOffsets handles the fling; a short settle timer after
+  // the scroll stops catches slow drags that end mid-card (and web, where
+  // momentum events are unreliable).
+  const touchRef = useRef(false);
+  const dragRef = useRef(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settleAt = (x: number) => {
     const i = indexFromOffset(x);
     settledRef.current = i;
     setLiveIndex(i);
     show(PARTNERS[i].id);
+    if (Math.abs(x - i * step) > 1) carouselRef.current?.scrollTo({ x: i * step, animated: true });
+  };
+  const scheduleSettle = (x: number) => {
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = setTimeout(() => {
+      if (!touchRef.current && !dragRef.current) settleAt(x);
+    }, 120);
   };
   const goToPartner = (id: string) => {
     const i = PARTNERS.findIndex((x) => x.id === id);
@@ -440,15 +454,35 @@ export default function Pick() {
         ref={carouselRef}
         horizontal
         showsHorizontalScrollIndicator={false}
-        snapToInterval={step}
-        decelerationRate="fast"
+        snapToOffsets={PARTNERS.map((_, i) => i * step)}
+        disableIntervalMomentum
+        decelerationRate={0}
         scrollEventThrottle={16}
         onScroll={(e) => {
-          const i = indexFromOffset(e.nativeEvent.contentOffset.x);
+          const x = e.nativeEvent.contentOffset.x;
+          const i = indexFromOffset(x);
           if (i !== liveIndex) setLiveIndex(i);
+          if (!touchRef.current && !dragRef.current) scheduleSettle(x);
+        }}
+        onTouchStart={() => {
+          touchRef.current = true;
+          if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+        }}
+        onTouchEnd={() => {
+          touchRef.current = false;
+        }}
+        onTouchCancel={() => {
+          touchRef.current = false;
+        }}
+        onScrollBeginDrag={() => {
+          dragRef.current = true;
+          if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
         }}
         onMomentumScrollEnd={(e) => settleAt(e.nativeEvent.contentOffset.x)}
-        onScrollEndDrag={(e) => settleAt(e.nativeEvent.contentOffset.x)}
+        onScrollEndDrag={(e) => {
+          dragRef.current = false;
+          scheduleSettle(e.nativeEvent.contentOffset.x);
+        }}
         contentContainerStyle={{ paddingHorizontal: PEEK, gap: CARD_GAP, alignItems: 'flex-start' }}
         testID="partner-carousel"
       >
