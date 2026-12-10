@@ -421,6 +421,20 @@ export default function Game() {
     return () => clearTimeout(t);
   }, [hint]);
 
+  // The heart chips and angry faces linger until the round ends, so a
+  // fast redraw cannot erase the consequence before it registers. This
+  // hook lives above the no-game return: hooks after a conditional
+  // return change count when the game clears (quit or finish), which
+  // blanked the screen with a hooks-order error.
+  useEffect(() => {
+    if (!game || caughtLosers.length === 0) return;
+    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
+      caughtTimersRef.current.forEach(clearTimeout);
+      caughtTimersRef.current = [];
+      setCaughtLosers([]);
+    }
+  }, [game, banner, caughtLosers.length]);
+
   if (!game) {
     return (
       <Screen contentStyle={{ paddingTop: 40, gap: 12 }}>
@@ -444,16 +458,6 @@ export default function Game() {
   // plain rules may be played now. The hand lights those cards up; the
   // sunglasses stay on for later rounds.
   const caughtFresh = myTurn && game.caughtLie !== null;
-  // The heart chips and angry faces linger until the round ends, so a
-  // fast redraw cannot erase the consequence before it registers.
-  useEffect(() => {
-    if (caughtLosers.length === 0) return;
-    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
-      caughtTimersRef.current.forEach(clearTimeout);
-      caughtTimersRef.current = [];
-      setCaughtLosers([]);
-    }
-  }, [game.phase, game.caughtLie, game.currentPlays.length, banner, caughtLosers.length]);
   const legal = myTurn ? (caughtFresh ? strictLegalForTurn(game) : legalForTurn(game)) : [];
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
