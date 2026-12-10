@@ -133,6 +133,7 @@ export interface GameState {
   /** The Monster has used its one lie this deal. */
   monsterLieUsed: boolean;
   /** Hard/Expert opponents: trump lies used this deal, per opponent seat. */
+  liesEnabled: boolean;
   oppLieUsed: number[];
   /** Expert opponents: dump lies used this deal (separate budget). */
   oppDumpUsed: number[];
@@ -208,6 +209,8 @@ export interface NewGameOptions {
   target?: number;
   /** Opponent skill (default 'normal'). */
   difficulty?: Difficulty;
+  /** Opponent lying on Hard/Expert (default true). Off: no lies, no Call it! */
+  liesEnabled?: boolean;
   /** House rules for this game (default: standard rules). */
   rules?: HouseRules;
   /** Partner dots incl. item boost (default: the partner's own dots). */
@@ -303,6 +306,7 @@ export const applyClover = (state: GameState): GameState => {
     target: state.target,
     dealerSeat: state.dealerSeat,
     difficulty: state.difficulty,
+    liesEnabled: state.liesEnabled,
     rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
@@ -466,6 +470,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     cloverUsed: false,
     shades: false,
     monsterLieUsed: false,
+    liesEnabled: opts.liesEnabled ?? true,
     oppLieUsed: [0, 0],
     oppDumpUsed: [0, 0],
     oppLieBanned: opts.oppLieBanned ?? [false, false],
@@ -738,6 +743,11 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
     playedCards: [...state.playedCards, card],
     spadesBroken: state.spadesBroken || card.suit === 'S',
     partnerStats: { ...state.partnerStats },
+    // Any new play closes the previous challenge window. The off-suit
+    // block below opens a fresh one when this play itself is off-suit.
+    // (Without this, a stale challengeable could be caught after the
+    // round moved on, duplicating the lie card.)
+    challengeable: null,
   };
 
   // Lie bookkeeping for Hard/Expert opponents. An off-suit play on a suit
@@ -784,14 +794,12 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       next.oppDumpUsed[idx] = 99;
       next.oppLiedSuits = { ...state.oppLiedSuits, [seat]: [] };
     }
-    if (card.suit !== ledSuit && ledSuit !== 'S' && (state.difficulty === 'hard' || state.difficulty === 'expert')) {
+    if (card.suit !== ledSuit && ledSuit !== 'S' && state.liesEnabled && (state.difficulty === 'hard' || state.difficulty === 'expert')) {
       const wasLie = state.hands[seat].some((c) => c.suit === ledSuit);
       next.challengeable = { seat, card, wasLie, ledSuit, id: state.dealNumber * 1000 + state.rounds.length * 13 + state.playedCards.length + state.currentPlays.length + 1 };
       if (wasLie) {
         next.oppLiedSuits = { ...state.oppLiedSuits, [seat]: [...(state.oppLiedSuits[seat] ?? []), ledSuit] };
       }
-    } else if (card.suit === ledSuit) {
-      next.challengeable = state.challengeable;
     }
   }
   // The challenge window closes when the next seat plays. A play that
@@ -987,6 +995,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // suit, once a deal each, when following suit would lose a round your
   // team is winning. Same guards as the Monster's lie.
   if (
+    state.liesEnabled &&
     (seat === LEFT || seat === RIGHT) &&
     (state.difficulty === 'hard' || state.difficulty === 'expert') &&
     state.oppLieUsed[seat === LEFT ? 0 : 1] < (state.difficulty === 'expert' ? 2 : 1) &&
@@ -1025,6 +1034,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // off-suit card instead of wasting a winner or stealing their partner's
   // round. Same once-a-deal budget as the trump lie.
   if (
+    state.liesEnabled &&
     (seat === LEFT || seat === RIGHT) &&
     (state.difficulty === 'hard' || state.difficulty === 'expert') &&
     !(state.difficulty === 'expert' ? state.oppDumpUsed[seat === LEFT ? 0 : 1] >= 2 : state.oppLieUsed[seat === LEFT ? 0 : 1] > 0) &&
@@ -1240,6 +1250,7 @@ export const nextDeal = (state: GameState): GameState => {
     target: state.target,
     dealerSeat: (state.dealerSeat + 1) % 4,
     difficulty: state.difficulty,
+    liesEnabled: state.liesEnabled,
     rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,

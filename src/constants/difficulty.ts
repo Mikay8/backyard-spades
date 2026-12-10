@@ -21,8 +21,8 @@ export interface DifficultyDef {
 export const DIFFICULTIES: DifficultyDef[] = [
   { id: 'easy', name: 'Easy', winCoins: 20, winXp: 75, lossXp: 20, fromRank: 1, blurb: 'They misjudge promises and waste their big cards.' },
   { id: 'normal', name: 'Normal', winCoins: 30, winXp: 100, lossXp: 25, fromRank: 5, blurb: 'Solid play: they win cheaply and cover each other.' },
-  { id: 'hard', name: 'Hard', winCoins: 45, winXp: 125, lossXp: 30, fromRank: 10, blurb: 'They count cards, lead winners and play second-hand low.' },
-  { id: 'expert', name: 'Expert', winCoins: 60, winXp: 150, lossXp: 40, fromRank: 15, blurb: 'Hard, plus they hunt your go-zero and feed you extras.' },
+  { id: 'hard', name: 'Hard', winCoins: 45, winXp: 125, lossXp: 30, fromRank: 10, blurb: 'They count cards, lead winners and play second-hand low. Now and then one bends a rule: catch them with Call it!' },
+  { id: 'expert', name: 'Expert', winCoins: 60, winXp: 150, lossXp: 40, fromRank: 15, blurb: 'Hard, plus they hunt your go-zero, feed you extras and lie more often. Watch every off-suit card.' },
 ];
 
 const ORDER: Difficulty[] = DIFFICULTIES.map((d) => d.id);

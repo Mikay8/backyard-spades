@@ -303,6 +303,23 @@ describe('opponent lies and challenges', () => {
     expect(replayed.currentPlays.some((p) => p.seat === LEFT && p.card.suit === 'H')).toBe(true);
   });
 
+  it('with lying turned off, opponents never lie and nothing is challengeable', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      let g = setPlayerPromise(
+        createGame({ partnerId: 'oldman', seed, fixedHands: leftLieHands, dealerSeat: 3, difficulty: 'expert', liesEnabled: false }),
+        3,
+      );
+      g = { ...g, playedCards: [parseCard('KS'), parseCard('AS')] };
+      g = playAiTurn(playCard(g, YOU, parseCard('AH')));
+      expect(g.challengeable).toBeNull();
+      // Left followed suit legally: no spade while holding hearts.
+      const leftPlay = g.currentPlays.find((p) => p.seat === LEFT);
+      expect(leftPlay?.card.suit).toBe('H');
+      expect(g.oppLieUsed).toEqual([0, 0]);
+      expect(g.oppDumpUsed).toEqual([0, 0]);
+    }
+  });
+
   it('a wrong call costs 10 and closes challenges for the deal', () => {
     // Left is genuinely out of hearts here: the spade is honest.
     const voidHands = [

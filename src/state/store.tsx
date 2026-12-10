@@ -189,6 +189,8 @@ export interface Settings {
   gameLength: 'quick' | 'classic';
   /** Difficulty you chose. You never play below your rank's minimum (effectiveDifficulty). */
   difficulty: Difficulty;
+  /** Opponents may lie on Hard/Expert (Call it! catches). Off: straight game, no catch points. */
+  lying: boolean;
   /** House rules: table preferences, snapshotted into each game at start. */
   houseRules: HouseRules;
 }
@@ -207,6 +209,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardBack: 'check',
   gameLength: 'quick',
   difficulty: 'easy',
+  lying: true,
   houseRules: DEFAULT_HOUSE_RULES,
 };
 
@@ -577,6 +580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
+          liesEnabled: settingsRef.current.lying,
           rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
