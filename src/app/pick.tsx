@@ -7,7 +7,7 @@
 // unlock with Buy / View. The sticky footer says who you'll play with and
 // NEXT goes to Pick Items. On a short phone the page scrolls as a whole.
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
@@ -71,10 +71,157 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; o
   );
 };
 
+/** One partner's profile card in the swipe carousel: portrait, role, skill,
+ *  equipped item, then the 2×3 stat tiles. */
+const ProfileCard: React.FC<{
+  p: PartnerDef;
+  owned: boolean;
+  isPicked: boolean;
+  canBuy: boolean;
+  itemId: string | null;
+  chemistry: number;
+  games: number;
+  wins: number;
+  portrait: number;
+  wide: boolean;
+  width: number;
+  onViewDetail: () => void;
+  onBuy: () => void;
+}> = ({ p, owned, isPicked, canBuy, itemId, chemistry, games, wins, portrait, wide, width, onViewDetail, onBuy }) => {
+  const item = itemById(itemId);
+  const stats = effectiveStats(p, item);
+  return (
+    <View style={{ width, gap: 8 }}>
+      <Panel picked={owned && isPicked} style={{ padding: 0 }}>
+        <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
+        <View style={{ padding: 12, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable onPress={onViewDetail} accessibilityRole="button" accessibilityLabel={`${p.name} details`}>
+              <Frame stem={p.portrait} size={portrait} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <T x size={22} accessibilityRole="header">
+                {p.name}
+              </T>
+              <T size={14} style={{ opacity: 0.85 }}>
+                {p.role}
+              </T>
+              {owned ? (
+                <>
+                  <Hearts chemistry={chemistry} size={14} />
+                  <T size={12}>
+                    {games > 0 ? `${games} games • ${Math.round((100 * wins) / games)}% wins • ${chemistryLevelName(chemistry)}` : 'New at the table'}
+                  </T>
+                </>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                  <Lock />
+                  <T x size={12} style={{ flex: 1 }}>
+                    {p.price === 0 ? `Joins free at Rank ${p.unlockRank}` : `Rank ${p.unlockRank} • ${p.price} Coins`}
+                  </T>
+                </View>
+              )}
+            </View>
+          </View>
+          <T size={14}>“{p.quirk}”</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T size={12} style={{ opacity: 0.85 }}>
+              Playing level:
+            </T>
+            <PlayingLevelChip level={playingLevelLabel(p)} />
+          </View>
+          {p.specialSkill ? (
+            <View
+              style={{
+                backgroundColor: COLORS.sun,
+                borderWidth: 3,
+                borderColor: COLORS.ink,
+                borderRadius: 8,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                gap: 2,
+              }}
+              accessibilityLabel={`Skill: ${p.specialSkill.name}. ${p.specialSkill.short}`}
+            >
+              <T px size={10}>
+                SKILL: {p.specialSkill.name.toUpperCase()}
+              </T>
+              <T size={13}>{p.specialSkill.short}</T>
+            </View>
+          ) : null}
+          {item ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: COLORS.note,
+                borderWidth: 3,
+                borderColor: COLORS.ink,
+                borderRadius: 8,
+                paddingVertical: 4,
+                paddingHorizontal: 8,
+              }}
+            >
+              <ItemIcon id={item.id} size={28} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T x size={13} numberOfLines={1}>
+                  {item.name}
+                </T>
+                <T size={12}>{boostLabel(item, ' • ')}</T>
+              </View>
+            </View>
+          ) : null}
+          {!owned ? (
+            <BtnS label={canBuy ? `Buy — ${p.price} Coins` : 'View'} size={14} style={{ minHeight: 44, marginBottom: 0 }} onPress={() => (canBuy ? onBuy() : onViewDetail())} />
+          ) : null}
+        </View>
+      </Panel>
+
+      {/* Stats: 2 × 3 tiles */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {STAT_ORDER.map((k) => (
+          <View
+            key={k}
+            accessibilityLabel={`${STAT_LABELS[k]}, ${stats[k]} of 5: ${STAT_TEXT[k][stats[k] - 1]}`}
+            style={{
+              width: '48.5%',
+              flexGrow: 1,
+              backgroundColor: COLORS.paper,
+              borderWidth: 3,
+              borderColor: COLORS.ink,
+              borderRadius: 8,
+              paddingVertical: 6,
+              paddingHorizontal: 9,
+              gap: 4,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <T x size={14} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {STAT_LABELS[k]}
+                {stats[k] > p.stats[k] ? ' ▲' : ''}
+              </T>
+              <T size={11}>{stats[k]}/5</T>
+            </View>
+            <Pips base={p.stats[k]} val={stats[k]} size={wide ? 16 : 13} />
+            <T size={11}>{STAT_TEXT[k][stats[k] - 1]}</T>
+          </View>
+        ))}
+      </View>
+      {item ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: COLORS.ink, backgroundColor: COLORS.sun }} />
+          <T size={11}>Yellow = boost from {item.name}</T>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
 export default function Pick() {
   const { profile, rank, setPicked, settings, loaded, markPickIntroSeen } = useApp();
   const pal = usePalette();
-  const { wide, height } = useLayout();
+  const { wide, height, readW } = useLayout();
   const short = height < 760;
   const level = effectiveDifficulty(settings.difficulty, rank);
   // First-pick intro popup, once per player, and only for players who
@@ -106,28 +253,53 @@ export default function Pick() {
   }, [toast]);
 
   const picked = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
-  // The partner on show: starts on the one you picked; tapping a locked face
-  // shows them without changing your pick.
+  // The partner on show: starts on the one you picked; swiping to or tapping
+  // a locked partner shows them without changing your pick.
   const [viewId, setViewId] = useState(picked.id);
-  const p = partnerById(viewId);
-  const owned = profile.owned.includes(p.id);
-  const canBuy = rank >= p.unlockRank && profile.coins >= p.price;
-  const itemId = profile.equip[p.id] ?? null;
-  const item = itemById(itemId);
-  const stats = effectiveStats(p, item);
-  const ps = profile.partnerStats[p.id];
   const show = (id: string) => {
     setViewId(id);
     if (profile.owned.includes(id)) setPicked(id);
   };
-  const viewDetail = () => router.push({ pathname: '/partner', params: { id: p.id } });
+  const viewDetail = (id: string) => router.push({ pathname: '/partner', params: { id } });
+
+  // Swipe carousel: one card per partner, narrower than the column so the
+  // neighbours peek in at the edges while you drag. Snaps card to card;
+  // the roster strip highlights live during the drag, and the pick commits
+  // when the swipe settles.
+  const CARD_GAP = 12;
+  const PEEK = 28;
+  const cardW = Math.max(260, readW - PEEK * 2);
+  const step = cardW + CARD_GAP;
+  const startIndex = Math.max(0, PARTNERS.findIndex((x) => x.id === picked.id));
+  const carouselRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const [liveIndex, setLiveIndex] = useState(startIndex);
+  const settledRef = useRef(startIndex);
+  useEffect(() => {
+    carouselRef.current?.scrollTo({ x: startIndex * step, animated: false });
+    // Only on mount: later moves come from the player's own swipes and taps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const indexFromOffset = (x: number) => Math.max(0, Math.min(PARTNERS.length - 1, Math.round(x / step)));
+  const settleAt = (x: number) => {
+    const i = indexFromOffset(x);
+    settledRef.current = i;
+    setLiveIndex(i);
+    show(PARTNERS[i].id);
+  };
+  const goToPartner = (id: string) => {
+    const i = PARTNERS.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    setLiveIndex(i);
+    carouselRef.current?.scrollTo({ x: i * step, animated: true });
+    show(id);
+  };
 
   const face = wide ? 56 : 44;
   const portrait = wide ? 140 : short ? 72 : 84;
 
   return (
     <Screen
-      header={<Header title="PICK YOUR PARTNER" titleSize={13} subtitle="Tap a face to see them" onBack={() => goBack()} compact={short} />}
+      header={<Header title="PICK YOUR PARTNER" titleSize={13} subtitle="Swipe or tap a face to see them" onBack={() => goBack()} compact={short} />}
       contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: short ? 8 : 10 }}
       footer={
         <>
@@ -259,143 +431,54 @@ export default function Pick() {
       {/* Roster strip — the whole crew, scrolls sideways if it doesn't fit */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 2 }} testID="partner-roster">
         {PARTNERS.map((x) => (
-          <RosterFace key={x.id} p={x} size={face} selected={x.id === viewId} owned={profile.owned.includes(x.id)} onPress={() => show(x.id)} />
+          <RosterFace key={x.id} p={x} size={face} selected={x.id === PARTNERS[liveIndex].id} owned={profile.owned.includes(x.id)} onPress={() => goToPartner(x.id)} />
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 16, gap: short ? 8 : 10 }}>
-        {/* Profile */}
-        <Panel picked={owned && picked.id === p.id} style={{ padding: 0 }}>
-          <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
-          <View style={{ padding: 12, gap: 8 }} testID="partner-profile">
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={viewDetail} accessibilityRole="button" accessibilityLabel={`${p.name} details`}>
-                <Frame stem={p.portrait} size={portrait} item={itemId} grey={!owned} label={`${p.name} portrait`} />
-              </Pressable>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <T x size={22} accessibilityRole="header">
-                  {p.name}
-                </T>
-                <T size={14} style={{ opacity: 0.85 }}>
-                  {p.role}
-                </T>
-                {owned ? (
-                  <>
-                    <Hearts chemistry={ps?.chemistry ?? 0} size={14} />
-                    <T size={12}>
-                      {(ps?.games ?? 0) > 0
-                        ? `${ps.games} games • ${Math.round((100 * ps.wins) / ps.games)}% wins • ${chemistryLevelName(ps.chemistry)}`
-                        : 'New at the table'}
-                    </T>
-                  </>
-                ) : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                    <Lock />
-                    <T x size={12} style={{ flex: 1 }}>
-                      {p.price === 0 ? `Joins free at Rank ${p.unlockRank}` : `Rank ${p.unlockRank} • ${p.price} Coins`}
-                    </T>
-                  </View>
-                )}
-              </View>
-            </View>
-            <T size={14}>“{p.quirk}”</T>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={12} style={{ opacity: 0.85 }}>
-                Playing level:
-              </T>
-              <PlayingLevelChip level={playingLevelLabel(p)} />
-            </View>
-            {p.specialSkill ? (
-              <View
-                style={{
-                  backgroundColor: COLORS.sun,
-                  borderWidth: 3,
-                  borderColor: COLORS.ink,
-                  borderRadius: 8,
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  gap: 2,
-                }}
-                accessibilityLabel={`Skill: ${p.specialSkill.name}. ${p.specialSkill.short}`}
-              >
-                <T px size={10}>
-                  SKILL: {p.specialSkill.name.toUpperCase()}
-                </T>
-                <T size={13}>{p.specialSkill.short}</T>
-              </View>
-            ) : null}
-            {item ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: COLORS.note,
-                  borderWidth: 3,
-                  borderColor: COLORS.ink,
-                  borderRadius: 8,
-                  paddingVertical: 4,
-                  paddingHorizontal: 8,
-                }}
-              >
-                <ItemIcon id={item.id} size={28} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <T x size={13} numberOfLines={1}>
-                    {item.name}
-                  </T>
-                  <T size={12}>{boostLabel(item, ' • ')}</T>
-                </View>
-              </View>
-            ) : null}
-            {!owned ? (
-              <BtnS
-                label={canBuy ? `Buy — ${p.price} Coins` : 'View'}
-                size={14}
-                style={{ minHeight: 44, marginBottom: 0 }}
-                onPress={() => (canBuy ? setBuyId(p.id) : viewDetail())}
-              />
-            ) : null}
-          </View>
-        </Panel>
+      {/* Swipe carousel — drag a card and the next partner peeks in */}
+      <ScrollView
+        ref={carouselRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const i = indexFromOffset(e.nativeEvent.contentOffset.x);
+          if (i !== liveIndex) setLiveIndex(i);
+        }}
+        onMomentumScrollEnd={(e) => settleAt(e.nativeEvent.contentOffset.x)}
+        onScrollEndDrag={(e) => settleAt(e.nativeEvent.contentOffset.x)}
+        contentContainerStyle={{ paddingHorizontal: PEEK, gap: CARD_GAP, alignItems: 'flex-start' }}
+        testID="partner-carousel"
+      >
+        {PARTNERS.map((x) => {
+          const xOwned = profile.owned.includes(x.id);
+          const xPs = profile.partnerStats[x.id];
+          return (
+            <ProfileCard
+              key={x.id}
+              p={x}
+              owned={xOwned}
+              isPicked={picked.id === x.id}
+              canBuy={rank >= x.unlockRank && profile.coins >= x.price}
+              itemId={profile.equip[x.id] ?? null}
+              chemistry={xPs?.chemistry ?? 0}
+              games={xPs?.games ?? 0}
+              wins={xPs?.wins ?? 0}
+              portrait={portrait}
+              wide={wide}
+              width={cardW}
+              onViewDetail={() => viewDetail(x.id)}
+              onBuy={() => setBuyId(x.id)}
+            />
+          );
+        })}
+      </ScrollView>
+      <T size={12} center style={{ opacity: 0.8 }}>
+        Swipe to meet the crew
+      </T>
 
-        {/* Stats: 2 × 3 tiles */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} testID="partner-stats">
-          {STAT_ORDER.map((k) => (
-            <View
-              key={k}
-              accessibilityLabel={`${STAT_LABELS[k]}, ${stats[k]} of 5: ${STAT_TEXT[k][stats[k] - 1]}`}
-              style={{
-                width: '48.5%',
-                flexGrow: 1,
-                backgroundColor: COLORS.paper,
-                borderWidth: 3,
-                borderColor: COLORS.ink,
-                borderRadius: 8,
-                paddingVertical: 6,
-                paddingHorizontal: 9,
-                gap: 4,
-              }}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <T x size={14} numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {STAT_LABELS[k]}
-                  {stats[k] > p.stats[k] ? ' ▲' : ''}
-                </T>
-                <T size={11}>{stats[k]}/5</T>
-              </View>
-              <Pips base={p.stats[k]} val={stats[k]} size={wide ? 16 : 13} />
-              <T size={11}>{STAT_TEXT[k][stats[k] - 1]}</T>
-            </View>
-          ))}
-        </View>
-        {item ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: COLORS.ink, backgroundColor: COLORS.sun }} />
-            <T size={11}>Yellow = boost from {item.name}</T>
-          </View>
-        ) : null}
-
-      </View>
     </Screen>
   );
 }
