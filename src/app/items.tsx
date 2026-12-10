@@ -216,31 +216,6 @@ export default function PickItems() {
           : `No item — ${first} plays from their own dots.`}
       </T>
 
-      {/* Big Coins draw: the Coin Shop is one tap away. */}
-      <Pressable
-        onPress={() => router.push('/coins')}
-        accessibilityRole="button"
-        accessibilityLabel="Need more Coins? Open the Coin Shop"
-        testID="coins-banner"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          padding: 14,
-          borderWidth: 3,
-          borderColor: COLORS.ink,
-          borderRadius: 10,
-          backgroundColor: COLORS.gold,
-          boxShadow: `0 4px 0 ${COLORS.ink}`,
-        }}
-      >
-        <Coin size={44} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T px size={14}>NEED MORE COINS?</T>
-          <T size={13}>You have {coinsText(profile.coins)} Coins. Top up to unlock partners and items.</T>
-        </View>
-        <T x size={22}>›</T>
-      </Pressable>
 
       <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         YOUR ITEMS
@@ -288,6 +263,31 @@ export default function PickItems() {
       ) : null}
       {/* Spare height pools above the Shed button, next to the footer. */}
       <View style={{ flex: 1 }} />
+      {/* Big Coins draw: the Coin Shop is one tap away. */}
+      <Pressable
+        onPress={() => router.push('/coins')}
+        accessibilityRole="button"
+        accessibilityLabel="Need more Coins? Open the Coin Shop"
+        testID="coins-banner"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          padding: 14,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 10,
+          backgroundColor: COLORS.gold,
+          boxShadow: `0 4px 0 ${COLORS.ink}`,
+        }}
+      >
+        <Coin size={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T px size={14}>NEED MORE COINS?</T>
+          <T size={13}>You have {coinsText(profile.coins)} Coins. Top up to unlock partners and items.</T>
+        </View>
+        <T x size={22}>›</T>
+      </Pressable>
       <BtnS label="Get more items in the Shed" onPress={() => router.push('/shed')} testID="open-shed" style={{ marginTop: 4 }} />
     </Screen>
   );
