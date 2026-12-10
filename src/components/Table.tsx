@@ -197,10 +197,6 @@ export interface SeatWho {
   mood?: 'happy' | 'neutral' | 'wince';
   /** Table talk: this opponent is yelling right now (portrait pops). */
   speaking?: boolean;
-  /** The Tell: suits this opponent is proven out of (suit letters), shown
-   *  as small badges under the seat tag. Only with the Private Eye as
-   *  your partner. */
-  voids?: string[];
   /** Caught-lie fallout: this seat just lost a heart. */
   heartLost?: boolean;
 }
@@ -249,25 +245,6 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
         <Pix uri={IMAGES['s-H']} size={13} />
         <T x size={10} fixed>
           −1 heart
-        </T>
-      </View>
-    ) : null}
-    {who.voids && who.voids.length > 0 ? (
-      <View
-        style={{
-          marginTop: 4,
-          marginHorizontal: 4,
-          width: 84,
-          backgroundColor: COLORS.sun,
-          borderWidth: 3,
-          borderColor: COLORS.ink,
-          borderRadius: 6,
-          padding: 3,
-        }}
-        accessibilityLabel={`The Private Eye noticed: ${who.name} has no ${who.voids.map((s) => SUIT_NAME[s as keyof typeof SUIT_NAME]).join(', no ')}`}
-      >
-        <T x size={10} fixed center style={{ lineHeight: 13 }}>
-          {who.voids.map((s) => `No ${SUIT_NAME[s as keyof typeof SUIT_NAME]}`).join('\n')}
         </T>
       </View>
     ) : null}

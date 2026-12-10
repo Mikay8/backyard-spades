@@ -7,7 +7,7 @@ import {
   TUTORIAL_HANDS,
   applyClover,
   createGame,
-  legalForTurn,
+  legalForTurn, strictLegalForTurn,
   nextDeal,
   playAiTurn,
   playCard,
@@ -64,7 +64,7 @@ describe('deck integrity', () => {
           g = nextDeal(g);
           expectFullDeck(g);
         } else {
-          g = g.turnSeat === YOU ? playCard(g, YOU, legalForTurn(g)[0]) : playAiTurn(g);
+          g = g.turnSeat === YOU ? playCard(g, YOU, (g.caughtLie ? strictLegalForTurn(g) : legalForTurn(g))[0]) : playAiTurn(g);
           // After every play: played cards stay unique and hands shrink
           // by exactly the played count (full partition checked per deal).
           const played = ids(g.playedCards);

@@ -133,11 +133,13 @@ const OneUseRow: React.FC<{
   const pal = usePalette();
   const effect =
     it.id === 'shades'
-      ? 'Play any card for one deal'
-      : it.id === 'clover'
-        ? 'Redeal a stronger hand, before you promise'
-        : 'Look at every hand, one time';
-  const stockLabel = `You have ${stock} ${it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : it.id === 'clover' ? (stock === 1 ? 'clover' : 'clovers') : stock === 1 ? 'peek' : 'peeks'}`;
+      ? 'Halve your catch risk for one deal'
+      : it.id === 'cloak'
+        ? 'Your lies cannot be caught for one deal'
+        : it.id === 'clover'
+          ? 'Redeal a stronger hand, before you promise'
+          : 'Look at every hand, one time';
+  const stockLabel = `You have ${stock} ${it.id === 'shades' ? (stock === 1 ? 'pair' : 'pairs') : it.id === 'cloak' ? (stock === 1 ? 'cloak' : 'cloaks') : it.id === 'clover' ? (stock === 1 ? 'clover' : 'clovers') : stock === 1 ? 'peek' : 'peeks'}`;
   return (
     <View
       accessibilityLabel={`${it.name}. ${effect}. ${price} Coins. ${stockLabel}`}
@@ -197,8 +199,11 @@ export default function PickItems() {
   const level = effectiveDifficulty(settings.difficulty, rank);
   const owned = ITEMS.filter((it) => !it.once && profile.items[it.id]);
   const inShed = ITEMS.filter((it) => !it.once && !profile.items[it.id]);
-  const oneUse = ITEMS.filter((it) => it.once);
-  const stockOf = (it: ItemDef): number => (it.id === 'shades' ? profile.shades : it.id === 'clover' ? profile.clover : profile.mirror);
+  // Sunglasses and the Shadow Cloak only work where lying exists: hide
+  // them below Hard instead of labelling the cards.
+  const lyingLevel = level === 'hard' || level === 'expert';
+  const oneUse = ITEMS.filter((it) => it.once && (lyingLevel || (it.id !== 'shades' && it.id !== 'cloak')));
+  const stockOf = (it: ItemDef): number => (it.id === 'shades' ? profile.shades : it.id === 'cloak' ? profile.cloak : it.id === 'clover' ? profile.clover : profile.mirror);
   const buyOneUse = (it: ItemDef) => {
     if (buyItem(it.id)) {
       setToast(`${it.name} is yours. Use it during the game.`);

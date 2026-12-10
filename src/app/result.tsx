@@ -125,6 +125,7 @@ export default function Result() {
     chemistryLevel: res.chemistryLevel,
     seePartnerPromise: res.seePartnerPromise,
     cloverDeals: res.cloverDeals,
+    liesEnabled: res.liesEnabled,
   };
   const gameCode = encodeChallenge(gameData);
   const openGameShare = () => {

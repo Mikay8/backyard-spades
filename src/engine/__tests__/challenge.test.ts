@@ -24,9 +24,26 @@ const sample: ChallengeData = {
   chemistryLevel: 2,
   seePartnerPromise: true,
   cloverDeals: [1, 3],
+  liesEnabled: true,
 };
 
 const handIds = (g: GameState) => g.hands.map((h) => h.map(cardId).join(','));
+
+describe('lying setting in codes', () => {
+  it('a straight game shares as a straight game, cards locked', () => {
+    const code = encodeChallenge({ ...sample, liesEnabled: false });
+    const decoded = decodeChallenge(code);
+    expect(decoded?.liesEnabled).toBe(false);
+    const g = createChallengeGame(decoded!);
+    expect(g.liesEnabled).toBe(false);
+  });
+
+  it('lying on survives the round trip', () => {
+    const decoded = decodeChallenge(encodeChallenge(sample));
+    expect(decoded?.liesEnabled).toBe(true);
+    expect(createChallengeGame(decoded!).liesEnabled).toBe(true);
+  });
+});
 
 describe('seeded deals', () => {
   it('same seed deals the same cards and promises', () => {
