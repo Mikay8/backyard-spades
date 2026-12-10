@@ -69,6 +69,7 @@ import { flushSuggestionQueue } from '../services/suggestionSubmit';
 import { claimShareReward, shareRewardDay, type ShareOutcome } from '../services/shareResult';
 import { requestStoreReview, reviewPromptDecision } from '../services/reviewPrompt';
 import { createGame, type DealResult, type GameState } from '../engine/game';
+import { createChallengeGame, type ChallengeData } from '../engine/challenge';
 
 const PROFILE_KEY = 'backyard:profile-v1';
 const SETTINGS_KEY = 'backyard:settings-v1';
@@ -236,6 +237,14 @@ export interface GameResult {
   /** Lies the Private Eye caught this game, and who lost hearts over them. */
   liesCaught: number;
   heartsLost: { id: string; hearts: number }[];
+  /** Everything a shared-game code needs to deal this game again. */
+  seed: number;
+  opponents: [string, string];
+  /** Item the partner wore (null = bare). */
+  itemId: string | null;
+  target: number;
+  /** Set when this result came from a shared-game challenge. */
+  challenge: { senderWon: boolean; senderUs: number; senderThem: number } | null;
 }
 
 /** Points needed to win a game with these settings. */
@@ -273,6 +282,7 @@ interface AppContextValue {
    *  card can open the result screen read-only (brief §12.1). */
   lastResult: GameResult | null;
   startGame: (partnerId: string) => void;
+  startChallenge: (data: ChallengeData) => void;
   setGame: (g: GameState | null) => void;
   finishGame: (g: GameState) => GameResult;
   buyPartner: (partnerId: string) => boolean;
@@ -563,9 +573,68 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [saveProfile]);
 
+  const startChallenge = useCallback((data: ChallengeData) => {
+    setResult(null);
+    setHeartLoss(null);
+    lastCaughtLieRef.current = 0;
+    heartLossLogRef.current = [];
+    setGameState(createChallengeGame(data));
+  }, []);
+
   const finishGame = useCallback(
     (g: GameState): GameResult => {
       const p = profileRef.current;
+      // Shared-game challenge: bragging rights only. No XP, Coins,
+      // chemistry, or profile writes; the result carries the sender's
+      // score so the result screen can compare.
+      if (g.challenge) {
+        const won = g.winner === 'us';
+        const prevStats = p.partnerStats[g.partnerId] ?? EMPTY_PARTNER_STATS;
+        const { line1, line2 } = partnerReviewLines(g, prevStats);
+        const res: GameResult = {
+          partnerId: g.partnerId,
+          won,
+          finalUs: g.scores.us,
+          finalThem: g.scores.them,
+          deals: g.dealHistory,
+          coinsEarned: 0,
+          xpEarned: 0,
+          rankBefore: rankForXp(p.xp),
+          rankAfter: rankForXp(p.xp),
+          partnerReview: line1,
+          partnerReview2: rankForXp(p.xp) >= 10 ? line2 : null,
+          playerWentZeroClean: g.playerWentZeroClean,
+          newlyBuyable: [],
+          newlyJoined: [],
+          difficulty: g.difficulty,
+          rules: g.rules,
+          chemistry: {
+            from: prevStats.chemistry,
+            to: prevStats.chemistry,
+            total: 0,
+            lines: [],
+            capped: false,
+            leveled: false,
+            levelName: chemistryLevelName(prevStats.chemistry),
+          },
+          favouriteBonus: 0,
+          liesCaught: g.liesCaught,
+          heartsLost: [],
+          seed: g.seed,
+          opponents: g.opponents,
+          itemId: g.challenge.itemId,
+          target: g.target,
+          challenge: {
+            senderWon: g.challenge.senderWon,
+            senderUs: g.challenge.senderUs,
+            senderThem: g.challenge.senderThem,
+          },
+        };
+        setResult(res);
+        setLastResult(res);
+        setGameState(null);
+        return res;
+      }
       const rankBefore = rankForXp(p.xp);
       const won = g.winner === 'us';
       const goZeroBonus = won && g.playerWentZeroClean;
@@ -665,6 +734,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
           return [...byId.entries()].map(([id, hearts]) => ({ id, hearts }));
         })(),
+        seed: g.seed,
+        opponents: g.opponents,
+        itemId: p.equip[g.partnerId] ?? null,
+        target: g.target,
+        challenge: null,
       };
       setResult(res);
       setLastResult(res);
@@ -921,6 +995,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       result,
       lastResult,
       startGame,
+      startChallenge,
       setGame,
       finishGame,
       buyPartner,
@@ -946,7 +1021,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, setExperience, resetAll, buyItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

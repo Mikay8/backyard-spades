@@ -22,7 +22,7 @@ import { coachHint } from '../engine/coach';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyBroncoNose, applyClover, applySunglasses, bigCardsOut, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, provenVoids, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, rankLabel, sortHand, type Card } from '../engine/cards';
 import {
@@ -236,44 +236,6 @@ export default function Game() {
     [clearTalkTimer],
   );
 
-  // Opponent-lie moments: the Eye's auto-catch, a retroactive exposure,
-  // and Kay getting caught. Each fires once per id.
-  const lastPeCatchRef = useRef(0);
-  const lastExposedRef = useRef(0);
-  const lastKayCaughtRef = useRef(0);
-  const lastCherylCaughtRef = useRef(0);
-  useEffect(() => {
-    if (!game) return;
-    const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
-    const show = (text: string) => {
-      setBanner(text);
-      clearBannerTimer();
-      bannerTimerRef.current = setTimeout(() => {
-        bannerTimerRef.current = null;
-        setBanner(null);
-      }, 2600);
-    };
-    if (game.peCatch && game.peCatch.id !== lastPeCatchRef.current) {
-      lastPeCatchRef.current = game.peCatch.id;
-      const liar = castById(castIdForSeat(game, game.peCatch.seat));
-      buzz('round');
-      show(`The Private Eye caught ${liar.name} lying! Card back, +10.`);
-    } else if (game.exposedLie && game.exposedLie.id !== lastExposedRef.current) {
-      lastExposedRef.current = game.exposedLie.id;
-      const liar = castById(castIdForSeat(game, game.exposedLie.seat));
-      buzz('round');
-      show(`${liar.name} just played ${suitName[game.exposedLie.suit]}... they lied earlier! +10.`);
-    } else if (game.kayCaught && game.kayCaught.id !== lastKayCaughtRef.current) {
-      lastKayCaughtRef.current = game.kayCaught.id;
-      buzz('nope');
-      show('They caught Little Kay cutting! Card back, −10.');
-    } else if (game.cherylCaught && game.cherylCaught.id !== lastCherylCaughtRef.current) {
-      lastCherylCaughtRef.current = game.cherylCaught.id;
-      buzz('nope');
-      show('They caught Ms. Cheryl bending a rule! Card back, −10.');
-    }
-  }, [game, clearBannerTimer]);
-
   // Caught-lie sequence: the Eye yells "Caught you!", then "Redraw",
   // then everyone who lost a heart yells back with an angry face.
   useEffect(() => {
@@ -402,6 +364,20 @@ export default function Game() {
     return () => clearTimeout(t);
   }, [hint]);
 
+  // The heart chips and angry faces linger until the round ends, so a
+  // fast redraw cannot erase the consequence before it registers. This
+  // hook lives above the no-game return: finishGame nulls the game on
+  // the way to the result screen, and a hook below the return crashed
+  // that transition (React error #300).
+  useEffect(() => {
+    if (!game || caughtLosers.length === 0) return;
+    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
+      caughtTimersRef.current.forEach(clearTimeout);
+      caughtTimersRef.current = [];
+      setCaughtLosers([]);
+    }
+  }, [game, banner, caughtLosers.length]);
+
   if (!game) {
     return (
       <Screen contentStyle={{ paddingTop: 40, gap: 12 }}>
@@ -425,16 +401,6 @@ export default function Game() {
   // plain rules may be played now. The hand lights those cards up; the
   // sunglasses stay on for later rounds.
   const caughtFresh = myTurn && game.caughtLie !== null;
-  // The heart chips and angry faces linger until the round ends, so a
-  // fast redraw cannot erase the consequence before it registers.
-  useEffect(() => {
-    if (caughtLosers.length === 0) return;
-    if (game.phase !== 'play' || (!game.caughtLie && game.currentPlays.length === 0 && !banner)) {
-      caughtTimersRef.current.forEach(clearTimeout);
-      caughtTimersRef.current = [];
-      setCaughtLosers([]);
-    }
-  }, [game.phase, game.caughtLie, game.currentPlays.length, banner, caughtLosers.length]);
   const legal = myTurn ? (caughtFresh ? strictLegalForTurn(game) : legalForTurn(game)) : [];
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
@@ -462,9 +428,12 @@ export default function Game() {
   const partnerMood: 'happy' | 'neutral' | 'wince' =
     talkMoodFor(PARTNER) ?? (caughtLosers.includes(PARTNER) ? 'wince' : partnerMoodBase);
   const roundsPlayed = game.wonRounds.reduce((a, b) => a + b, 0);
-  const canPeek = profile.mirror > 0 && game.phase === 'play' && !banner;
+  // Shared-game challenges lock the Shed: one-use items would change the
+  // cards or the information mid-game, and the cards are the promise.
+  const inChallenge = !!game.challenge;
+  const canPeek = !inChallenge && profile.mirror > 0 && game.phase === 'play' && !banner;
   // Lucky Clover: before you promise, once per deal; redeals you a stronger hand.
-  const canClover = profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
+  const canClover = !inChallenge && profile.clover > 0 && game.phase === 'promise' && !game.cloverUsed && game.promises[YOU] === null;
   const playClover = () => {
     const next = applyClover(game);
     if (next === game) return;
@@ -477,7 +446,7 @@ export default function Game() {
     setGame(next);
   };
   // Sneaky Sunglasses: once per deal, any time before the deal ends.
-  const canShades = profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
+  const canShades = !inChallenge && profile.shades > 0 && !game.shades && (game.phase === 'promise' || game.phase === 'play');
   const putOnShades = () => {
     const next = applySunglasses(game);
     if (next === game) return;
@@ -1085,36 +1054,6 @@ export default function Game() {
               </View>
             ) : null}
             {shadesBtn}
-            {game.challengeable && !game.challengeClosed && game.phase === 'play' ? (
-              <BtnS
-                onPress={() => {
-                  const ch = game.challengeable;
-                  if (!ch) return;
-                  const next = challengeLie(game);
-                  const liar = castById(castIdForSeat(game, ch.seat));
-                  const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' }[ch.ledSuit];
-                  if (next.challengeBonus.us > game.challengeBonus.us) {
-                    buzz('round');
-                    setBanner(`Caught! ${liar.name} was holding ${suitName}. Card back, +10.`);
-                  } else {
-                    buzz('nope');
-                    setBanner(`Nope, ${liar.name} was really out of ${suitName}. −10.`);
-                  }
-                  clearBannerTimer();
-                  bannerTimerRef.current = setTimeout(() => {
-                    bannerTimerRef.current = null;
-                    setBanner(null);
-                  }, 2600);
-                  setGame(next);
-                }}
-                style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0, backgroundColor: COLORS.sun }}
-                testID="call-it"
-              >
-                <T x size={12}>
-                  Call it!
-                </T>
-              </BtnS>
-            ) : null}
             {game.difficulty === 'easy' && game.phase === 'play' && game.turnSeat === YOU ? (
               <BtnS onPress={() => setAskOpen(true)} style={{ minHeight: 36, paddingVertical: 2, paddingHorizontal: 8, marginBottom: 0 }} testID="ask-partner">
                 <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
