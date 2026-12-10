@@ -164,13 +164,14 @@ export const decodeChallenge = (raw: string): ChallengeData | null => {
  *  item, same opponents, difficulty, rules, chemistry perks, and promise
  *  visibility the sender played with. The sender's Lucky Clover redeals
  *  replay exactly (they are seeded), so the cards match deal for deal. */
-export const createChallengeGame = (d: ChallengeData): GameState =>
+export const createChallengeGame = (d: ChallengeData, playerRank?: number): GameState =>
   replayCloverIfNeeded(
     createGame({
       partnerId: d.partnerId,
       seed: d.seed,
       opponents: d.opponents,
       difficulty: d.difficulty,
+      playerRank,
       rules: d.rules,
       target: d.target,
       partnerTraits: effectiveStats(partnerById(d.partnerId), itemById(d.itemId)),

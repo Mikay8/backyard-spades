@@ -585,6 +585,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
           liesEnabled: settingsRef.current.lying,
+          playerRank: rank,
           rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
@@ -617,7 +618,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lastCaughtLieRef.current = 0;
       heartLossLogRef.current = [];
       setPendingChallenge(null);
-      setGameState(createChallengeGame(data));
+      // Your lying skill is yours: the receiver's rank sets the catch
+      // chance, even though the cards are the sender's.
+      setGameState(createChallengeGame(data, rankForXp(profileRef.current.xp)));
     },
     [setPendingChallenge],
   );

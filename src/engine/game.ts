@@ -14,7 +14,7 @@ import {
 } from './cards';
 import { chooseBlindZero, chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
 import { partnerById, type Stats } from '../constants/partners';
-import { type Difficulty } from '../constants/difficulty';
+import { catchChanceForRank, type Difficulty } from '../constants/difficulty';
 import { DEFAULT_HOUSE_RULES, extrasCostPer10, type HouseRules } from '../constants/houseRules';
 import { castById, pickOpponents } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
@@ -142,6 +142,8 @@ export interface GameState {
   monsterSecondLieUsed: boolean;
   /** Hard/Expert opponents: trump lies used this deal, per opponent seat. */
   liesEnabled: boolean;
+  /** Your rank when the game started; sets your lie catch chance band. */
+  playerRank: number;
   oppLieUsed: number[];
   /** Expert opponents: dump lies used this deal (separate budget). */
   oppDumpUsed: number[];
@@ -217,6 +219,8 @@ export interface NewGameOptions {
   difficulty?: Difficulty;
   /** Opponent lying on Hard/Expert (default true). Off: no lies, no Call it! */
   liesEnabled?: boolean;
+  /** Your rank at game start (default 40: the veteran catch rates). */
+  playerRank?: number;
   /** House rules for this game (default: standard rules). */
   rules?: HouseRules;
   /** Partner dots incl. item boost (default: the partner's own dots). */
@@ -313,6 +317,7 @@ export const applyClover = (state: GameState): GameState => {
     dealerSeat: state.dealerSeat,
     difficulty: state.difficulty,
     liesEnabled: state.liesEnabled,
+    playerRank: state.playerRank,
     rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
@@ -483,6 +488,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     monsterLieUsed: false,
     monsterSecondLieUsed: false,
     liesEnabled: opts.liesEnabled ?? true,
+    playerRank: opts.playerRank ?? 40,
     oppLieUsed: [0, 0],
     oppDumpUsed: [0, 0],
     oppLieBanned: opts.oppLieBanned ?? [false, false],
@@ -603,13 +609,14 @@ export const isLie = (state: GameState, card: Card): boolean =>
   !strictLegalForTurn(state).some((c) => sameCard(c, card));
 
 /** Chance the other side catches one of the player's lies on Hard/Expert.
- *  Base by difficulty; the Private Eye across the table sharpens it, as
- *  your partner he blunts it, and Sneaky Sunglasses halve it. The Shadow
- *  Cloak makes lies uncatchable. */
+ *  Base by rank band and difficulty (new liars get caught about half
+ *  the time; veterans slip by); the Private Eye across the table
+ *  sharpens it, as your partner he blunts it, and Sneaky Sunglasses
+ *  halve it. The Shadow Cloak makes lies uncatchable. */
 export const playerCatchChance = (state: GameState): number => {
   if (state.cloak) return 0;
   if (!state.liesEnabled || (state.difficulty !== 'hard' && state.difficulty !== 'expert')) return 0;
-  let chance = state.difficulty === 'expert' ? 0.3 : 0.2;
+  let chance = catchChanceForRank(state.playerRank, state.difficulty);
   if (state.opponents.includes('privateeye')) chance += 0.1;
   if (state.partnerId === 'privateeye') chance -= 0.1;
   chance = Math.min(0.6, Math.max(0.05, chance));
@@ -1249,6 +1256,7 @@ export const nextDeal = (state: GameState): GameState => {
     dealerSeat: (state.dealerSeat + 1) % 4,
     difficulty: state.difficulty,
     liesEnabled: state.liesEnabled,
+    playerRank: state.playerRank,
     rules: state.rules,
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,

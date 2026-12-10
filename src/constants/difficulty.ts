@@ -40,3 +40,14 @@ export const effectiveDifficulty = (chosen: Difficulty, rank: number): Difficult
 };
 
 export const isBelow = (a: Difficulty, b: Difficulty): boolean => ORDER.indexOf(a) < ORDER.indexOf(b);
+
+/** Base chance the other side catches one of your lies, by rank band.
+ *  New liars get caught about half the time; the risk drops as your
+ *  rank rises, down to the veteran rates (Hard 20%, Expert 30%) at
+ *  rank 40. The Private Eye shifts it 10 points either way and
+ *  Sneaky Sunglasses halve it (see playerCatchChance). */
+export const catchChanceForRank = (rank: number, difficulty: Difficulty): number => {
+  if (difficulty !== 'hard' && difficulty !== 'expert') return 0;
+  const hard = rank <= 4 ? 0.5 : rank <= 9 ? 0.45 : rank <= 14 ? 0.4 : rank <= 19 ? 0.35 : rank <= 29 ? 0.3 : rank <= 39 ? 0.25 : 0.2;
+  return difficulty === 'expert' ? hard + 0.1 : hard;
+};
