@@ -245,6 +245,7 @@ export default function Game() {
   const lastCherylCaughtRef = useRef(0);
   const [callResult, setCallResult] = useState<{ good: boolean; title: string; text: string; card: Card | null; ledSuit: Suit | null; points: string | null; stamp?: CallStampInfo | null } | null>(null);
   const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
+  const [callBarH, setCallBarH] = useState(116);
   const lastCaughtLieIdRef = useRef(0);
   const callResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -692,6 +693,13 @@ export default function Game() {
   // over the board.
   const spacerAboveTable = hideGuides ? Math.min(playSpacer, 6) : playSpacer;
   const spacerAboveHand = 2 * playSpacer - spacerAboveTable;
+
+  // Free height between the bottom of the played cards and the YOU line:
+  // spare spacer, the pills row, and the board's art below the card slots
+  // (your card's slot ends at 240 in the 252-unit layer).
+  const sceneScale = budget.tableH / budget.sceneH;
+  const belowCards = budget.tableH - ((budget.sceneH - 252) / 2 + 240) * sceneScale;
+  const callBarUp = spacerAboveHand + pillsH + belowCards >= callBarH - 40;
 
   const onTapCard = (card: Card) => {
     if (!myTurn) return;
@@ -1184,7 +1192,7 @@ export default function Game() {
           <View style={{ height: spacerAboveHand }} />
           <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
             {!wide ? (
-              <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch' }}>
+              <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch', zIndex: callBar ? 5 : 0 }}>
                 <YouLine
                   info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
                   roundsLeft={Math.max(0, 13 - roundsPlayed)}
@@ -1193,9 +1201,18 @@ export default function Game() {
                   style={{ flex: 1, marginHorizontal: 0 }}
                 />
                 {bagButton}
-                {/* Call it! docks over the YOU line and grows upward into the
-                    spare height, so neither the board nor the hand moves. */}
-                {callBar ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5 }}>{callBar}</View> : null}
+                {/* Call it! docks over the YOU line. It grows upward into the
+                    spare height when that clears the played cards; on short
+                    phones it grows down over your (dimmed) hand instead, so
+                    the board always stays in view. Nothing else moves. */}
+                {callBar ? (
+                  <View
+                    onLayout={(e) => setCallBarH(Math.round(e.nativeEvent.layout.height))}
+                    style={[{ position: 'absolute', left: 0, right: 0, zIndex: 5 }, callBarUp ? { bottom: 0 } : { top: 0 }]}
+                  >
+                    {callBar}
+                  </View>
+                ) : null}
               </View>
             ) : null}
             <View style={callOpen ? { opacity: 0.45 } : undefined} pointerEvents={callOpen ? 'none' : 'auto'} aria-hidden={callOpen || undefined}>
