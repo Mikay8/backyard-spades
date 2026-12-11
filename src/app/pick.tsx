@@ -472,7 +472,7 @@ export default function Pick() {
                             </View>
                           ),
                           head: 'Call it!',
-                          body: 'Opponents may cut or dump while holding the suit: Call it! to catch them, +10 if you are right, −10 if you are wrong. Your cards are not locked either: lie if you dare, but they may catch you.',
+                          body: 'Opponents may cut or dump while holding the suit: Call it! to catch them, +10 if you are right, −10 if you are wrong. Your cards are not locked either: bluff if you dare, but they may catch you.',
                         },
                         { visual: <Avatar stem={partnerById('luchador').portrait} size={44} />, head: 'Some will cut you', body: "A partner or opponent can trump your winning card. Watch who's out of the suit." },
                       ]

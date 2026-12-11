@@ -38,7 +38,7 @@ export const ITEMS: ItemDef[] = [
   { id: 'nightlight', name: 'Nightlight', price: 80, boost: { avoidsExtras: 3, leadsStrong: 2 }, note: 'Little Kay’s nightlight, for the monster under the bed. She sleeps sound, stops on time, and starts stronger.' },
   { id: 'mouse', name: 'Catnip Mouse', price: 80, boost: { savesSpades: 3, wontSteal: 2 }, note: 'Milo’s catnip mouse: one mouse he is allowed to keep. He holds his spades back and rarely takes your round.' },
   { id: 'mirror', name: 'Cheater’s Mirror', price: 200, boost: {}, once: true, note: 'Ms. Cheryl’s compact mirror. She uses it to check who is making noise in the street at night: one look at everyone’s cards, one time. It’s used up when you peek.' },
-  { id: 'cloak', name: 'Shadow Cloak', price: 300, boost: {}, once: true, note: 'Nobody sees a thing. On Hard and Expert, put it on and for one deal your lies cannot be caught at all: no card back, no lost points. The Monster would approve.' },
+  { id: 'cloak', name: 'Shadow Cloak', price: 300, boost: {}, once: true, note: 'Nobody sees a thing. On Hard and Expert, put it on and for one deal your bluffs cannot be caught at all: no card back, no lost points. The Monster would approve.' },
   { id: 'wizardhat', name: 'Wizard Hat', price: 1500, boost: {}, maxAll: true, note: 'Nobody knows where The Monster found a wizard hat. Whoever wears it plays like the Monster: every stat maxed out.' },
 ];
 

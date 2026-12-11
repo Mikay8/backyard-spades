@@ -26,7 +26,7 @@ const effectOf = (it: ItemDef): string =>
     : it.id === 'shades'
       ? 'Halve your catch risk for one deal'
       : it.id === 'cloak'
-        ? 'Your lies cannot be caught for one deal'
+        ? 'Your bluffs cannot be caught for one deal'
       : it.once
         ? 'Look at every hand — one time'
         : boostLabel(it, ' • ');
