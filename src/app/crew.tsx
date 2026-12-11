@@ -8,6 +8,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
+import { LockBadge } from '../components/PartnerCard';
 import { Avatar, Bar, Header, Hearts, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, type PartnerDef } from '../constants/partners';
@@ -52,19 +53,13 @@ export default function Crew() {
               borderWidth: 3,
               borderColor: COLORS.ink,
               borderRadius: 10,
-              opacity: known ? 1 : 0.8,
             }}
           >
-            <View style={{ borderWidth: 3, borderColor: COLORS.ink, backgroundColor: known ? COLORS.wood : COLORS.woodDark }}>
-              {known ? (
-                <Avatar stem={p.portrait} size={48} />
-              ) : (
-                <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
-                  <T px size={16} color={COLORS.paper}>
-                    ?
-                  </T>
-                </View>
-              )}
+            {/* Unmet neighbors still show their face (a preview), with a
+                padlock; their name and story stay a secret. */}
+            <View style={{ borderWidth: 3, borderColor: COLORS.ink, backgroundColor: COLORS.wood }}>
+              <Avatar stem={p.portrait} size={48} />
+              {known ? null : <LockBadge size={20} />}
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
               {known ? (

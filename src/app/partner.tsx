@@ -5,7 +5,7 @@ import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { ItemChips, LockBadge, MysteryFace, MysteryRequirement, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
+import { ItemChips, LockBadge, MysteryRequirement, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, PlayingLevelChip, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
@@ -37,7 +37,7 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
         }}
       >
         <View>
-          {rankLocked ? <MysteryFace size={44} border={2} /> : <Avatar stem={p.portrait} size={44} />}
+          <Avatar stem={p.portrait} size={44} />
           {rankLocked ? <LockBadge size={18} /> : null}
         </View>
       </View>
@@ -159,7 +159,14 @@ export default function PartnerDetail() {
         <Pressable onPress={() => stepPartner(-1)} accessibilityRole="button" accessibilityLabel="Previous partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>‹</T>
         </Pressable>
-        {mystery ? <MysteryFace size={wide ? 220 : 160} border={4} /> : <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} label={`${p.name} portrait`} />}
+        {mystery ? (
+          <View>
+            <Frame stem={p.portrait} size={wide ? 220 : 160} />
+            <LockBadge size={wide ? 44 : 36} />
+          </View>
+        ) : (
+          <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} label={`${p.name} portrait`} />
+        )}
         <Pressable onPress={() => stepPartner(1)} accessibilityRole="button" accessibilityLabel="Next partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>›</T>
         </Pressable>
@@ -177,7 +184,7 @@ export default function PartnerDetail() {
           </View>
           <Panel style={{ marginTop: 10, padding: 12 }}>
             <T size={14} style={{ lineHeight: 20 }}>
-              Someone new is moving in. Keep playing to meet them — their story, clue, skill and stats show up when they arrive.
+              Someone new is moving in. Keep playing to meet them — their name, story, clue, skill and stats show up when they arrive.
             </T>
           </Panel>
         </View>
