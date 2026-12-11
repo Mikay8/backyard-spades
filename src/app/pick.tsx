@@ -12,7 +12,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
-import { LockBadge, MysteryFace, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
+import { LockBadge, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
@@ -67,7 +67,7 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; r
         }}
       >
         <View>
-          {rankLocked ? <MysteryFace size={size} border={2} /> : <Avatar stem={p.portrait} size={size} />}
+          <Avatar stem={p.portrait} size={size} />
           {rankLocked ? <LockBadge size={Math.max(18, Math.round(size * 0.38))} /> : null}
         </View>
       </View>
@@ -112,7 +112,10 @@ const ProfileCard: React.FC<{
           <View style={{ height: 8, backgroundColor: COLORS.woodDark }} />
           <View style={{ padding: 12, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <MysteryFace size={portrait} />
+              <View>
+                <Frame stem={p.portrait} size={portrait} />
+                <LockBadge size={Math.max(22, Math.round(portrait * 0.26))} />
+              </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <T x size={22} accessibilityRole="header">
                   ???
@@ -123,7 +126,7 @@ const ProfileCard: React.FC<{
               </View>
             </View>
             <MysteryRequirement p={p} rank={rank} xp={xp} />
-            <T size={13}>Someone new is moving in. Keep playing to meet them — their story, skill and stats show up when they arrive.</T>
+            <T size={13}>Someone new is moving in. Keep playing to meet them — their name, story, skill and stats show up when they arrive.</T>
           </View>
         </Panel>
       </View>
@@ -380,7 +383,7 @@ export default function Pick() {
           {viewingLocked ? (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <View>
-                {rank < viewed.unlockRank ? <MysteryFace size={32} border={2} /> : <Avatar stem={viewed.portrait} size={32} />}
+                <Avatar stem={viewed.portrait} size={32} />
                 {rank < viewed.unlockRank ? <LockBadge size={16} /> : null}
               </View>
               <View style={{ flex: 1 }}>

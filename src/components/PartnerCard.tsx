@@ -90,28 +90,6 @@ export const UnlockRequirements: React.FC<{ p: PartnerDef; rank: number; coins: 
   );
 };
 
-/** A neighbor you haven't met yet: a dark "?" box in place of the portrait,
- *  same as the Crew screen, so locked partners stay a surprise. */
-export const MysteryFace: React.FC<{ size: number; border?: number }> = ({ size, border = 3 }) => (
-  <View
-    accessibilityElementsHidden
-    importantForAccessibility="no-hide-descendants"
-    style={{
-      width: size,
-      height: size,
-      borderWidth: border,
-      borderColor: COLORS.ink,
-      backgroundColor: COLORS.woodDark,
-      alignItems: 'center',
-      justifyContent: 'center',
-    }}
-  >
-    <T px size={Math.max(12, Math.round(size * 0.34))} color={COLORS.paper}>
-      ?
-    </T>
-  </View>
-);
-
 /** What a not-yet-met neighbor needs: just the rank, with progress. */
 export const MysteryRequirement: React.FC<{ p: PartnerDef; rank: number; xp: number }> = ({ p, rank, xp }) => {
   const frac = Math.min(1, Math.max(0, xp / Math.max(1, xpForRank(p.unlockRank))));
