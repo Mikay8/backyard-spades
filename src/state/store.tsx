@@ -307,8 +307,6 @@ interface AppContextValue {
   completeWelcome: (experience: ExperienceLevel) => void;
   markWelcomed: () => void;
   setPendingChallenge: (code: string | null) => void;
-  /** Change experience later (Settings) — also resets the difficulty choice. */
-  setExperience: (experience: ExperienceLevel) => void;
   resetAll: () => void;
   /** Buy a Shed item. Returns false when short of Coins. */
   buyItem: (itemId: string) => boolean;
@@ -816,15 +814,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!p.welcomed) saveProfile({ ...p, welcomed: true });
   }, [saveProfile]);
 
-  const setExperience = useCallback(
-    (experience: ExperienceLevel) => {
-      const p = profileRef.current;
-      saveProfile({ ...p, experience });
-      updateSettings({ difficulty: difficultyForExperience(experience) });
-    },
-    [saveProfile, updateSettings],
-  );
-
   const buyItem = useCallback(
     (itemId: string): boolean => {
       const p = profileRef.current;
@@ -1052,7 +1041,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completeWelcome,
       markWelcomed,
       setPendingChallenge,
-      setExperience,
       resetAll,
       buyItem,
       buyAndEquipItem,
@@ -1072,7 +1060,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
