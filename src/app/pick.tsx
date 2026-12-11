@@ -12,7 +12,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
-import { LockBadge, UnlockRequirements } from '../components/PartnerCard';
+import { LockBadge, MysteryFace, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
@@ -53,7 +53,7 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; r
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${p.name}${owned ? '' : `, locked until Rank ${p.unlockRank}`}`}
+      accessibilityLabel={rankLocked ? `New neighbor, moves in at Rank ${p.unlockRank}` : `${p.name}${owned ? '' : ', not unlocked yet'}`}
       accessibilityState={{ selected }}
       style={{ width: size + 12, alignItems: 'center', gap: 3 }}
     >
@@ -67,7 +67,7 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; r
         }}
       >
         <View>
-          <Avatar stem={p.portrait} size={size} grey={rankLocked} />
+          {rankLocked ? <MysteryFace size={size} border={2} /> : <Avatar stem={p.portrait} size={size} />}
           {rankLocked ? <LockBadge size={Math.max(18, Math.round(size * 0.38))} /> : null}
         </View>
       </View>
@@ -103,6 +103,32 @@ const ProfileCard: React.FC<{
   const rankMet = rank >= p.unlockRank;
   const item = itemById(itemId);
   const stats = effectiveStats(p, item);
+  // Not met yet (rank too low): a "???" card like the Crew screen — no
+  // name, face, stats or skill until they move in.
+  if (!owned && !rankMet) {
+    return (
+      <View style={{ width, gap: 8 }} testID={`mystery-${p.id}`}>
+        <Panel style={{ padding: 0 }}>
+          <View style={{ height: 8, backgroundColor: COLORS.woodDark }} />
+          <View style={{ padding: 12, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <MysteryFace size={portrait} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T x size={22} accessibilityRole="header">
+                  ???
+                </T>
+                <T size={14} style={{ opacity: 0.85 }}>
+                  A new neighbor
+                </T>
+              </View>
+            </View>
+            <MysteryRequirement p={p} rank={rank} xp={xp} />
+            <T size={13}>Someone new is moving in. Keep playing to meet them — their story, skill and stats show up when they arrive.</T>
+          </View>
+        </Panel>
+      </View>
+    );
+  }
   return (
     <View style={{ width, gap: 8 }}>
       <Panel picked={owned && isPicked} style={{ padding: 0 }}>
@@ -287,6 +313,8 @@ export default function Pick() {
   // at the bottom too, and NEXT stays locked with them (tester feedback).
   const viewed = partnerById(viewId);
   const viewingLocked = !profile.owned.includes(viewId);
+  // Neighbors you haven't met keep their name a secret, like the Crew screen.
+  const viewedName = rank < viewed.unlockRank && viewingLocked ? 'This neighbor' : viewed.name;
   const lockedReason =
     rank < viewed.unlockRank
       ? `Reach Rank ${viewed.unlockRank} to unlock — you're Rank ${rank}`
@@ -352,11 +380,11 @@ export default function Pick() {
           {viewingLocked ? (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <View>
-                <Avatar stem={viewed.portrait} size={32} grey={rank < viewed.unlockRank} />
+                {rank < viewed.unlockRank ? <MysteryFace size={32} border={2} /> : <Avatar stem={viewed.portrait} size={32} />}
                 {rank < viewed.unlockRank ? <LockBadge size={16} /> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <T x size={13}>{viewed.name} is locked</T>
+                <T x size={13}>{viewedName} is locked</T>
                 <T size={12}>{lockedReason}</T>
               </View>
             </View>
@@ -383,9 +411,9 @@ export default function Pick() {
                 <BtnP label={`LOCKED — REACH RANK ${viewed.unlockRank}`} onPress={() => {}} disabled testID="next-items" />
                 <Pressable
                   style={StyleSheet.absoluteFill}
-                  onPress={() => setToast(`${viewed.name} is locked. ${lockedReason}. Swipe to a partner you own to keep going.`)}
+                  onPress={() => setToast(`${viewedName} is locked. ${lockedReason}. Swipe to a partner you own to keep going.`)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${viewed.name} is locked. ${lockedReason}`}
+                  accessibilityLabel={`${viewedName} is locked. ${lockedReason}`}
                   testID="next-locked"
                 />
               </View>
@@ -599,7 +627,7 @@ export default function Pick() {
               xp={profile.xp}
               onViewDetail={() => viewDetail(x.id)}
               onBuy={() => (profile.coins >= x.price ? setBuyId(x.id) : setShortId(x.id))}
-              onLockedTap={() => setToast(`Reach Rank ${x.unlockRank} to unlock ${x.name}. You're Rank ${rank}.`)}
+              onLockedTap={() => setToast(`Reach Rank ${x.unlockRank} to meet this neighbor. You're Rank ${rank}.`)}
             />
           );
         })}

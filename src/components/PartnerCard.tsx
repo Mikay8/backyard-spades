@@ -90,6 +90,50 @@ export const UnlockRequirements: React.FC<{ p: PartnerDef; rank: number; coins: 
   );
 };
 
+/** A neighbor you haven't met yet: a dark "?" box in place of the portrait,
+ *  same as the Crew screen, so locked partners stay a surprise. */
+export const MysteryFace: React.FC<{ size: number; border?: number }> = ({ size, border = 3 }) => (
+  <View
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    style={{
+      width: size,
+      height: size,
+      borderWidth: border,
+      borderColor: COLORS.ink,
+      backgroundColor: COLORS.woodDark,
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
+    <T px size={Math.max(12, Math.round(size * 0.34))} color={COLORS.paper}>
+      ?
+    </T>
+  </View>
+);
+
+/** What a not-yet-met neighbor needs: just the rank, with progress. */
+export const MysteryRequirement: React.FC<{ p: PartnerDef; rank: number; xp: number }> = ({ p, rank, xp }) => {
+  const frac = Math.min(1, Math.max(0, xp / Math.max(1, xpForRank(p.unlockRank))));
+  return (
+    <View
+      accessibilityLabel={`Moves in at Rank ${p.unlockRank}; you are Rank ${rank}.`}
+      style={{ backgroundColor: COLORS.note, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, gap: 6 }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Lock size={15} />
+        <T px size={11}>NOT MET YET</T>
+      </View>
+      <T size={13}>
+        Moves in at Rank {p.unlockRank} — you’re Rank {rank}
+      </T>
+      <View style={{ height: 10, borderWidth: 2, borderColor: COLORS.ink, borderRadius: 5, backgroundColor: COLORS.paper, overflow: 'hidden' }}>
+        <View style={{ height: '100%', width: `${Math.round(frac * 100)}%`, backgroundColor: COLORS.sun }} />
+      </View>
+    </View>
+  );
+};
+
 /** Item chips — tap to equip/take off an owned item on this partner. */
 export const ItemChips: React.FC<{ partnerId: string; big?: boolean }> = ({ partnerId, big }) => {
   const { profile, equipItem } = useApp();
