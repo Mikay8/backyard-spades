@@ -13,6 +13,7 @@ import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistr
 import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
 import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
+import { COLORS } from '../constants/theme';
 
 /** One face in the crew strip, same design as Pick Your Partner. */
 const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; rank: number; onPress: () => void }> = ({ p, selected, owned, rank, onPress }) => {
@@ -184,6 +185,12 @@ export default function PartnerDetail() {
         <T size={14} style={{ marginTop: 6, lineHeight: 20 }}>
           {p.backstory}
         </T>
+        <View style={{ marginTop: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#3b3355', borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8, backgroundColor: COLORS.cream }}>
+          <T size={13}>
+            <T x size={13}>Clue: </T>
+            {p.clue}
+          </T>
+        </View>
       </Panel>
       {p.specialSkill ? (
         <Panel style={{ marginBottom: 14, padding: 12 }}>

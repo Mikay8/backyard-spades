@@ -6,7 +6,7 @@
 // cut off, and Good with you if / Watch out. Locked partners show how they
 // unlock with Buy / View. The sticky footer says who you'll play with and
 // NEXT goes to Pick Items. On a short phone the page scrolls as a whole.
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
@@ -22,6 +22,7 @@ import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerBy
 import { chemistryLevelName } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { useApp } from '../state/store';
+import { BluffIntroPopup } from '../components/LevelPopups';
 
 /** Five round pips: filled = the partner's own dots, yellow = an item's boost. */
 const Pips: React.FC<{ base: number; val: number; size: number }> = ({ base, val, size }) => (
@@ -225,7 +226,7 @@ const ProfileCard: React.FC<{
 };
 
 export default function Pick() {
-  const { profile, rank, setPicked, settings, loaded, markPickIntroSeen, startGame } = useApp();
+  const { profile, rank, setPicked, settings, loaded, markPickIntroSeen, markBluffIntroSeen, startGame } = useApp();
   const pal = usePalette();
   const { wide, height, readW } = useLayout();
   const short = height < 760;
@@ -241,6 +242,19 @@ export default function Pick() {
     profile.gamesPlayed === 0 &&
     !profile.tutorialDone &&
     ((level === 'hard' || level === 'expert') ? !profile.seenHardIntro : !profile.seenPickIntro && level === 'easy');
+  // Welcome to Hard: players who move up to Hard or Expert (in Settings,
+  // or by rank without seeing the result popup) get the bluffing
+  // explainer once here. First-game Hard starters see the intro above,
+  // which covers Call it!, so dismissing that one counts too.
+  const hardLevel = level === 'hard' || level === 'expert';
+  // Only while Pick is on top: after a game it sits under the result
+  // screen, which shows its own copy as step 2 of the rank-up popups.
+  const focused = useIsFocused();
+  const showBluffIntro = focused && loaded && !showIntro && hardLevel && settings.lying && !profile.seenBluffIntro;
+  const dismissIntro = () => {
+    markPickIntroSeen();
+    if (hardLevel) markBluffIntroSeen();
+  };
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [shortId, setShortId] = useState<string | null>(null);
@@ -411,7 +425,15 @@ export default function Pick() {
             }}
           />
           <Toast text={toast} bottom={150} />
-          <Modal transparent visible={showIntro} animationType="fade" onRequestClose={markPickIntroSeen}>
+          <BluffIntroPopup
+            visible={showBluffIntro}
+            onClose={markBluffIntroSeen}
+            onSettings={() => {
+              markBluffIntroSeen();
+              router.push('/settings');
+            }}
+          />
+          <Modal transparent visible={showIntro} animationType="fade" onRequestClose={dismissIntro}>
             <View
               style={{
                 flex: 1,
@@ -421,7 +443,7 @@ export default function Pick() {
                 paddingHorizontal: 18,
               }}
             >
-              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={markPickIntroSeen} accessibilityLabel="Close" testID="pick-intro-backdrop" />
+              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={dismissIntro} accessibilityLabel="Close" testID="pick-intro-backdrop" />
               <View
                 style={{
                   width: '100%',
@@ -500,7 +522,7 @@ export default function Pick() {
                     </View>
                   ))}
                 </View>
-                <BtnP label="LET'S PLAY" size={12} onPress={markPickIntroSeen} testID="pick-intro-play" />
+                <BtnP label="LET'S PLAY" size={12} onPress={dismissIntro} testID="pick-intro-play" />
               </View>
             </View>
           </Modal>
