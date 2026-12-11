@@ -50,10 +50,10 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
 
 export default function PartnerDetail() {
   const { id, single: singleParam } = useLocalSearchParams<{ id?: string; single?: string }>();
-  // Opened from The Crew: just this neighbor's page — no crew strip,
-  // arrows or swiping to the others.
-  const single = singleParam === '1';
-  const backTo = single ? '/crew' : '/pick';
+  // Opened from The Crew (single=1) or Home (single=home): just this
+  // neighbor's page — no crew strip, arrows or swiping to the others.
+  const single = singleParam === '1' || singleParam === 'home';
+  const backTo = singleParam === 'home' ? '/' : single ? '/crew' : '/pick';
   const { profile, rank, setPicked, setFavourite, startGame } = useApp();
   const { wide } = useLayout();
   const [buyId, setBuyId] = useState<string | null>(null);

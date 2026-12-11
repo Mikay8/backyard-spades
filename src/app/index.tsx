@@ -100,7 +100,7 @@ export default function Home() {
       <View style={{ marginHorizontal: -16, height: heroH, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
         <Pix uri={IMAGES.scene} size={colW} h={sceneH} style={{ position: 'absolute', top: heroTop }} label="Backyard picnic table with string lights" />
         <Pressable
-          onPress={() => router.push({ pathname: '/partner', params: { id: picked.id } })}
+          onPress={() => router.push({ pathname: '/partner', params: { id: picked.id, single: 'home' } })}
           accessibilityRole="button"
           accessibilityLabel={`${picked.name}, your partner. Read their story`}
           testID="home-partner"
