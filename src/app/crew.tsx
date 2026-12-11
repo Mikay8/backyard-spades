@@ -40,7 +40,7 @@ export default function Crew() {
         return (
           <Pressable
             key={p.id}
-            onPress={() => router.push({ pathname: '/partner', params: { id: p.id } })}
+            onPress={() => router.push({ pathname: '/partner', params: { id: p.id, single: '1' } })}
             accessibilityRole="button"
             accessibilityLabel={known ? `${p.name}. ${p.quirk} Clue: ${p.clue}. Read their story` : `A neighbor who moves in at Rank ${p.unlockRank}`}
             testID={`crew-${p.id}`}

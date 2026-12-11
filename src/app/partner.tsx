@@ -49,7 +49,11 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
 };
 
 export default function PartnerDetail() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, single: singleParam } = useLocalSearchParams<{ id?: string; single?: string }>();
+  // Opened from The Crew: just this neighbor's page — no crew strip,
+  // arrows or swiping to the others.
+  const single = singleParam === '1';
+  const backTo = single ? '/crew' : '/pick';
   const { profile, rank, setPicked, setFavourite, startGame } = useApp();
   const { wide } = useLayout();
   const [buyId, setBuyId] = useState<string | null>(null);
@@ -104,7 +108,7 @@ export default function PartnerDetail() {
   return (
     <Screen
       key={p.id}
-      header={<Header title="PARTNER" titleSize={12} subtitle="Swipe, or tap a face, to browse the crew" onBack={() => goBack('/pick')} />}
+      header={<Header title="PARTNER" titleSize={12} subtitle={single ? undefined : 'Swipe, or tap a face, to browse the crew'} onBack={() => goBack(backTo)} />}
       contentStyle={{ paddingTop: 8 }}
       footer={
         owned ? (
@@ -112,7 +116,7 @@ export default function PartnerDetail() {
             label={label.toUpperCase()}
             onPress={() => {
               setPicked(p.id);
-              goBack('/pick');
+              goBack(backTo);
             }}
           />
         ) : (
@@ -141,6 +145,7 @@ export default function PartnerDetail() {
         </>
       }
     >
+      {single ? null : (
       <ScrollView
         ref={stripRef}
         horizontal
@@ -153,12 +158,15 @@ export default function PartnerDetail() {
           <CrewFace key={x.id} p={x} selected={x.id === viewId} owned={profile.owned.includes(x.id)} rank={rank} onPress={() => setViewId(x.id)} />
         ))}
       </ScrollView>
-      <View {...swipe.panHandlers} testID="partner-swipe-area" style={{ userSelect: 'none' } as any}>
+      )}
+      <View {...(single ? {} : swipe.panHandlers)} testID="partner-swipe-area" style={{ userSelect: 'none' } as any}>
       <View style={{ height: 8, backgroundColor: mystery ? COLORS.woodDark : PARTNER_ACCENT[p.id] }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
+        {single ? <View /> : (
         <Pressable onPress={() => stepPartner(-1)} accessibilityRole="button" accessibilityLabel="Previous partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>‹</T>
         </Pressable>
+        )}
         {mystery ? (
           <View>
             <Frame stem={p.portrait} size={wide ? 220 : 160} />
@@ -167,9 +175,11 @@ export default function PartnerDetail() {
         ) : (
           <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} label={`${p.name} portrait`} />
         )}
+        {single ? <View /> : (
         <Pressable onPress={() => stepPartner(1)} accessibilityRole="button" accessibilityLabel="Next partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>›</T>
         </Pressable>
+        )}
       </View>
       {mystery ? (
         <View testID="partner-mystery">
