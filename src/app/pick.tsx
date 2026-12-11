@@ -6,14 +6,14 @@
 // cut off, and Good with you if / Watch out. Locked partners show how they
 // unlock with Buy / View. The sticky footer says who you'll play with and
 // NEXT goes to Pick Items. On a short phone the page scrolls as a whole.
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
-import { Lock } from '../components/PartnerCard';
-import { BuySheet } from '../components/sheets';
+import { LockBadge, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
+import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
 import { CAST } from '../constants/cast';
@@ -22,6 +22,7 @@ import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerBy
 import { chemistryLevelName } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { useApp } from '../state/store';
+import { BluffIntroPopup } from '../components/LevelPopups';
 
 /** Five round pips: filled = the partner's own dots, yellow = an item's boost. */
 const Pips: React.FC<{ base: number; val: number; size: number }> = ({ base, val, size }) => (
@@ -43,13 +44,16 @@ const Pips: React.FC<{ base: number; val: number; size: number }> = ({ base, val
 );
 
 /** One face in the roster strip. */
-const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; onPress: () => void; size: number }> = ({ p, selected, owned, onPress, size }) => {
+const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; rank: number; onPress: () => void; size: number }> = ({ p, selected, owned, rank, onPress, size }) => {
+  // Rank-locked faces grey out with a padlock. Rank reached but not bought
+  // yet: full colour, no padlock, price underneath (her call 2026-12-10).
+  const rankLocked = !owned && rank < p.unlockRank;
   const pal = usePalette();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${p.name}${owned ? '' : `, locked until Rank ${p.unlockRank}`}`}
+      accessibilityLabel={rankLocked ? `New neighbor, moves in at Rank ${p.unlockRank}` : `${p.name}${owned ? '' : ', not unlocked yet'}`}
       accessibilityState={{ selected }}
       style={{ width: size + 12, alignItems: 'center', gap: 3 }}
     >
@@ -62,10 +66,13 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; o
           backgroundColor: selected ? COLORS.note : 'transparent',
         }}
       >
-        <Avatar stem={p.portrait} size={size} grey={!owned} />
+        <View>
+          <Avatar stem={p.portrait} size={size} />
+          {rankLocked ? <LockBadge size={Math.max(18, Math.round(size * 0.38))} /> : null}
+        </View>
       </View>
       <T x={selected} fixed size={10} numberOfLines={1} center>
-        {owned ? p.name : `R${p.unlockRank}`}
+        {owned ? p.name : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
       </T>
     </Pressable>
   );
@@ -85,11 +92,46 @@ const ProfileCard: React.FC<{
   portrait: number;
   wide: boolean;
   width: number;
+  rank: number;
+  coins: number;
+  xp: number;
   onViewDetail: () => void;
   onBuy: () => void;
-}> = ({ p, owned, isPicked, canBuy, itemId, chemistry, games, wins, portrait, wide, width, onViewDetail, onBuy }) => {
+  onLockedTap: () => void;
+}> = ({ p, owned, isPicked, canBuy, itemId, chemistry, games, wins, portrait, wide, width, rank, coins, xp, onViewDetail, onBuy, onLockedTap }) => {
+  const pal = usePalette();
+  const rankMet = rank >= p.unlockRank;
   const item = itemById(itemId);
   const stats = effectiveStats(p, item);
+  // Not met yet (rank too low): a "???" card like the Crew screen — no
+  // name, face, stats or skill until they move in.
+  if (!owned && !rankMet) {
+    return (
+      <View style={{ width, gap: 8 }} testID={`mystery-${p.id}`}>
+        <Panel style={{ padding: 0 }}>
+          <View style={{ height: 8, backgroundColor: COLORS.woodDark }} />
+          <View style={{ padding: 12, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View>
+                <Frame stem={p.portrait} size={portrait} />
+                <LockBadge size={Math.max(22, Math.round(portrait * 0.26))} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T x size={22} accessibilityRole="header">
+                  ???
+                </T>
+                <T size={14} style={{ opacity: 0.85 }}>
+                  A new neighbor
+                </T>
+              </View>
+            </View>
+            <MysteryRequirement p={p} rank={rank} xp={xp} />
+            <T size={13}>Someone new is moving in. Keep playing to meet them — their name, story, skill and stats show up when they arrive.</T>
+          </View>
+        </Panel>
+      </View>
+    );
+  }
   return (
     <View style={{ width, gap: 8 }}>
       <Panel picked={owned && isPicked} style={{ padding: 0 }}>
@@ -97,7 +139,7 @@ const ProfileCard: React.FC<{
         <View style={{ padding: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable onPress={onViewDetail} accessibilityRole="button" accessibilityLabel={`${p.name} details`}>
-              <Frame stem={p.portrait} size={portrait} item={itemId} grey={!owned} label={`${p.name} portrait`} />
+              <Frame stem={p.portrait} size={portrait} item={itemId} grey={!owned && !rankMet} label={`${p.name} portrait`} />
             </Pressable>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <T x size={22} accessibilityRole="header">
@@ -114,11 +156,8 @@ const ProfileCard: React.FC<{
                   </T>
                 </>
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <Lock />
-                  <T x size={12} style={{ flex: 1 }}>
-                    {p.price === 0 ? `Joins free at Rank ${p.unlockRank}` : `Rank ${p.unlockRank} • ${p.price} Coins`}
-                  </T>
+                <View style={{ marginTop: 4 }}>
+                  <UnlockRequirements p={p} rank={rank} coins={coins} xp={xp} />
                 </View>
               )}
             </View>
@@ -172,9 +211,6 @@ const ProfileCard: React.FC<{
               </View>
             </View>
           ) : null}
-          {!owned ? (
-            <BtnS label={canBuy ? `Buy — ${p.price} Coins` : 'View'} size={14} style={{ minHeight: 44, marginBottom: 0 }} onPress={() => (canBuy ? onBuy() : onViewDetail())} />
-          ) : null}
         </View>
       </Panel>
 
@@ -219,23 +255,38 @@ const ProfileCard: React.FC<{
 };
 
 export default function Pick() {
-  const { profile, rank, setPicked, settings, loaded, markPickIntroSeen } = useApp();
+  const { profile, rank, setPicked, settings, loaded, markPickIntroSeen, markBluffIntroSeen, startGame } = useApp();
   const pal = usePalette();
   const { wide, height, readW } = useLayout();
   const short = height < 760;
   const level = effectiveDifficulty(settings.difficulty, rank);
-  // First-pick intro popup, once per player, and only for players who
-  // skipped the interactive tutorial (its end screen covers partners and
-  // items). Hard/Expert starters get the "Spades, but different" version;
-  // Easy starters get "New to the Backyard?". Normal starters know the
-  // basics: no popup. Anyone with a past save skips it via the migration.
+  // First-pick intro popup, once per player, and only for brand-new
+  // players: no games played and the interactive tutorial not done (its
+  // end screen covers partners and items). Hard/Expert starters get the
+  // "Spades, but different" version; Easy starters get "New to the
+  // Backyard?". Normal starters know the basics: no popup. Switching
+  // level in Settings later never fires it (her call 2026-12-10).
   const showIntro =
     loaded &&
-    ((level === 'hard' || level === 'expert')
-      ? !profile.seenHardIntro && (!profile.tutorialDone || profile.gamesPlayed > 0)
-      : !profile.seenPickIntro && !profile.tutorialDone && profile.gamesPlayed === 0 && level === 'easy');
+    profile.gamesPlayed === 0 &&
+    !profile.tutorialDone &&
+    ((level === 'hard' || level === 'expert') ? !profile.seenHardIntro : !profile.seenPickIntro && level === 'easy');
+  // Welcome to Hard: players who move up to Hard or Expert (in Settings,
+  // or by rank without seeing the result popup) get the bluffing
+  // explainer once here. First-game Hard starters see the intro above,
+  // which covers Call it!, so dismissing that one counts too.
+  const hardLevel = level === 'hard' || level === 'expert';
+  // Only while Pick is on top: after a game it sits under the result
+  // screen, which shows its own copy as step 2 of the rank-up popups.
+  const focused = useIsFocused();
+  const showBluffIntro = focused && loaded && !showIntro && hardLevel && settings.lying && !profile.seenBluffIntro;
+  const dismissIntro = () => {
+    markPickIntroSeen();
+    if (hardLevel) markBluffIntroSeen();
+  };
   const params = useLocalSearchParams<{ partner?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
+  const [shortId, setShortId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -261,6 +312,18 @@ export default function Pick() {
     if (profile.owned.includes(id)) setPicked(id);
   };
   const viewDetail = (id: string) => router.push({ pathname: '/partner', params: { id } });
+  // The footer follows the card on show: viewing a locked partner says so
+  // at the bottom too, and NEXT stays locked with them (tester feedback).
+  const viewed = partnerById(viewId);
+  const viewingLocked = !profile.owned.includes(viewId);
+  // Neighbors you haven't met keep their name a secret, like the Crew screen.
+  const viewedName = rank < viewed.unlockRank && viewingLocked ? 'This neighbor' : viewed.name;
+  const lockedReason =
+    rank < viewed.unlockRank
+      ? `Reach Rank ${viewed.unlockRank} to unlock — you're Rank ${rank}`
+      : profile.coins < viewed.price
+        ? `Need ${viewed.price - profile.coins} more Coins to unlock`
+        : `Unlock below to play with ${viewed.name}`;
 
   // Swipe carousel: one card per partner, narrower than the column so the
   // neighbours peek in at the edges while you drag. Snaps card to card;
@@ -317,7 +380,18 @@ export default function Pick() {
       contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: short ? 8 : 10 }}
       footer={
         <>
-          {viewId !== picked.id ? (
+          {viewingLocked ? (
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+              <View>
+                <Avatar stem={viewed.portrait} size={32} />
+                {rank < viewed.unlockRank ? <LockBadge size={16} /> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <T x size={13}>{viewedName} is locked</T>
+                <T size={12}>{lockedReason}</T>
+              </View>
+            </View>
+          ) : viewId !== picked.id ? (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <Avatar stem={picked.portrait} size={32} item={profile.equip[picked.id]} />
               <T x size={13} style={{ flex: 1 }}>
@@ -328,7 +402,28 @@ export default function Pick() {
           <T size={12} center>
             {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
           </T>
-          <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push('/items')} testID="next-items" />
+          {viewingLocked ? (
+            rank >= viewed.unlockRank ? (
+              <BtnP
+                label={viewed.price === 0 ? `JOIN FREE — ${viewed.name.toUpperCase()}` : `UNLOCK — ${viewed.price} COINS`}
+                onPress={() => (profile.coins >= viewed.price ? setBuyId(viewed.id) : setShortId(viewed.id))}
+                testID="unlock-bottom"
+              />
+            ) : (
+              <View>
+                <BtnP label={`LOCKED — REACH RANK ${viewed.unlockRank}`} onPress={() => {}} disabled testID="next-items" />
+                <Pressable
+                  style={StyleSheet.absoluteFill}
+                  onPress={() => setToast(`${viewedName} is locked. ${lockedReason}. Swipe to a partner you own to keep going.`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${viewedName} is locked. ${lockedReason}`}
+                  testID="next-locked"
+                />
+              </View>
+            )
+          ) : (
+            <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push('/items')} testID="next-items" />
+          )}
         </>
       }
       overlay={
@@ -338,11 +433,38 @@ export default function Pick() {
             onClose={() => setBuyId(null)}
             onBought={(id) => {
               setToast(`${partnerById(id).name} joined the crew.`);
-              show(id);
+              // Buy just landed: pick them outright (show() would read the
+              // pre-buy owned list and skip the pick).
+              setPicked(id);
+              setViewId(id);
+            }}
+          />
+          <NotEnoughCoins
+            itemName={shortId ? partnerById(shortId).name : null}
+            subject={shortId ? partnerById(shortId).name : undefined}
+            price={shortId ? partnerById(shortId).price : 0}
+            coins={profile.coins}
+            onClose={() => setShortId(null)}
+            onBuyCoins={() => {
+              setShortId(null);
+              router.push('/coins');
+            }}
+            onEarn={() => {
+              setShortId(null);
+              startGame(picked.id);
+              router.push('/game');
             }}
           />
           <Toast text={toast} bottom={150} />
-          <Modal transparent visible={showIntro} animationType="fade" onRequestClose={markPickIntroSeen}>
+          <BluffIntroPopup
+            visible={showBluffIntro}
+            onClose={markBluffIntroSeen}
+            onSettings={() => {
+              markBluffIntroSeen();
+              router.push('/settings');
+            }}
+          />
+          <Modal transparent visible={showIntro} animationType="fade" onRequestClose={dismissIntro}>
             <View
               style={{
                 flex: 1,
@@ -352,7 +474,7 @@ export default function Pick() {
                 paddingHorizontal: 18,
               }}
             >
-              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={markPickIntroSeen} accessibilityLabel="Close" testID="pick-intro-backdrop" />
+              <Pressable sound={false} style={StyleSheet.absoluteFill} onPress={dismissIntro} accessibilityLabel="Close" testID="pick-intro-backdrop" />
               <View
                 style={{
                   width: '100%',
@@ -403,7 +525,7 @@ export default function Pick() {
                             </View>
                           ),
                           head: 'Call it!',
-                          body: 'Opponents may cut or dump while holding the suit. Tap Call it! to catch them: +10 if you are right, −10 if you are wrong.',
+                          body: 'Opponents may cut or dump while holding the suit: Call it! to catch them, +10 if you are right, −10 if you are wrong. Your cards are not locked either: bluff if you dare, but they may catch you.',
                         },
                         { visual: <Avatar stem={partnerById('luchador').portrait} size={44} />, head: 'Some will cut you', body: "A partner or opponent can trump your winning card. Watch who's out of the suit." },
                       ]
@@ -431,7 +553,7 @@ export default function Pick() {
                     </View>
                   ))}
                 </View>
-                <BtnP label="LET'S PLAY" size={12} onPress={markPickIntroSeen} testID="pick-intro-play" />
+                <BtnP label="LET'S PLAY" size={12} onPress={dismissIntro} testID="pick-intro-play" />
               </View>
             </View>
           </Modal>
@@ -445,7 +567,7 @@ export default function Pick() {
       {/* Roster strip — the whole crew, scrolls sideways if it doesn't fit */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 2 }} testID="partner-roster">
         {PARTNERS.map((x) => (
-          <RosterFace key={x.id} p={x} size={face} selected={x.id === PARTNERS[liveIndex].id} owned={profile.owned.includes(x.id)} onPress={() => goToPartner(x.id)} />
+          <RosterFace key={x.id} p={x} size={face} selected={x.id === PARTNERS[liveIndex].id} owned={profile.owned.includes(x.id)} rank={rank} onPress={() => goToPartner(x.id)} />
         ))}
       </ScrollView>
 
@@ -503,8 +625,12 @@ export default function Pick() {
               portrait={portrait}
               wide={wide}
               width={cardW}
+              rank={rank}
+              coins={profile.coins}
+              xp={profile.xp}
               onViewDetail={() => viewDetail(x.id)}
-              onBuy={() => setBuyId(x.id)}
+              onBuy={() => (profile.coins >= x.price ? setBuyId(x.id) : setShortId(x.id))}
+              onLockedTap={() => setToast(`Reach Rank ${x.unlockRank} to meet this neighbor. You're Rank ${rank}.`)}
             />
           );
         })}

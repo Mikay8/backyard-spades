@@ -6,11 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Linking, TextInput, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { Lock } from '../components/PartnerCard';
-import { BtnP, BtnS, Coin, Header, Screen, Sheet, T, Toggle, usePalette } from '../components/ui';
+import { BtnP, BtnS, Coin, Header, Screen, Sheet, T, Toast, Toggle, usePalette } from '../components/ui';
 import { DevRankSection } from '../components/DevRankSection';
 import { COLORS, FONT } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
-import { EXPERIENCE_LEVELS } from '../constants/experience';
 import { type ExtrasMode } from '../constants/houseRules';
 import { SURVEY_REWARD_COINS, surveyCompleted, surveyRewardAvailable } from '../constants/survey';
 import {
@@ -22,7 +21,7 @@ import {
   SUGGESTION_SENT_LINE,
 } from '../constants/suggestion';
 import { submitSuggestion } from '../services/suggestionSubmit';
-import { useApp } from '../state/store';
+import { useApp, type Settings as AppSettings } from '../state/store';
 import { useSfx } from '../audio/AudioProvider';
 
 const GAME_LENGTHS = [
@@ -226,50 +225,9 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
   );
 };
 
-/** Experience: the level from the welcome screen. Picking one resets your
- *  difficulty choice to that level's starting difficulty. */
-const ExperiencePicker: React.FC = () => {
-  const { profile, setExperience } = useApp();
-  return (
-    <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
-      <T x size={15}>
-        Experience
-      </T>
-      <T size={12}>How much Spades you’ve played. It sets your starting difficulty below.</T>
-      {EXPERIENCE_LEVELS.map((e) => {
-        const on = e.id === profile.experience;
-        return (
-          <Pressable
-            key={e.id}
-            onPress={() => setExperience(e.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={`${e.label}. ${e.blurb}`}
-            style={{
-              borderWidth: 3,
-              borderColor: COLORS.ink,
-              borderRadius: 8,
-              backgroundColor: on ? COLORS.sun : COLORS.paper,
-              boxShadow: on ? undefined : `0 3px 0 ${COLORS.ink}`,
-              paddingVertical: 8,
-              paddingHorizontal: 10,
-            }}
-          >
-            <T x size={15}>
-              {e.label}
-              {on ? ' ✓' : ''}
-            </T>
-            <T size={12}>{e.blurb}</T>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-};
-
 /** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
-const DifficultyPicker: React.FC = () => {
-  const { settings, updateSettings, rank } = useApp();
+const DifficultyPicker: React.FC<{ onGameChange: (patch: Partial<AppSettings>) => void }> = ({ onGameChange }) => {
+  const { settings, rank } = useApp();
   const pal = usePalette();
   const floor = minDifficultyForRank(rank);
   const current = effectiveDifficulty(settings.difficulty, rank);
@@ -291,7 +249,7 @@ const DifficultyPicker: React.FC = () => {
         return (
           <Pressable
             key={d.id}
-            onPress={() => !locked && updateSettings({ difficulty: d.id })}
+            onPress={() => !locked && d.id !== current && onGameChange({ difficulty: d.id })}
             disabled={locked}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, disabled: locked }}
@@ -330,12 +288,18 @@ const DifficultyPicker: React.FC = () => {
         );
       })}
       <T size={12}>Coins and XP shown are for a win. A loss pays 5 Coins and less XP.</T>
+      <Toggle
+        label="Bluffing on Hard and Expert"
+        sub="Opponents sometimes cut or dump while holding the suit: Call it! to catch them for +10. Your cards are not locked either: bluff if you dare, but they may catch you, less often as your rank rises. Off: a straight game both ways, your cards locked to the rules. Applies to your next game."
+        value={settings.lying}
+        onChange={(v) => onGameChange({ lying: v })}
+      />
     </View>
   );
 };
 
 export default function Settings() {
-  const { settings, updateSettings, rank, resetAll, profile, surveyState } = useApp();
+  const { settings, updateSettings, rank, resetAll, profile, surveyState, game } = useApp();
   const pal = usePalette();
   const playSfx = useSfx();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -353,11 +317,28 @@ export default function Settings() {
     }
   };
   const unlocked = rank >= 15;
+  // Game length, difficulty, bluffing and house rules are copied into a
+  // game when it starts, so changing them mid-game only affects the next
+  // one. Say so: a note at the top while a game is on, and a toast on
+  // each change (tester feedback).
+  const midGame = !!game && game.phase !== 'gameOver';
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+  const onGameChange = (patch: Partial<AppSettings>) => {
+    updateSettings(patch);
+    if (midGame) setToast('Saved — applies to your next game');
+  };
 
   return (
     <Screen
       header={<Header title="SETTINGS" onBack={() => goBack()} />}
       overlay={
+        <>
+        <Toast text={toast} />
         <Sheet visible={confirmReset} onClose={() => setConfirmReset(false)}>
           <T x size={18}>
             Reset everything?
@@ -380,21 +361,31 @@ export default function Settings() {
             </View>
           </View>
         </Sheet>
+        </>
       }
     >
       <DevRankSection />
       <H t="Game" />
+      {midGame ? (
+        <View
+          testID="midgame-note"
+          accessibilityRole="text"
+          style={{ backgroundColor: COLORS.note, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 8, gap: 2 }}
+        >
+          <T x size={14}>You’re in the middle of a game</T>
+          <T size={12}>Game length, difficulty, bluffing and house rules apply to your next game — this one keeps its rules. Sound and display changes apply right away.</T>
+        </View>
+      ) : null}
       <Choice
         t="Game length"
         options={GAME_LENGTHS}
         value={settings.gameLength}
-        onPick={(id) => updateSettings({ gameLength: id as typeof settings.gameLength })}
+        onPick={(id) => id !== settings.gameLength && onGameChange({ gameLength: id as typeof settings.gameLength })}
       />
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.gameLength === 'quick' ? 'Quick: first to 250 wins — about half as many deals.' : 'Classic: first to 500 wins.'} Applies to your next game.
       </T>
-      <ExperiencePicker />
-      <DifficultyPicker />
+      <DifficultyPicker onGameChange={onGameChange} />
 
       <H t="House rules" />
       <T size={12} style={{ paddingBottom: 6 }}>
@@ -404,13 +395,13 @@ export default function Settings() {
         label="Lead spades anytime"
         sub="Spades can start a round any time"
         value={settings.houseRules.leadSpadesAnytime}
-        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, leadSpadesAnytime: v } })}
+        onChange={(v) => onGameChange({ houseRules: { ...settings.houseRules, leadSpadesAnytime: v } })}
       />
       <Choice
         t="Extras cost"
         options={EXTRAS_COSTS}
         value={settings.houseRules.extras}
-        onPick={(id) => updateSettings({ houseRules: { ...settings.houseRules, extras: id as ExtrasMode } })}
+        onPick={(id) => id !== settings.houseRules.extras && onGameChange({ houseRules: { ...settings.houseRules, extras: id as ExtrasMode } })}
       />
       <T size={12} style={{ paddingBottom: 6 }}>
         {settings.houseRules.extras === 'double'
@@ -423,13 +414,13 @@ export default function Settings() {
         label="Blind go zero"
         sub="Promise zero before seeing your cards — +200 or −200. Big swing in a Quick game!"
         value={settings.houseRules.blindGoZero}
-        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, blindGoZero: v } })}
+        onChange={(v) => onGameChange({ houseRules: { ...settings.houseRules, blindGoZero: v } })}
       />
       <Toggle
         label="First round: 2 of clubs starts"
         sub="The 2 of clubs starts the first round"
         value={settings.houseRules.firstRoundClub}
-        onChange={(v) => updateSettings({ houseRules: { ...settings.houseRules, firstRoundClub: v } })}
+        onChange={(v) => onGameChange({ houseRules: { ...settings.houseRules, firstRoundClub: v } })}
       />
 
       <H t="Sound" />

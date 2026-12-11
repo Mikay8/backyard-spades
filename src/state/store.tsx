@@ -39,12 +39,10 @@ import {
   applyGameToStats,
   chemistryLevel,
   chemistryLevelName,
-  applyCaughtLieHeartLoss,
   computeChemistryGain,
   dayKey,
   seedPartnerStats,
   type ChemistryGainLine,
-  type HeartLoss,
   type PartnerStatsRecord,
 } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty, type Difficulty } from '../constants/difficulty';
@@ -105,6 +103,9 @@ export interface Profile {
    *  Separate flag: it shows once on a player's first Hard/Expert pick,
    *  even if they started on Easy or Normal. */
   seenHardIntro: boolean;
+  /** The "Welcome to Hard" bluffing explainer has been shown (rank-up to
+   *  Hard, or a first Hard/Expert game after starting lower). */
+  seenBluffIntro: boolean;
   /** Experience level picked on the welcome screen (sets starting difficulty). */
   experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
@@ -117,6 +118,7 @@ export interface Profile {
   clover: number;
   /** Sneaky Sunglasses uses left (one per deal). */
   shades: number;
+  cloak: number;
   /** Partner currently picked (Home, Pick, Shed equip target). */
   picked: string;
   /** Highest survey version whose completion Coins are in this balance.
@@ -148,12 +150,14 @@ export const EMPTY_PROFILE: Profile = {
   pendingChallengeCode: null,
   seenPickIntro: false,
   seenHardIntro: false,
+  seenBluffIntro: false,
   experience: null,
   items: {},
   equip: {},
   mirror: 0,
   clover: 0,
   shades: 0,
+  cloak: 0,
   picked: 'milo',
   surveyRewardVersion: 0,
   lastShareRewardDate: null,
@@ -189,6 +193,8 @@ export interface Settings {
   gameLength: 'quick' | 'classic';
   /** Difficulty you chose. You never play below your rank's minimum (effectiveDifficulty). */
   difficulty: Difficulty;
+  /** Opponents may lie on Hard/Expert (Call it! catches). Off: straight game, no catch points. */
+  lying: boolean;
   /** House rules: table preferences, snapshotted into each game at start. */
   houseRules: HouseRules;
 }
@@ -207,6 +213,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardBack: 'check',
   gameLength: 'quick',
   difficulty: 'easy',
+  lying: true,
   houseRules: DEFAULT_HOUSE_RULES,
 };
 
@@ -242,9 +249,7 @@ export interface GameResult {
   };
   /** Best Friend win bonus included in coinsEarned (0 when none). */
   favouriteBonus: number;
-  /** Lies the Private Eye caught this game, and who lost hearts over them. */
   liesCaught: number;
-  heartsLost: { id: string; hearts: number }[];
   /** Everything a shared-game code needs to deal this game again. */
   seed: number;
   opponents: [string, string];
@@ -258,6 +263,7 @@ export interface GameResult {
   chemistryLevel: number;
   seePartnerPromise: boolean;
   cloverDeals: number[];
+  liesEnabled: boolean;
 }
 
 /** Points needed to win a game with these settings. */
@@ -288,8 +294,6 @@ interface AppContextValue {
   /** True only on the Railway development website; always false on native. */
   isPlaytestSeed: boolean;
   game: GameState | null;
-  /** Latest caught-lie heart loss (who lost a heart), for the table callout. */
-  heartLoss: { id: number; names: string[]; ids: string[] } | null;
   result: GameResult | null;
   /** Last finished game, kept after a new game starts so Home's last-game
    *  card can open the result screen read-only (brief §12.1). */
@@ -307,8 +311,6 @@ interface AppContextValue {
   completeWelcome: (experience: ExperienceLevel) => void;
   markWelcomed: () => void;
   setPendingChallenge: (code: string | null) => void;
-  /** Change experience later (Settings) — also resets the difficulty choice. */
-  setExperience: (experience: ExperienceLevel) => void;
   resetAll: () => void;
   /** Buy a Shed item. Returns false when short of Coins. */
   buyItem: (itemId: string) => boolean;
@@ -322,6 +324,7 @@ interface AppContextValue {
   spendClover: () => void;
   /** Spend one pair of Sneaky Sunglasses. */
   spendShades: () => void;
+  spendCloak: () => void;
   /** Add Coins (Coin Shop — mock purchases for now, no payment taken). */
   addCoins: (n: number) => void;
   /** Pay today's share Coins after a completed share. Resolves to the
@@ -339,6 +342,8 @@ interface AppContextValue {
   setPicked: (partnerId: string) => void;
   /** The new-player intro popup on the Pick screen was dismissed. */
   markPickIntroSeen: () => void;
+  /** Dismiss the Welcome to Hard bluffing explainer for good. */
+  markBluffIntroSeen: () => void;
   /** Player survey prompt state: asks shown, snooze, version done. */
   surveyState: SurveyState;
   /** The result-screen prompt card was shown: count the ask, start the snooze. */
@@ -390,10 +395,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [game, setGameState] = useState<GameState | null>(null);
-  const [heartLoss, setHeartLoss] = useState<{ id: number; names: string[]; ids: string[] } | null>(null);
-  const lastCaughtLieRef = useRef(0);
-  /** Every caught lie's heart loss this game, for the result screen. */
-  const heartLossLogRef = useRef<{ catchId: number; losses: HeartLoss[] }[]>([]);
   const [result, setResult] = useState<GameResult | null>(null);
   const [lastResult, setLastResult] = useState<GameResult | null>(null);
   const [surveyStore, setSurveyStore] = useState<SurveyStore>(EMPTY_SURVEY_STORE);
@@ -502,6 +503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Anyone with history is not a new player: no intro popup.
           seenPickIntro: p.seenPickIntro ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           seenHardIntro: p.seenHardIntro ?? false,
+          seenBluffIntro: p.seenBluffIntro ?? false,
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // On the dev website, a profile carried over from prod gets
           // everyone plus the bottomless balance (profileSeed.ts).
@@ -534,6 +536,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [applySurveyReward]);
 
   const saveProfile = useCallback((p: Profile) => {
+    // Keep the ref current synchronously: chained actions in one tap
+    // (buy a partner, then pick them) read profileRef before re-render.
+    profileRef.current = p;
     setProfile(p);
     void setJSON(PROFILE_KEY, p);
   }, []);
@@ -561,9 +566,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (partnerId: string) => {
       const rank = rankForXp(profileRef.current.xp);
       setResult(null);
-      setHeartLoss(null);
-      lastCaughtLieRef.current = 0;
-      heartLossLogRef.current = [];
       const p = profileRef.current;
       const chem = p.partnerStats[partnerId]?.chemistry ?? 0;
       setGameState(
@@ -574,6 +576,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
+          liesEnabled: settingsRef.current.lying,
+          playerRank: rank,
           rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
@@ -586,27 +590,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setGame = useCallback((g: GameState | null) => {
     setGameState(g);
-    // The Private Eye caught a lie: the partner and every crew member at
-    // the table with chemistry to lose drops one heart, exactly once per
-    // catch (the catch id only rises, and lastCaughtLieRef remembers it).
-    if (g?.caughtLie && g.caughtLie.id > lastCaughtLieRef.current) {
-      lastCaughtLieRef.current = g.caughtLie.id;
-      const p = profileRef.current;
-      const { partnerStats, losses } = applyCaughtLieHeartLoss(p.partnerStats, g.partnerId, g.opponents);
-      heartLossLogRef.current = [...heartLossLogRef.current, { catchId: g.caughtLie.id, losses }];
-      if (losses.length > 0) saveProfile({ ...p, partnerStats });
-      setHeartLoss({ id: g.caughtLie.id, names: losses.map((l) => partnerFirstName(l.id)), ids: losses.map((l) => l.id) });
-    }
-  }, [saveProfile]);
+  }, []);
 
   const startChallenge = useCallback(
     (data: ChallengeData) => {
       setResult(null);
-      setHeartLoss(null);
-      lastCaughtLieRef.current = 0;
-      heartLossLogRef.current = [];
       setPendingChallenge(null);
-      setGameState(createChallengeGame(data));
+      // Your lying skill is yours: the receiver's rank sets the catch
+      // chance, even though the cards are the sender's.
+      setGameState(createChallengeGame(data, rankForXp(profileRef.current.xp)));
     },
     [setPendingChallenge],
   );
@@ -649,7 +641,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
           favouriteBonus: 0,
           liesCaught: g.liesCaught,
-          heartsLost: [],
           seed: g.seed,
           opponents: g.opponents,
           itemId: g.challenge.itemId,
@@ -662,6 +653,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           chemistryLevel: g.chemistryLevel,
           seePartnerPromise: g.seePartnerPromise,
           cloverDeals: g.cloverDeals,
+          liesEnabled: g.liesEnabled,
         };
         setResult(res);
         setLastResult(res);
@@ -760,13 +752,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         favouriteBonus,
         liesCaught: g.liesCaught,
-        heartsLost: (() => {
-          const byId = new Map<string, number>();
-          for (const entry of heartLossLogRef.current) {
-            for (const l of entry.losses) byId.set(l.id, (byId.get(l.id) ?? 0) + 1);
-          }
-          return [...byId.entries()].map(([id, hearts]) => ({ id, hearts }));
-        })(),
         seed: g.seed,
         opponents: g.opponents,
         itemId: p.equip[g.partnerId] ?? null,
@@ -775,6 +760,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         chemistryLevel: g.chemistryLevel,
         seePartnerPromise: g.seePartnerPromise,
         cloverDeals: g.cloverDeals,
+        liesEnabled: g.liesEnabled,
       };
       setResult(res);
       setLastResult(res);
@@ -821,6 +807,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!p.seenPickIntro || !p.seenHardIntro) saveProfile({ ...p, seenPickIntro: true, seenHardIntro: true });
   }, [saveProfile]);
 
+  const markBluffIntroSeen = useCallback(() => {
+    const p = profileRef.current;
+    if (!p.seenBluffIntro) saveProfile({ ...p, seenBluffIntro: true });
+  }, [saveProfile]);
+
   const completeWelcome = useCallback(
     (experience: ExperienceLevel) => {
       const p = profileRef.current;
@@ -835,15 +826,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!p.welcomed) saveProfile({ ...p, welcomed: true });
   }, [saveProfile]);
 
-  const setExperience = useCallback(
-    (experience: ExperienceLevel) => {
-      const p = profileRef.current;
-      saveProfile({ ...p, experience });
-      updateSettings({ difficulty: difficultyForExperience(experience) });
-    },
-    [saveProfile, updateSettings],
-  );
-
   const buyItem = useCallback(
     (itemId: string): boolean => {
       const p = profileRef.current;
@@ -853,7 +835,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (p.coins < price) return false;
       if (item.once) {
         const stock =
-          item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : { mirror: p.mirror + 1 };
+          item.id === 'clover' ? { clover: p.clover + 1 } : item.id === 'shades' ? { shades: p.shades + 1 } : item.id === 'cloak' ? { cloak: p.cloak + 1 } : { mirror: p.mirror + 1 };
         saveProfile({ ...p, coins: p.coins - price, ...stock });
         return true;
       }
@@ -968,6 +950,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (p.shades > 0) saveProfile({ ...p, shades: p.shades - 1 });
   }, [saveProfile]);
 
+  const spendCloak = useCallback(() => {
+    const p = profileRef.current;
+    if (p.cloak > 0) saveProfile({ ...p, cloak: p.cloak - 1 });
+  }, [saveProfile]);
+
   const setPicked = useCallback(
     (partnerId: string) => {
       const p = profileRef.current;
@@ -1053,7 +1040,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rank: rankForXp(profile.xp),
       isPlaytestSeed,
       game,
-      heartLoss,
       result,
       lastResult,
       startGame,
@@ -1067,7 +1053,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       completeWelcome,
       markWelcomed,
       setPendingChallenge,
-      setExperience,
       resetAll,
       buyItem,
       buyAndEquipItem,
@@ -1075,18 +1060,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       spendMirror,
       spendClover,
       spendShades,
+      spendCloak,
       addCoins,
       grantShareReward,
       maybeRequestReview,
       setRank,
       setPicked,
       markPickIntroSeen,
+      markBluffIntroSeen,
       surveyState: surveyStore.state,
       recordSurveyPromptShown,
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, heartLoss, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, setExperience, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, markBluffIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

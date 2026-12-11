@@ -6,6 +6,7 @@ import {
   PARTNER,
   RIGHT,
   YOU,
+  applyClover,
   applySunglasses,
   challengeLie,
   createGame,
@@ -14,15 +15,13 @@ import {
   playAiTurn,
   playCard,
   playSeatWithAi,
-  privateEyeCatchChance,
-  provenVoids,
+  playerCatchChance,
   setPlayerPromise,
   strictLegalForTurn,
   type GameState,
 } from '../game';
 import { parseCard } from '../cards';
 import { BALANCED } from '../ai';
-import { EMPTY_PARTNER_STATS, applyCaughtLieHeartLoss, heartLossTargets } from '../../constants/chemistry';
 
 // You lead; you hold spades, hearts and one club; spades aren't open yet.
 // Leading the Ace of spades under the sunglasses is a lie.
@@ -34,8 +33,8 @@ const hands = () =>
     ['2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KH', 'AH'],
   ].map((h) => h.map(parseCard));
 
-const start = (seed: number, partnerId = 'oldman', opponents: [string, string] = ['privateeye', 'mary']): GameState =>
-  setPlayerPromise(createGame({ partnerId, seed, fixedHands: hands(), dealerSeat: 3, opponents }), 3);
+const start = (seed: number, partnerId = 'oldman', opponents: [string, string] = ['privateeye', 'mary'], difficulty: 'easy' | 'normal' | 'hard' | 'expert' = 'hard'): GameState =>
+  setPlayerPromise(createGame({ partnerId, seed, fixedHands: hands(), dealerSeat: 3, opponents, difficulty }), 3);
 
 /** First seed (from 1) whose opening lie gets the wanted outcome. */
 const seedFor = (wantCaught: boolean, partnerId = 'oldman', opponents: [string, string] = ['privateeye', 'mary']): number => {
@@ -47,11 +46,107 @@ const seedFor = (wantCaught: boolean, partnerId = 'oldman', opponents: [string, 
   throw new Error('no seed found');
 };
 
-describe('Private Eye catch chance', () => {
-  it('is 20% across the table, 5% as your partner, 0 without him', () => {
-    expect(privateEyeCatchChance(start(7))).toBe(0.2);
-    expect(privateEyeCatchChance(start(7, 'privateeye', ['mary', 'ken']))).toBe(0.05);
-    expect(privateEyeCatchChance(start(7, 'oldman', ['mary', 'ken']))).toBe(0);
+describe('player catch chance', () => {
+  it('is 20% on Hard and 30% on Expert, sharpened by the Eye across, blunted as partner', () => {
+    expect(playerCatchChance(start(7, 'oldman', ['mary', 'ken']))).toBe(0.2);
+    expect(playerCatchChance(start(7))).toBe(0.3);
+    expect(playerCatchChance(start(7, 'privateeye', ['mary', 'ken']))).toBe(0.1);
+    expect(playerCatchChance(start(7, 'oldman', ['mary', 'ken'], 'expert'))).toBe(0.3);
+    expect(playerCatchChance(start(7, 'oldman', ['privateeye', 'mary'], 'expert'))).toBe(0.4);
+    expect(playerCatchChance(start(7, 'privateeye', ['mary', 'ken'], 'expert'))).toBe(0.2);
+  });
+
+  it('falls as rank rises: new liars are caught about half the time', () => {
+    const atRank = (rank: number, difficulty: 'hard' | 'expert' = 'hard', opponents: [string, string] = ['mary', 'ken']) =>
+      playerCatchChance(setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
+    // Hard bands drop every two ranks: 50 / 45 / 40 / 35 / 30 / 25 / 20,
+    // reaching the veteran 20% at rank 13, before the Expert floor.
+    expect(atRank(1)).toBe(0.5);
+    expect(atRank(2)).toBe(0.5);
+    expect(atRank(3)).toBe(0.45);
+    expect(atRank(4)).toBe(0.45);
+    expect(atRank(5)).toBe(0.4);
+    expect(atRank(6)).toBe(0.4);
+    expect(atRank(7)).toBe(0.35);
+    expect(atRank(8)).toBe(0.35);
+    expect(atRank(9)).toBe(0.3);
+    expect(atRank(10)).toBe(0.3);
+    expect(atRank(11)).toBe(0.25);
+    expect(atRank(12)).toBe(0.25);
+    expect(atRank(13)).toBe(0.2);
+    expect(atRank(14)).toBe(0.2);
+    expect(atRank(40)).toBe(0.2);
+    expect(atRank(50)).toBe(0.2);
+    // Expert runs 10 points higher in every band.
+    expect(atRank(1, 'expert')).toBe(0.6);
+    expect(atRank(12, 'expert')).toBe(0.35);
+    expect(atRank(17, 'expert')).toBe(0.3);
+    expect(atRank(40, 'expert')).toBe(0.3);
+    // The Eye still shifts the band, and sunglasses still halve it.
+    expect(atRank(1, 'hard', ['privateeye', 'mary'])).toBe(0.6);
+    const rank1 = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['mary', 'ken'], difficulty: 'hard', playerRank: 1 }), 3);
+    expect(playerCatchChance(applySunglasses(rank1))).toBe(0.25);
+    // The rank rides along to the next deal.
+    expect(nextDeal({ ...rank1, phase: 'dealScore' }).playerRank).toBe(1);
+  });
+
+  it('rank band edges: Eye clamp at the top, partner blunting, Clover carry', () => {
+    const atRank = (rank: number, difficulty: 'hard' | 'expert', partnerId: string, opponents: [string, string]) =>
+      playerCatchChance(setPlayerPromise(createGame({ partnerId, seed: 7, fixedHands: hands(), dealerSeat: 3, opponents, difficulty, playerRank: rank }), 3));
+    // The ceiling is 70%, so the Eye across sharpens every band:
+    // Expert rank 1-2 base 60% + 10 = 70%; rank 7-8 base 45% + 10 = 55%.
+    expect(atRank(1, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.7);
+    expect(atRank(7, 'expert', 'oldman', ['privateeye', 'mary'])).toBe(0.55);
+    // The Eye as partner blunts the band by 10 points.
+    expect(atRank(1, 'hard', 'privateeye', ['mary', 'ken'])).toBe(0.4);
+    expect(atRank(3, 'expert', 'privateeye', ['mary', 'ken'])).toBe(0.45);
+    // Sunglasses halve after the Eye shift and the cap.
+    const capped = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['privateeye', 'mary'], difficulty: 'expert', playerRank: 2 }), 3);
+    expect(playerCatchChance(applySunglasses(capped))).toBe(0.35);
+    // A Lucky Clover redeal keeps the rank snapshot from game start.
+    const clovered = applyClover(createGame({ partnerId: 'oldman', seed: 7, difficulty: 'hard', playerRank: 3 }));
+    expect(clovered.playerRank).toBe(3);
+    expect(playerCatchChance(setPlayerPromise(clovered, 3))).toBe(0.45);
+  });
+
+  it('is halved by Sneaky Sunglasses and zero on Easy/Normal or with lying off', () => {
+    expect(playerCatchChance(applySunglasses(start(7)))).toBe(0.15);
+    expect(playerCatchChance(start(7, 'oldman', ['privateeye', 'mary'], 'normal'))).toBe(0);
+    expect(playerCatchChance(start(7, 'oldman', ['privateeye', 'mary'], 'easy'))).toBe(0);
+    const off = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['privateeye', 'mary'], difficulty: 'hard', liesEnabled: false }), 3);
+    expect(playerCatchChance(off)).toBe(0);
+  });
+});
+
+describe('free player lies on Hard/Expert', () => {
+  it('accepts an off-rules card without sunglasses (caught or played, never refused)', () => {
+    const g = start(7);
+    const AS = parseCard('AS');
+    expect(isLie(g, AS)).toBe(true);
+    const after = playCard(g, YOU, AS);
+    expect(after).not.toBe(g);
+    expect(after.caughtLie !== null || after.currentPlays[0]?.card.suit === 'S').toBe(true);
+  });
+
+  it('keeps Easy/Normal locked: the same card is refused, sunglasses or not', () => {
+    const g = start(7, 'oldman', ['privateeye', 'mary'], 'normal');
+    expect(playCard(g, YOU, parseCard('AS'))).toBe(g);
+    const on = applySunglasses(g);
+    expect(playCard(on, YOU, parseCard('AS'))).toBe(on);
+  });
+
+  it('locks again on Hard when lying is turned off', () => {
+    const off = setPlayerPromise(createGame({ partnerId: 'oldman', seed: 7, fixedHands: hands(), dealerSeat: 3, opponents: ['privateeye', 'mary'], difficulty: 'hard', liesEnabled: false }), 3);
+    expect(playCard(off, YOU, parseCard('AS'))).toBe(off);
+  });
+
+  it('can be caught without the Private Eye at the table', () => {
+    let caught = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const after = playCard(start(seed, 'oldman', ['mary', 'ken']), YOU, parseCard('AS'));
+      if (after.caughtLie) caught++;
+    }
+    expect(caught).toBeGreaterThan(0);
   });
 });
 
@@ -63,6 +158,8 @@ describe('caught lies', () => {
     const caught = playCard(on, YOU, AS);
     expect(caught.caughtLie).toEqual({ id: 1, card: AS, byPartner: false });
     expect(caught.liesCaught).toBe(1);
+    // Getting caught costs the team 10 points, banked with the call tally.
+    expect(caught.challengeBonus.us).toBe(-10);
     // The card is back in your hand; nothing was played.
     expect(caught.hands[YOU]).toHaveLength(13);
     expect(caught.currentPlays).toHaveLength(0);
@@ -86,13 +183,15 @@ describe('caught lies', () => {
     expect(played.spadesBroken).toBe(true);
   });
 
-  it('never catches without the Private Eye at the table', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const on = applySunglasses(start(seed, 'oldman', ['mary', 'ken']));
-      const played = playCard(on, YOU, parseCard('AS'));
-      expect(played.caughtLie).toBeNull();
-      expect(played.currentPlays[0].card).toEqual(parseCard('AS'));
+  it('catches less often with sunglasses on than without', () => {
+    let bare = 0;
+    let shaded = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      if (playCard(start(seed), YOU, parseCard('AS')).caughtLie) bare++;
+      if (playCard(applySunglasses(start(seed)), YOU, parseCard('AS')).caughtLie) shaded++;
     }
+    expect(bare).toBeGreaterThan(0);
+    expect(shaded).toBeLessThan(bare);
   });
 
   it('marks a partner catch as byPartner', () => {
@@ -169,73 +268,6 @@ describe("The Monster's lie", () => {
   });
 });
 
-describe('The Tell (proven voids)', () => {
-  it('flags seats that played off-suit, from finished rounds and the live one', () => {
-    const g = start(7, 'privateeye', ['mary', 'ken']);
-    const withRounds: GameState = {
-      ...g,
-      rounds: [
-        [
-          { seat: LEFT, card: parseCard('5H') },
-          { seat: PARTNER, card: parseCard('3H') },
-          { seat: RIGHT, card: parseCard('7C') },
-          { seat: YOU, card: parseCard('9H') },
-        ],
-      ],
-      currentPlays: [
-        { seat: YOU, card: parseCard('4D') },
-        { seat: LEFT, card: parseCard('2S') },
-      ],
-    };
-    const voids = provenVoids(withRounds);
-    expect(voids[RIGHT]).toEqual(['H']);
-    expect(voids[LEFT]).toEqual(['D']);
-    expect(voids[PARTNER]).toEqual([]);
-  });
-
-  it('never flags The Monster', () => {
-    const g = start(7, 'monster', ['mary', 'ken']);
-    const withRounds: GameState = {
-      ...g,
-      rounds: [
-        [
-          { seat: LEFT, card: parseCard('KH') },
-          { seat: PARTNER, card: parseCard('2S') },
-          { seat: RIGHT, card: parseCard('7H') },
-          { seat: YOU, card: parseCard('9H') },
-        ],
-      ],
-    };
-    expect(provenVoids(withRounds)[PARTNER]).toEqual([]);
-  });
-});
-
-describe('heart loss for a caught lie', () => {
-  const stats = {
-    oldman: { ...EMPTY_PARTNER_STATS, chemistry: 50 },
-    becky: { ...EMPTY_PARTNER_STATS, chemistry: 30 },
-    nick: { ...EMPTY_PARTNER_STATS, chemistry: 0 },
-    kay: { ...EMPTY_PARTNER_STATS, chemistry: 10 },
-  };
-
-  it('takes one heart from the partner and table crew with chemistry, floored at 0', () => {
-    const { partnerStats, losses } = applyCaughtLieHeartLoss(stats, 'oldman', ['becky', 'mary']);
-    expect(losses).toEqual([
-      { id: 'oldman', from: 50, to: 30 },
-      { id: 'becky', from: 30, to: 10 },
-    ]);
-    expect(partnerStats.oldman.chemistry).toBe(30);
-    // Neighbours (no record) and crew at 0 are untouched; input is unchanged.
-    expect(stats.oldman.chemistry).toBe(50);
-    const floored = applyCaughtLieHeartLoss(stats, 'kay', ['nick', 'mary']);
-    expect(floored.losses).toEqual([{ id: 'kay', from: 10, to: 0 }]);
-  });
-
-  it('targets dedupe and skip ids without chemistry', () => {
-    expect(heartLossTargets(stats, 'becky', ['becky', 'nick'])).toEqual(['becky']);
-    expect(heartLossTargets(stats, 'milo', ['mary', 'ken'])).toEqual([]);
-  });
-});
 
 // Expert opponents cut and dump while holding the led suit; the player
 // can call it out before the next card lands.
@@ -301,6 +333,23 @@ describe('opponent lies and challenges', () => {
     // The replay must follow suit.
     const replayed = playAiTurn(caught);
     expect(replayed.currentPlays.some((p) => p.seat === LEFT && p.card.suit === 'H')).toBe(true);
+  });
+
+  it('with lying turned off, opponents never lie and nothing is challengeable', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      let g = setPlayerPromise(
+        createGame({ partnerId: 'oldman', seed, fixedHands: leftLieHands, dealerSeat: 3, difficulty: 'expert', liesEnabled: false }),
+        3,
+      );
+      g = { ...g, playedCards: [parseCard('KS'), parseCard('AS')] };
+      g = playAiTurn(playCard(g, YOU, parseCard('AH')));
+      expect(g.challengeable).toBeNull();
+      // Left followed suit legally: no spade while holding hearts.
+      const leftPlay = g.currentPlays.find((p) => p.seat === LEFT);
+      expect(leftPlay?.card.suit).toBe('H');
+      expect(g.oppLieUsed).toEqual([0, 0]);
+      expect(g.oppDumpUsed).toEqual([0, 0]);
+    }
   });
 
   it('a wrong call costs 10 and closes challenges for the deal', () => {

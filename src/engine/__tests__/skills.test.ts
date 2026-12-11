@@ -11,15 +11,11 @@ import {
   nextDeal,
   playAiTurn,
   playCard,
-  privateEyeCatchChance,
-  provenVoids,
+  playerCatchChance,
   setPlayerPromise,
-  applyBroncoNose,
-  bigCardsOut,
   type GameState,
 } from '../game';
 import { parseCard } from '../cards';
-import { applyCaughtLieHeartLoss } from '../../constants/chemistry';
 
 const hands = (rows: string[][]) => rows.map((h) => h.map(parseCard));
 
@@ -58,6 +54,25 @@ describe("The Monster's lie", () => {
   });
 });
 
+describe("The Monster's Terror", () => {
+  it('one opponent promises a round less, never below 1', () => {
+    let lowered = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      // Same opponents both games: the cast draw depends on the partner,
+      // so without this the two LEFT promises are not comparable.
+      const withMonster = createGame({ partnerId: 'monster', seed, difficulty: 'normal', opponents: ['mary', 'ken'] });
+      const withOldMan = createGame({ partnerId: 'oldman', seed, difficulty: 'normal', opponents: ['mary', 'ken'] });
+      // Terror lowers LEFT by one only when LEFT meant more than 1; a
+      // legitimate go-zero (0) or a promise of 1 stands.
+      const meant = withOldMan.promises[1] ?? 0;
+      expect(withMonster.promises[1]).toBe(meant > 1 ? meant - 1 : meant);
+      if ((withMonster.promises[1] ?? 0) < meant) lowered++;
+      expect(withMonster.promises[3]).toBe(withOldMan.promises[3]);
+    }
+    expect(lowered).toBeGreaterThan(0);
+  });
+});
+
 describe("the Private Eye's Tell", () => {
   const lieSetup = (partnerId: string, opponents: [string, string], seed: number): GameState => {
     const g = createGame({
@@ -71,14 +86,15 @@ describe("the Private Eye's Tell", () => {
         ['2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KH', 'AH'],
       ]),
       dealerSeat: 3,
+      difficulty: 'hard',
     });
     return applySunglasses(setPlayerPromise(g, 3));
   };
 
-  it('catch chances: 20% against you, 5% as your partner, 0 without him', () => {
-    expect(privateEyeCatchChance(lieSetup('oldman', ['privateeye', 'mary'], 1))).toBe(0.2);
-    expect(privateEyeCatchChance(lieSetup('privateeye', ['mary', 'ken'], 1))).toBe(0.05);
-    expect(privateEyeCatchChance(lieSetup('oldman', ['mary', 'ken'], 1))).toBe(0);
+  it('catch chances with sunglasses on: Eye across 15%, as partner 5%, without him 10%', () => {
+    expect(playerCatchChance(lieSetup('oldman', ['privateeye', 'mary'], 1))).toBe(0.15);
+    expect(playerCatchChance(lieSetup('privateeye', ['mary', 'ken'], 1))).toBe(0.05);
+    expect(playerCatchChance(lieSetup('oldman', ['mary', 'ken'], 1))).toBe(0.1);
   });
 
   it('a caught lie hands the card back and demands a legal card', () => {
@@ -117,63 +133,55 @@ describe("the Private Eye's Tell", () => {
     expect(caught!.caughtLie!.byPartner).toBe(true);
   });
 
-  it('proven voids flag off-suit plays, but never The Monster', () => {
-    const g = createGame({ partnerId: 'monster', seed: 3 });
-    const state: GameState = {
-      ...g,
-      rounds: [
-        [
-          { seat: YOU, card: parseCard('2H') },
-          { seat: LEFT, card: parseCard('3C') },
-          { seat: PARTNER, card: parseCard('3S') },
-          { seat: RIGHT, card: parseCard('4H') },
-        ],
-      ],
-    };
-    const voids = provenVoids(state);
-    expect(voids[LEFT]).toContain('H');
-    expect(voids[PARTNER]).toEqual([]);
-  });
+
+
 });
 
-describe('caught-lie heart loss', () => {
-  it('takes one heart from the partner and crew opponents with hearts', () => {
-    const stats = {
-      becky: { chemistry: 85 },
-      nick: { chemistry: 20 },
-      kay: { chemistry: 10 },
-    } as never;
-    const { partnerStats, losses } = applyCaughtLieHeartLoss(stats, 'becky', ['nick', 'mary']);
-    expect(partnerStats.becky.chemistry).toBe(65);
-    expect(partnerStats.nick.chemistry).toBe(0);
-    expect(partnerStats.kay.chemistry).toBe(10); // no full heart yet, untouched
-    expect(losses.map((l) => l.id).sort()).toEqual(['becky', 'nick']);
-  });
-});
-
-describe("Bronco's Nose", () => {
-  it('counts each opponent\'s spades, once a game', () => {
+describe("Right on the Nose (Becky & Bronco)", () => {
+  const lastRound = (partnerId: string, wonRounds: number[]): GameState => {
     const g = createGame({
-      partnerId: 'becky',
-      seed: 5,
+      partnerId,
+      seed: 9,
       fixedHands: hands([
         ['2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC'],
-        ['AS', 'KS', 'QS', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD'],
+        ['3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AD', '2D'],
         ['2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AH'],
-        ['2S', '3S', 'KD', 'AD', '2D', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', '4S'],
+        ['2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS'],
       ]),
+      dealerSeat: 3,
     });
-    const sniffed = applyBroncoNose(g);
-    expect(sniffed.broncoNose).toEqual({ left: 3, right: 10 });
-    expect(applyBroncoNose(sniffed)).toBe(sniffed); // once a game
-    const fresh = nextDeal({ ...sniffed, phase: 'dealScore' });
-    expect(fresh.broncoNoseUsed).toBe(true);
-    expect(fresh.broncoNose).toBeNull();
+    const started = setPlayerPromise(g, 2);
+    return {
+      ...started,
+      hands: hands([['2C'], ['3D'], ['2H'], ['2S']]),
+      promises: [2, 3, 2, 3],
+      wonRounds,
+      playedCards: Array.from({ length: 48 }, () => parseCard('2C')),
+    };
+  };
+
+  const finish = (g: GameState): GameState => {
+    let s = playCard(g, YOU, parseCard('2C'));
+    s = playAiTurn(s);
+    s = playAiTurn(s);
+    s = playAiTurn(s);
+    return s;
+  };
+
+  it('pays 5 bonus points for an exact promise', () => {
+    // Last round goes to the right opponent's spade: us won 4 of 4 promised.
+    const done = finish(lastRound('becky', [2, 4, 2, 4]));
+    expect(done.phase).toBe('dealScore');
+    expect(done.lastDeal!.beckyExact).toBe(true);
+    expect(done.scores.us).toBe(45); // 4*10 promise + 5 bonus
   });
 
-  it('only Becky can ask Bronco', () => {
-    const g = createGame({ partnerId: 'oldman', seed: 5 });
-    expect(applyBroncoNose(g)).toBe(g);
+  it('pays nothing for extras or a set, and only for Becky', () => {
+    const extras = finish(lastRound('becky', [3, 3, 2, 4]));
+    expect(extras.lastDeal!.beckyExact).toBeUndefined();
+    const other = finish(lastRound('oldman', [2, 4, 2, 4]));
+    expect(other.lastDeal!.beckyExact).toBeUndefined();
+    expect(other.scores.us).toBe(40);
   });
 });
 
@@ -329,17 +337,49 @@ describe("the Luchador's Crowd Favorite", () => {
   });
 });
 
-describe("Ms. Cheryl's Seen It All", () => {
-  it('lists Aces and Kings neither played nor in your hand', () => {
-    const g = createGame({ partnerId: 'cheryl', seed: 17 });
-    const mine = g.hands[YOU];
-    const state: GameState = { ...g, playedCards: [parseCard('KH'), parseCard('2C')] };
-    const out = bigCardsOut(state).map((c) => `${c.suit}${c.rank}`);
-    expect(out).not.toContain('H13'); // played
-    for (const c of mine) {
-      if (c.rank >= 13) expect(out).not.toContain(`${c.suit}${c.rank}`); // in your hand
-    }
-    expect(out.length).toBeGreaterThan(0);
-    expect(out.every((k) => k.endsWith('13') || k.endsWith('14'))).toBe(true);
+describe("Ms. Cheryl's Old Pro's Poise", () => {
+  const lastRound = (used: boolean): GameState => {
+    const g = createGame({
+      partnerId: 'cheryl',
+      seed: 9,
+      fixedHands: hands([
+        ['2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AC'],
+        ['3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'JD', 'QD', 'KD', 'AD', '2D'],
+        ['2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH', 'AH'],
+        ['2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS', 'AS'],
+      ]),
+      dealerSeat: 3,
+    });
+    const started = setPlayerPromise(g, 2);
+    return {
+      ...started,
+      hands: hands([['2C'], ['3D'], ['2H'], ['2S']]),
+      promises: [2, 3, 2, 3],
+      wonRounds: [1, 6, 1, 4],
+      playedCards: Array.from({ length: 48 }, () => parseCard('2C')),
+      cherylPoiseUsed: used,
+    };
+  };
+
+  const finish = (g: GameState): GameState => {
+    let s = playCard(g, YOU, parseCard('2C'));
+    s = playAiTurn(s);
+    s = playAiTurn(s);
+    s = playAiTurn(s);
+    return s;
+  };
+
+  it('cuts the set penalty by 30, once a game', () => {
+    const done = finish(lastRound(false));
+    expect(done.lastDeal!.cherylPoise).toBe(true);
+    expect(done.cherylPoiseUsed).toBe(true);
+    // Set by 2 (promised 4, won 2): -40 becomes -10.
+    expect(done.scores.us).toBe(-10);
+  });
+
+  it('does not fire twice', () => {
+    const done = finish(lastRound(true));
+    expect(done.lastDeal!.cherylPoise).toBeUndefined();
+    expect(done.scores.us).toBe(-40);
   });
 });

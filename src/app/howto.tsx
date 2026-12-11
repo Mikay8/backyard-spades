@@ -9,7 +9,7 @@ import { IMAGES } from '../assets/images';
 import { BtnP, BtnS, Coin, Divider, Frame, Header, MiniCard, Pix, Screen, T, usePalette, ItemIcon } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { ITEMS } from '../constants/items';
-import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById, stripLead } from '../constants/partners';
+import { PARTNERS, STAT_BLURBS, STAT_LABELS, STAT_ORDER, partnerById } from '../constants/partners';
 import { targetFor, useApp } from '../state/store';
 import { loseFloor } from '../engine/scoring';
 import { DIFFICULTIES } from '../constants/difficulty';
@@ -22,7 +22,7 @@ const HP: React.FC<{ n?: number; title?: string; color?: string; bg?: string; ch
   <View style={{ backgroundColor: bg ?? COLORS.paper, borderWidth: 4, borderColor: COLORS.ink, borderRadius: 10, overflow: 'hidden', boxShadow: `0 4px 0 ${COLORS.ink}` }}>
     {title ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: color, borderBottomWidth: 4, borderColor: COLORS.ink }}>
-        <View style={{ width: 30, height: 30, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ minWidth: 30, height: 30, paddingHorizontal: 3, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}>
           <T px size={12}>
             {n}
           </T>
@@ -78,17 +78,7 @@ export default function HowToPlay() {
   const pk = partnerById(profile.picked);
   return (
     <Screen
-      header={
-        <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Pix uri={IMAGES['s-S']} size={28} />
-            <T px size={14} accessibilityRole="header">
-              HOW TO PLAY
-            </T>
-          </View>
-          <Header title="" onBack={() => goBack()} icon="close" iconRight />
-        </View>
-      }
+      header={<Header title="HOW TO PLAY" onBack={() => goBack('/')} right={<Pix uri={IMAGES['s-S']} size={28} />} />}
       contentStyle={{ paddingTop: 4, gap: 14 }}
     >
       <HP n={1} title="The goal" color="#c9432a">
@@ -97,7 +87,7 @@ export default function HowToPlay() {
             {target}
           </T>
           <T size={14} style={{ flex: 1 }}>
-            Win the rounds you promised. First team to <T x>{target} points</T> wins the game{settings.gameLength === 'quick' ? ' (Quick game — Classic is 500, change it in Settings)' : ''}.
+            Win the rounds you promised. First team to <T x>{target} points</T> wins the game{settings.gameLength === 'quick' ? ' (Quick game)' : ''}.
           </T>
         </View>
         <Row>
@@ -274,16 +264,16 @@ export default function HowToPlay() {
         </View>
         <T size={12}>An item’s ◆ adds a dot, so it really changes how they play.</T>
         <HNote>
-          Your crew talks during the game, but only on big events: a save, a steal, a zero in danger. Nobody talks while promises are being made. Each partner yells in their own voice. Turn it off any time in Settings under Table talk.
+          Your crew yells on big moments: a save, a steal, a zero in danger. Turn it off in Settings under Table talk.
         </HNote>
         <T x size={13}>Chemistry</T>
         <T size={12}>
-          The more you play with one partner, the better you play together. Chemistry grows when you finish games, make your team promise, save each other’s go-zeros, and win close ones. The only way it drops is getting caught cheating. Watch it on their card and page.
+          Play with one partner to build chemistry. It grows as you play together and never goes down.
         </T>
         <View>
-          <HRow l="Getting Along (20) — they learn your signals and lead your strong suits" r="♥" ok />
-          <HRow l="In Sync (50) — they cover your go-zero, stop stealing your card, and you see their promise from Rank 3" r="♥" ok />
-          <HRow l="Best Friend (80): +5 Coins per win together and their signature item at half price" r="♥" ok />
+          <HRow l="Getting Along (20) — leads your strong suits" r="♥" ok />
+          <HRow l="In Sync (50) — covers your go-zero" r="♥" ok />
+          <HRow l="Best Friend (80) — +5 Coins a win, their item half price" r="♥" ok />
         </View>
         {PARTNERS.map((p) => (
           <View key={p.id}>
@@ -295,16 +285,6 @@ export default function HowToPlay() {
                   {p.name}
                 </T>{' '}
                 — {p.quirk}
-                {'\n'}
-                <T x size={12} color={pal.ok}>
-                  Good if…{' '}
-                </T>
-                {stripLead(p.goodWith)}
-                {'\n'}
-                <T x size={12} color={pal.bad}>
-                  Watch out…{' '}
-                </T>
-                {stripLead(p.watchOut)}
               </T>
             </View>
           </View>
@@ -313,7 +293,7 @@ export default function HowToPlay() {
 
       <HP n={8} title="Items" color="#b83a6c">
         <T size={14}>
-          Buy items in the Shed with Coins, then put one on a partner from the item chips on their card in Pick Your Partner. Each raises <T x>one or two stats by 1 to 3</T> (stats top out at 5), shown as ◆, and shows on their portrait. Bigger boosts cost more.
+          Buy items in the Shed and give one to a partner. Each adds <T x>1 to 3 dots</T> (◆) to a stat.
         </T>
         <Row>
           {ITEMS.map((it) => (
@@ -327,15 +307,29 @@ export default function HowToPlay() {
             </View>
           ))}
         </Row>
-        <HNote>
-          Some items are just silly — Reading Glasses, a Fake Mustache, a Rolled Newspaper — but they still count. The Lucky Clover (200 Coins) is used up like the Mirror: use one during a deal, before you promise, and the cards are reshuffled and redealt so you get a stronger hand. Sneaky Sunglasses (150 Coins) work the same way: put them on during a deal and you can play any card for the rest of it — off-suit, or a spade before spades are open. Almost nobody notices. If the Private Eye is at the table, he may catch a sneaky card: it goes back in your hand, you must play a card that follows the rules, and you lose a heart with everyone at the table who has hearts with you. Across the table he catches about 1 sneaky card in 5. As your partner he mostly looks away, but not always. The Monster is the one exception: once a deal it sneaks a spade in to take a round, and nobody ever catches it. The Cheater’s Mirror (1000 Coins) lets you peek at every hand once — then it’s gone.
-        </HNote>
-        <HNote>
-          On Hard and Expert, the other side cheats too. An opponent may cut in with a spade while holding the led suit, or dump a bad card instead of following suit. When an opponent plays off-suit, a Call it! button appears until the next card lands. Call it right and the card goes back, they must follow suit, and your team gains 10 points. Call it wrong and your team loses 10 points, with no more calls that deal. The Private Eye as your partner catches some lies himself, and proves old ones when the liar later plays the suit. Little Kay cheats for your team, and the other side catches her sometimes. Ms. Cheryl bends one rule a game and almost never gets caught.
-        </HNote>
+        <T x size={13}>One-use items</T>
+        <T size={12}>They ride in your Bag during a game. Each lasts one deal.</T>
+        <View>
+          <HRow l="Lucky Clover — redeal before you promise" r="75" ok />
+          <HRow l="Sneaky Sunglasses — half the catch risk" r="50" ok />
+          <HRow l="Cheater’s Mirror — peek at every hand" r="200" ok />
+          <HRow l="Shadow Cloak — bluffs can’t be caught" r="300" ok />
+        </View>
       </HP>
 
-      <HP n={9} title="Rank and Coins" color="#8a6a1a">
+      <HP n={9} title="Bluffing" color="#3b3355">
+        <T size={14}>
+          On <T x>Hard</T> and <T x>Expert</T>, anyone can bluff: play off-suit while holding the led suit.
+        </T>
+        <View>
+          <HRow l="An opponent plays off-suit: Call it! and you’re right" r="+10" ok />
+          <HRow l="Call it! but they were honest" r="−10" />
+          <HRow l="They catch your bluff: the card goes back" r="−10" />
+        </View>
+        <T size={12}>Your catch risk drops as your rank rises. Settings can turn bluffing off.</T>
+      </HP>
+
+      <HP n={10} title="Rank and Coins" color="#8a6a1a">
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[
             ['Win', '+75 to +150 XP', '+20 to +60', pal.ok],
@@ -354,19 +348,19 @@ export default function HowToPlay() {
             </View>
           ))}
         </View>
-        <T size={12}>XP raises your rank, and each rank takes more XP than the last. Harder games pay more XP and more Coins. Coins buy partners and items: you earn them by playing, or tap your Coins on Home to visit the Coin Shop.</T>
+        <T size={12}>XP raises your rank. Coins buy partners and items.</T>
         <T x size={13}>Difficulty</T>
-        <T size={12}>The other side plays better as you rank up, and harder wins pay more. You can choose a harder level in Settings, never an easier one.</T>
+        <T size={12}>Your rank sets the lowest level. Pick harder in Settings for bigger wins.</T>
         <View>
           {DIFFICULTIES.map((d) => (
-            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank}) — ${d.blurb}`} r={`Win +${d.winCoins} Coins · +${d.winXp} XP`} ok />
+            <HRow key={d.id} l={`${d.name} (from Rank ${d.fromRank})`} r={`+${d.winCoins} Coins`} ok />
           ))}
         </View>
       </HP>
 
-      <HP n={10} title="House rules" color="#5a7d2a">
+      <HP n={11} title="House rules" color="#5a7d2a">
         <T size={14}>
-          Your table, your rules — switch these on in Settings and everyone plays by them, your partner and the other side too. They apply to your next game.
+          Turn these on in Settings. Everyone plays by them, starting your next game.
         </T>
         {isStandardRules(settings.houseRules) ? (
           <HNote>Standard rules right now. Turn a house rule on in Settings to change the game.</HNote>
@@ -389,6 +383,7 @@ export default function HowToPlay() {
 
       <BtnP label="TRY THE TUTORIAL" size={11} onPress={() => router.push('/tutorial')} />
       <BtnS label="Play a Game" onPress={() => router.push('/pick')} />
+      <BtnS label="Back to Home" onPress={() => (router.canDismiss() ? router.dismissTo('/') : router.replace('/'))} testID="howto-home" />
     </Screen>
   );
 }

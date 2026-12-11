@@ -1,9 +1,8 @@
 // Partner chemistry — how well you and a partner play together, and the
 // record you build up game after game. Chemistry grows by playing: losing
 // together still builds it, so nobody abandons a partner after a bad
-// night. The one way it falls is getting caught cheating (the Private
-// Eye's Tell): a caught lie costs one heart with everyone at the table
-// who saw it. Perks are teamwork and communication, never raw card skill, so
+// night. Chemistry never falls: getting caught cheating costs points,
+// not hearts. Perks are teamwork and communication, never raw card skill, so
 // pricier partners stay the better players ("you get what you pay for")
 // while loyalty buys teamwork.
 
@@ -41,46 +40,7 @@ export const CHEMISTRY_MAX = 100;
 /** One heart on the five-heart display. */
 export const HEART_POINTS = 20;
 
-/** Who loses a heart when the Private Eye catches the player lying: the
- *  partner, plus every crew opponent at the table the player has any
- *  chemistry with. Neighbours have no chemistry record and are unaffected.
- *  Each loses one heart (HEART_POINTS, floored at zero). */
-export const heartLossTargets = (
-  partnerStats: Record<string, { chemistry: number }>,
-  partnerId: string,
-  opponents: readonly string[],
-): string[] =>
-  [partnerId, ...opponents].filter(
-    (id, i, arr) => arr.indexOf(id) === i && (partnerStats[id]?.chemistry ?? 0) > 0,
-  );
 
-/** Chemistry after losing one heart (never below zero). */
-export const loseHeart = (points: number): number => Math.max(0, points - HEART_POINTS);
-
-export interface HeartLoss {
-  id: string;
-  from: number;
-  to: number;
-}
-
-/** Apply one caught lie's heart loss: one heart off the partner and every
- *  crew member at the table with chemistry to lose. Pure: returns the next
- *  records plus who lost what, for the callout and the result screen. */
-export const applyCaughtLieHeartLoss = (
-  partnerStats: Record<string, PartnerStatsRecord>,
-  partnerId: string,
-  opponents: readonly string[],
-): { partnerStats: Record<string, PartnerStatsRecord>; losses: HeartLoss[] } => {
-  const losses: HeartLoss[] = [];
-  const next = { ...partnerStats };
-  for (const id of heartLossTargets(partnerStats, partnerId, opponents)) {
-    const from = partnerStats[id].chemistry;
-    const to = loseHeart(from);
-    next[id] = { ...partnerStats[id], chemistry: to };
-    losses.push({ id, from, to });
-  }
-  return { partnerStats: next, losses };
-};
 /** Most chemistry one game can earn, so Quick games can't farm a partner. */
 export const CHEMISTRY_GAME_CAP = 10;
 

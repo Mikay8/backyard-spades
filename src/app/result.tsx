@@ -9,7 +9,8 @@ import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';
 import { CHEMISTRY_LEVELS } from '../constants/chemistry';
 import { COLORS, FONT, PHONE_W } from '../constants/theme';
-import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, partnerById, xpProgressPct } from '../constants/partners';
+import { GO_ZERO_WIN_COINS_BONUS, GO_ZERO_WIN_XP_BONUS, PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
+import { BluffIntroPopup, RankUpPopup } from '../components/LevelPopups';
 import { itemById, partnerFirstName } from '../constants/items';
 import { houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SURVEY_PROMPT_BODY, SURVEY_VERSION, shouldShowSurveyPrompt } from '../constants/survey';
@@ -28,7 +29,22 @@ import { buildChallengeShareText, encodeChallenge, type ChallengeData } from '..
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export default function Result() {
-  const { result, lastResult, profile, surveyState, recordSurveyPromptShown, grantShareReward, maybeRequestReview, startChallenge } = useApp();
+  const { result, lastResult, profile, settings, surveyState, recordSurveyPromptShown, grantShareReward, maybeRequestReview, startChallenge, markBluffIntroSeen } = useApp();
+  // Level popups, once per fresh result: Rank up (what it unlocked), then
+  // Welcome to Hard when that rank moved you up to Hard or Expert and the
+  // bluffing explainer hasn't been shown yet.
+  const [bluffDue] = useState(() => {
+    if (!result || result.challenge || profile.seenBluffIntro || !settings.lying) return false;
+    const hardish = (d: string) => d === 'hard' || d === 'expert';
+    return !hardish(minDifficultyForRank(result.rankBefore)) && hardish(minDifficultyForRank(result.rankAfter));
+  });
+  const [levelPopup, setLevelPopup] = useState<'rank' | 'bluff' | null>(() =>
+    result && !result.challenge && result.rankAfter > result.rankBefore ? 'rank' : null,
+  );
+  const closeBluff = () => {
+    markBluffIntroSeen();
+    setLevelPopup(null);
+  };
   const [share, setShare] = useState(false);
   const [shareGame, setShareGame] = useState(false);
   const [buyId, setBuyId] = useState<string | null>(null);
@@ -52,7 +68,7 @@ export default function Result() {
       recordSurveyPromptShown();
     }
   }, [surveyDue, recordSurveyPromptShown]);
-  const showSurveyPrompt = surveyDue && !surveyDismissed && surveyState.doneVersion < SURVEY_VERSION;
+  const showSurveyPrompt = surveyDue && !surveyDismissed && surveyState.doneVersion < SURVEY_VERSION && levelPopup === null;
 
   // Store-review request: once per install at Rank 5, after this screen
   // settles. Deferred to the next finished game when the survey prompt
@@ -125,6 +141,7 @@ export default function Result() {
     chemistryLevel: res.chemistryLevel,
     seePartnerPromise: res.seePartnerPromise,
     cloverDeals: res.cloverDeals,
+    liesEnabled: res.liesEnabled,
   };
   const gameCode = encodeChallenge(gameData);
   const openGameShare = () => {
@@ -227,6 +244,32 @@ export default function Result() {
             ) : null}
             <BtnP label="SHARE" size={12} onPress={() => void doShare()} />
           </Sheet>
+          <RankUpPopup
+            visible={levelPopup === 'rank'}
+            rankBefore={res.rankBefore}
+            rankAfter={res.rankAfter}
+            xpPct={xpProgressPct(profile.xp)}
+            xpLine={rankLine(res.rankAfter, profile.xp)}
+            unlocked={PARTNERS.filter((q) => q.unlockRank > res.rankBefore && q.unlockRank <= res.rankAfter)}
+            owned={profile.owned}
+            levelUp={levelUp}
+            nextNeighbor={PARTNERS.filter((q) => q.unlockRank > res.rankAfter).sort((a, b) => a.unlockRank - b.unlockRank)[0] ?? null}
+            step={bluffDue ? '1 of 2' : null}
+            onOpenPartner={(id) => {
+              setLevelPopup(bluffDue ? 'bluff' : null);
+              router.push({ pathname: '/partner', params: { id } });
+            }}
+            onNext={() => setLevelPopup(bluffDue ? 'bluff' : null)}
+          />
+          <BluffIntroPopup
+            visible={levelPopup === 'bluff'}
+            step={bluffDue ? '2 of 2' : null}
+            onClose={closeBluff}
+            onSettings={() => {
+              closeBluff();
+              router.push('/settings');
+            }}
+          />
           <BuySheet partnerId={buyId} onClose={() => setBuyId(null)} onBought={(id) => setToast(`${partnerById(id).name} joined the crew.`)} />
           <Toast text={toast} />
           <Modal transparent visible={showSurveyPrompt} animationType="fade" onRequestClose={() => setSurveyDismissed(true)}>
@@ -424,9 +467,6 @@ export default function Result() {
       {res.liesCaught > 0 ? (
         <T size={13}>
           The Private Eye caught you sneaking a card {res.liesCaught === 1 ? 'once' : `${res.liesCaught} times`}.
-          {res.heartsLost.length > 0
-            ? ` Hearts lost: ${res.heartsLost.map((h) => `${partnerFirstName(h.id)}${h.hearts > 1 ? ` ×${h.hearts}` : ''}`).join(', ')}.`
-            : ''}
         </T>
       ) : null}
 

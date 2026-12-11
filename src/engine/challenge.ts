@@ -28,6 +28,8 @@ export interface ChallengeData {
   seePartnerPromise: boolean;
   /** Deals where the sender used a Lucky Clover; replayed exactly. */
   cloverDeals: number[];
+  /** The sender's lying setting, so a straight game shares as one. */
+  liesEnabled: boolean;
 }
 
 const WEARABLES = ITEMS.filter((i) => !i.once);
@@ -105,7 +107,7 @@ export const encodeChallenge = (d: ChallengeData): string => {
     d.senderWon ? 1 : 0,
     ...u16(Math.max(0, Math.min(65535, d.senderUs))),
     ...u16(Math.max(0, Math.min(65535, d.senderThem))),
-    (Math.max(0, Math.min(3, d.chemistryLevel)) & 3) | (d.seePartnerPromise ? 4 : 0),
+    (Math.max(0, Math.min(3, d.chemistryLevel)) & 3) | (d.seePartnerPromise ? 4 : 0) | (d.liesEnabled ? 8 : 0),
     cloverMask & 255,
     (cloverMask >> 8) & 255,
     (cloverMask >> 16) & 255,
@@ -151,6 +153,7 @@ export const decodeChallenge = (raw: string): ChallengeData | null => {
     senderThem: readU16(payload, 15),
     chemistryLevel: payload[17] & 3,
     seePartnerPromise: (payload[17] & 4) !== 0,
+    liesEnabled: (payload[17] & 8) !== 0,
     cloverDeals: Array.from({ length: 24 }, (_, i) => i + 1).filter(
       (deal) => ((payload[18] | (payload[19] << 8) | (payload[20] << 16)) >> (deal - 1)) & 1,
     ),
@@ -161,18 +164,20 @@ export const decodeChallenge = (raw: string): ChallengeData | null => {
  *  item, same opponents, difficulty, rules, chemistry perks, and promise
  *  visibility the sender played with. The sender's Lucky Clover redeals
  *  replay exactly (they are seeded), so the cards match deal for deal. */
-export const createChallengeGame = (d: ChallengeData): GameState =>
+export const createChallengeGame = (d: ChallengeData, playerRank?: number): GameState =>
   replayCloverIfNeeded(
     createGame({
       partnerId: d.partnerId,
       seed: d.seed,
       opponents: d.opponents,
       difficulty: d.difficulty,
+      playerRank,
       rules: d.rules,
       target: d.target,
       partnerTraits: effectiveStats(partnerById(d.partnerId), itemById(d.itemId)),
       chemistryLevel: d.chemistryLevel,
       seePartnerPromise: d.seePartnerPromise,
+      liesEnabled: d.liesEnabled,
       cloverDeals: d.cloverDeals,
       challenge: {
         itemId: d.itemId,

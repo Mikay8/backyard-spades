@@ -1,7 +1,7 @@
 // Game-table pieces — design canvas "The Card Table" / prototype table.
 // Shared by the real game and the interactive tutorial.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, ScrollView, View, type ImageStyle, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, Image, ScrollView, View, type ImageStyle, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from './Pressable';
 import { useApp } from '../state/store';
 import { SpeechBubble, type BubblePlacement } from './SpeechBubble';
@@ -197,17 +197,16 @@ export interface SeatWho {
   mood?: 'happy' | 'neutral' | 'wince';
   /** Table talk: this opponent is yelling right now (portrait pops). */
   speaking?: boolean;
-  /** The Tell: suits this opponent is proven out of (suit letters), shown
-   *  as small badges under the seat tag. Only with the Private Eye as
-   *  your partner. */
-  voids?: string[];
-  /** Caught-lie fallout: this seat just lost a heart. */
-  heartLost?: boolean;
+  /** Call it!: this opponent just played off-suit (frame glows). */
+  suspect?: boolean;
 }
 
 const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who, info, left }) => (
   <View style={{ position: 'absolute', left, top: 18 }}>
-    <Frame stem={who.stem} size={80} mood={who.mood} label={`${who.name}, the other side`} style={who.speaking ? { transform: [{ scale: 1.08 }] } : undefined} />
+    <Frame stem={who.stem} size={80} mood={who.mood} label={`${who.name}, the other side`} style={[
+        who.speaking ? { transform: [{ scale: 1.08 }] } : null,
+        who.suspect ? { boxShadow: `0 0 0 4px ${COLORS.tomato}, 0 0 0 8px ${COLORS.sun}, 0 0 0 11px ${COLORS.ink}` } : null,
+      ]} />
     <View
       style={{
         marginTop: 10,
@@ -228,49 +227,6 @@ const OppSeat: React.FC<{ who: SeatWho; info: SeatInfo; left: number }> = ({ who
         {info.thinking ? '\nthinking…' : ''}
       </T>
     </View>
-    {who.heartLost ? (
-      <View
-        style={{
-          marginTop: 4,
-          marginHorizontal: 4,
-          width: 84,
-          backgroundColor: '#F6C6C6',
-          borderWidth: 3,
-          borderColor: COLORS.ink,
-          borderRadius: 6,
-          padding: 3,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 4,
-        }}
-        accessibilityLabel={`${who.name} lost a heart`}
-      >
-        <Pix uri={IMAGES['s-H']} size={13} />
-        <T x size={10} fixed>
-          −1 heart
-        </T>
-      </View>
-    ) : null}
-    {who.voids && who.voids.length > 0 ? (
-      <View
-        style={{
-          marginTop: 4,
-          marginHorizontal: 4,
-          width: 84,
-          backgroundColor: COLORS.sun,
-          borderWidth: 3,
-          borderColor: COLORS.ink,
-          borderRadius: 6,
-          padding: 3,
-        }}
-        accessibilityLabel={`The Private Eye noticed: ${who.name} has no ${who.voids.map((s) => SUIT_NAME[s as keyof typeof SUIT_NAME]).join(', no ')}`}
-      >
-        <T x size={10} fixed center style={{ lineHeight: 13 }}>
-          {who.voids.map((s) => `No ${SUIT_NAME[s as keyof typeof SUIT_NAME]}`).join('\n')}
-        </T>
-      </View>
-    ) : null}
   </View>
 );
 
@@ -289,6 +245,116 @@ export interface SceneTalk {
   id: string;
 }
 
+const LEFT_SEAT = 1;
+const RIGHT_SEAT = 3;
+
+const LedTab: React.FC = () => (
+  <View
+    accessibilityLabel="Led card"
+    style={{ position: 'absolute', left: -3, top: -15, backgroundColor: COLORS.ink, borderTopLeftRadius: 5, borderTopRightRadius: 5, paddingHorizontal: 5, paddingVertical: 1 }}
+  >
+    <T x fixed size={10} color={COLORS.paper}>
+      LED
+    </T>
+  </View>
+);
+
+const SuspectBadge: React.FC = () => (
+  <View
+    accessibilityLabel="Played off-suit"
+    style={{
+      position: 'absolute',
+      right: -12,
+      top: -12,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: COLORS.tomato,
+      borderWidth: 2,
+      borderColor: COLORS.ink,
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
+    <T px fixed size={8} color={COLORS.paper}>
+      ?
+    </T>
+  </View>
+);
+
+/** A Call it! verdict on the board. */
+export interface CallStampInfo {
+  seat: number;
+  card: Card;
+  /** caught: the bluff card wears CAUGHT! and slides back to its owner.
+   *  honest: they were telling the truth, the card stays, stamped HONEST. */
+  kind: 'caught' | 'honest';
+  id: number;
+}
+
+/** The stamp lands (big → card size, a little bounce), holds, and for a
+ *  caught bluff the card then slides back toward the player who threw
+ *  it and fades. Reduced motion: the end state, no movement. */
+const CallStamp: React.FC<CallStampInfo & { reducedMotion?: boolean }> = ({ seat, card, kind, reducedMotion }) => {
+  const [land] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [away] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reducedMotion) return undefined;
+    const seq = Animated.sequence([
+      Animated.timing(land, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(2.2)), useNativeDriver: true }),
+      ...(kind === 'caught' ? [Animated.delay(1000), Animated.timing(away, { toValue: 1, duration: 600, easing: Easing.in(Easing.quad), useNativeDriver: true })] : []),
+    ]);
+    seq.start();
+    return () => seq.stop();
+  }, [land, away, kind, reducedMotion]);
+  const pos = SLOT_POS[seat];
+  const dx = seat === LEFT_SEAT ? -70 : seat === RIGHT_SEAT ? 70 : 0;
+  const caught = kind === 'caught';
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        ...pos,
+        zIndex: 3,
+        opacity: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+        transform: [
+          { translateX: away.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
+          { translateY: away.interpolate({ inputRange: [0, 1], outputRange: [0, -60] }) },
+          { scale: away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] }) },
+        ],
+      }}
+    >
+      {/* A caught bluff left the table in the engine: draw it here so the
+          stamp has something to land on. An honest card is still there. */}
+      {caught ? <PixelCard card={card} size="sm" /> : null}
+      <Animated.View
+        testID={caught ? 'stamp-caught' : 'stamp-honest'}
+        accessibilityLabel={caught ? 'Caught bluffing' : 'Honest play'}
+        style={{
+          position: 'absolute',
+          left: -14,
+          top: 26,
+          backgroundColor: caught ? COLORS.tomato : COLORS.ink,
+          borderWidth: 3,
+          borderColor: caught ? COLORS.ink : COLORS.paper,
+          paddingHorizontal: 5,
+          paddingVertical: 4,
+          opacity: land.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+          transform: [
+            { rotate: caught ? '-14deg' : '-10deg' },
+            { scale: land.interpolate({ inputRange: [0, 1], outputRange: [2.4, 1] }) },
+          ],
+        }}
+      >
+        <T px fixed size={8} color={caught ? COLORS.paper : COLORS.sun} style={{ letterSpacing: 0 }}>
+          {caught ? 'CAUGHT!' : 'HONEST'}
+        </T>
+      </Animated.View>
+    </Animated.View>
+  );
+};
+
 /** The 390×252 backyard scene with both opponents and the cards in play. */
 export const TableScene: React.FC<{
   left: SeatInfo;
@@ -306,8 +372,13 @@ export const TableScene: React.FC<{
    *  ("Table A" big board) crops the art at the sides and centres the
    *  seats, cards and bubbles — all still in their tested 390×252 layer. */
   sceneH?: number;
+  /** Call it!: the off-suit card under suspicion (glows, "?"), and the
+   *  led card gets a LED tab so the two read together. */
+  suspect?: { seat: number; ledSeat: number } | null;
+  /** Call it! verdict stamped on the board. */
+  stamp?: CallStampInfo | null;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, children }) => (
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, suspect, stamp, children }) => (
   <Scaled w={390} h={sceneH} maxH={maxH}>
     {sceneH === 252 ? (
       <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
@@ -323,10 +394,19 @@ export const TableScene: React.FC<{
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
     <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
     {plays.map((p) => (
-      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat ? 2 : 1 }}>
-        <PixelCard card={p.card} size="sm" win={winnerSeat === p.seat} fade={winnerSeat !== null && winnerSeat !== p.seat} />
+      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat || suspect?.seat === p.seat ? 2 : 1 }}>
+        <PixelCard
+          card={p.card}
+          size="sm"
+          win={winnerSeat === p.seat}
+          fade={winnerSeat !== null && winnerSeat !== p.seat}
+          style={suspect?.seat === p.seat ? { boxShadow: `0 0 0 4px ${COLORS.sun}, 0 0 0 7px ${COLORS.ink}, 0 0 0 13px rgba(246,213,92,0.45)` } : undefined}
+        />
+        {suspect?.ledSeat === p.seat && suspect.seat !== p.seat ? <LedTab /> : null}
+        {suspect?.seat === p.seat ? <SuspectBadge /> : null}
       </View>
     ))}
+    {stamp ? <CallStamp key={stamp.id} {...stamp} reducedMotion={reducedMotion} /> : null}
     {talk ? (
       <SpeechBubble key={talk.id} text={talk.text} speakerName={talk.speakerName} placement={talk.placement} accent={talk.accent} reducedMotion={reducedMotion} />
     ) : null}
@@ -546,20 +626,23 @@ export const LargeHand: React.FC<{
   );
 };
 
-export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean }> = ({ info, roundsLeft, compact }) => (
+export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean; chip?: React.ReactNode; style?: StyleProp<ViewStyle> }> = ({ info, roundsLeft, compact, chip, style }) => (
   <View
-    style={{
-      marginHorizontal: 16,
-      backgroundColor: COLORS.paper,
-      borderWidth: 4,
-      borderColor: COLORS.ink,
-      borderRadius: 10,
-      paddingVertical: compact ? 5 : 10,
-      paddingHorizontal: 14,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    }}
+    style={[
+      {
+        marginHorizontal: 16,
+        backgroundColor: COLORS.paper,
+        borderWidth: 4,
+        borderColor: COLORS.ink,
+        borderRadius: 10,
+        paddingVertical: compact ? 5 : 10,
+        paddingHorizontal: 14,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      style,
+    ]}
   >
     <View style={{ flex: 1 }}>
       <T x size={12}>
@@ -572,6 +655,7 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
         {info.dots}
       </T>
     </View>
+    {chip}
     <T fixed size={12} center numberOfLines={1} style={{ width: 100 }}>
       {roundsLeft} rounds left
     </T>
@@ -585,36 +669,42 @@ export const YouPanel: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: 
  * dots are the only part allowed to squeeze on the narrowest screens,
  * since the numbers beside them carry the same information.
  */
-export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean }> = ({ info, roundsLeft, compact }) => {
+export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: boolean; chip?: React.ReactNode; style?: StyleProp<ViewStyle> }> = ({ info, roundsLeft, compact, chip, style }) => {
   const parts = youLineParts(info.promise, info.won, info.dots, roundsLeft);
   return (
     <View
-      style={{
-        marginHorizontal: 12,
-        minHeight: compact ? 32 : 34,
-        backgroundColor: COLORS.paper,
-        borderWidth: 3,
-        borderColor: COLORS.ink,
-        borderRadius: 8,
-        paddingVertical: compact ? 3 : 4,
-        paddingHorizontal: 8,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-      }}
+      style={[
+        {
+          marginHorizontal: 12,
+          minHeight: compact ? 32 : 34,
+          backgroundColor: COLORS.paper,
+          borderWidth: 3,
+          borderColor: COLORS.ink,
+          borderRadius: 8,
+          paddingVertical: compact ? 3 : 4,
+          paddingHorizontal: 8,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+        },
+        style,
+      ]}
     >
-      <T x size={11} numberOfLines={1} style={{ flexShrink: 0 }}>
+      <T x size={11} numberOfLines={1} style={{ flexShrink: chip ? 1 : 0 }}>
         {parts.left}
       </T>
-      {parts.dots ? (
+      {!chip && parts.dots ? (
         <T fixed size={9} numberOfLines={1} style={{ flexShrink: 1 }}>
           {parts.dots}
         </T>
       ) : null}
       <View style={{ flex: 1 }} />
-      <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
-        {parts.right}
-      </T>
+      {chip}
+      {!chip ? (
+        <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
+          {parts.right}
+        </T>
+      ) : null}
     </View>
   );
 };
