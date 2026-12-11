@@ -103,6 +103,9 @@ export interface Profile {
    *  Separate flag: it shows once on a player's first Hard/Expert pick,
    *  even if they started on Easy or Normal. */
   seenHardIntro: boolean;
+  /** The "Welcome to Hard" bluffing explainer has been shown (rank-up to
+   *  Hard, or a first Hard/Expert game after starting lower). */
+  seenBluffIntro: boolean;
   /** Experience level picked on the welcome screen (sets starting difficulty). */
   experience: ExperienceLevel | null;
   /** Shed items owned (id → true). */
@@ -147,6 +150,7 @@ export const EMPTY_PROFILE: Profile = {
   pendingChallengeCode: null,
   seenPickIntro: false,
   seenHardIntro: false,
+  seenBluffIntro: false,
   experience: null,
   items: {},
   equip: {},
@@ -338,6 +342,8 @@ interface AppContextValue {
   setPicked: (partnerId: string) => void;
   /** The new-player intro popup on the Pick screen was dismissed. */
   markPickIntroSeen: () => void;
+  /** Dismiss the Welcome to Hard bluffing explainer for good. */
+  markBluffIntroSeen: () => void;
   /** Player survey prompt state: asks shown, snooze, version done. */
   surveyState: SurveyState;
   /** The result-screen prompt card was shown: count the ask, start the snooze. */
@@ -497,6 +503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Anyone with history is not a new player: no intro popup.
           seenPickIntro: p.seenPickIntro ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           seenHardIntro: p.seenHardIntro ?? false,
+          seenBluffIntro: p.seenBluffIntro ?? false,
           clover: (p.clover ?? 0) + (hadClover ? 1 : 0),
           // On the dev website, a profile carried over from prod gets
           // everyone plus the bottomless balance (profileSeed.ts).
@@ -800,6 +807,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!p.seenPickIntro || !p.seenHardIntro) saveProfile({ ...p, seenPickIntro: true, seenHardIntro: true });
   }, [saveProfile]);
 
+  const markBluffIntroSeen = useCallback(() => {
+    const p = profileRef.current;
+    if (!p.seenBluffIntro) saveProfile({ ...p, seenBluffIntro: true });
+  }, [saveProfile]);
+
   const completeWelcome = useCallback(
     (experience: ExperienceLevel) => {
       const p = profileRef.current;
@@ -1055,12 +1067,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRank,
       setPicked,
       markPickIntroSeen,
+      markBluffIntroSeen,
       surveyState: surveyStore.state,
       recordSurveyPromptShown,
       skipSurvey,
       finishSurvey,
     }),
-    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
+    [profile, settings, loaded, game, result, lastResult, startGame, startChallenge, setGame, finishGame, buyPartner, setFavourite, updateSettings, markTutorialDone, completeWelcome, markWelcomed, setPendingChallenge, resetAll, buyItem, buyAndEquipItem, equipItem, spendMirror, spendClover, spendShades, spendCloak, addCoins, grantShareReward, maybeRequestReview, setRank, setPicked, markPickIntroSeen, markBluffIntroSeen, surveyStore, recordSurveyPromptShown, skipSurvey, finishSurvey],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

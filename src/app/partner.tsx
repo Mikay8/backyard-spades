@@ -5,7 +5,7 @@ import { goBack } from '../navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
-import { ItemChips, LockBadge, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
+import { ItemChips, LockBadge, MysteryFace, MysteryRequirement, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, PlayingLevelChip, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
@@ -13,6 +13,7 @@ import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistr
 import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
 import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
+import { COLORS } from '../constants/theme';
 
 /** One face in the crew strip, same design as Pick Your Partner. */
 const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; rank: number; onPress: () => void }> = ({ p, selected, owned, rank, onPress }) => {
@@ -22,7 +23,7 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${p.name}${owned ? '' : `, locked until Rank ${p.unlockRank}`}`}
+      accessibilityLabel={rankLocked ? `New neighbor, moves in at Rank ${p.unlockRank}` : `${p.name}${owned ? '' : ', not unlocked yet'}`}
       accessibilityState={{ selected }}
       style={{ width: 56, alignItems: 'center', gap: 3 }}
     >
@@ -36,7 +37,7 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
         }}
       >
         <View>
-          <Avatar stem={p.portrait} size={44} grey={rankLocked} />
+          {rankLocked ? <MysteryFace size={44} border={2} /> : <Avatar stem={p.portrait} size={44} />}
           {rankLocked ? <LockBadge size={18} /> : null}
         </View>
       </View>
@@ -96,6 +97,8 @@ export default function PartnerDetail() {
         ? ''
         : `You have ${profile.coins} Coins — you need ${p.price}. Play more games to earn Coins.`
       : `Play more games to reach Rank ${p.unlockRank}.`;
+  // Not met yet: keep them a "???" like the Crew screen.
+  const mystery = !owned && !can;
   const label = partnerButtonLabel(p, owned, profile.picked === p.id, rank, profile.coins);
 
   return (
@@ -151,16 +154,35 @@ export default function PartnerDetail() {
         ))}
       </ScrollView>
       <View {...swipe.panHandlers} testID="partner-swipe-area" style={{ userSelect: 'none' } as any}>
-      <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
+      <View style={{ height: 8, backgroundColor: mystery ? COLORS.woodDark : PARTNER_ACCENT[p.id] }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, paddingTop: wide ? 28 : 18, paddingBottom: wide ? 24 : 16 }}>
         <Pressable onPress={() => stepPartner(-1)} accessibilityRole="button" accessibilityLabel="Previous partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>‹</T>
         </Pressable>
-        <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} grey={!owned && !can} label={`${p.name} portrait`} />
+        {mystery ? <MysteryFace size={wide ? 220 : 160} border={4} /> : <Frame stem={p.portrait} size={wide ? 220 : 160} item={itemId} label={`${p.name} portrait`} />}
         <Pressable onPress={() => stepPartner(1)} accessibilityRole="button" accessibilityLabel="Next partner" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T x size={22}>›</T>
         </Pressable>
       </View>
+      {mystery ? (
+        <View testID="partner-mystery">
+          <T x size={24} accessibilityRole="header">
+            ???
+          </T>
+          <T size={14} style={{ opacity: 0.85 }}>
+            A new neighbor
+          </T>
+          <View style={{ marginTop: 10 }}>
+            <MysteryRequirement p={p} rank={rank} xp={profile.xp} />
+          </View>
+          <Panel style={{ marginTop: 10, padding: 12 }}>
+            <T size={14} style={{ lineHeight: 20 }}>
+              Someone new is moving in. Keep playing to meet them — their story, clue, skill and stats show up when they arrive.
+            </T>
+          </Panel>
+        </View>
+      ) : (
+      <>
       {owned ? <ItemChips partnerId={p.id} big /> : null}
       <T x size={24} accessibilityRole="header">
         {p.name}
@@ -184,6 +206,12 @@ export default function PartnerDetail() {
         <T size={14} style={{ marginTop: 6, lineHeight: 20 }}>
           {p.backstory}
         </T>
+        <View style={{ marginTop: 10, borderWidth: 2, borderStyle: 'dashed', borderColor: '#3b3355', borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8, backgroundColor: COLORS.cream }}>
+          <T size={13}>
+            <T x size={13}>Clue: </T>
+            {p.clue}
+          </T>
+        </View>
       </Panel>
       {p.specialSkill ? (
         <Panel style={{ marginBottom: 14, padding: 12 }}>
@@ -285,6 +313,8 @@ export default function PartnerDetail() {
         </Pressable>
       ) : null}
       {note ? <Note style={{ marginTop: 12 }}>{note}</Note> : null}
+      </>
+      )}
       </View>
     </Screen>
   );
