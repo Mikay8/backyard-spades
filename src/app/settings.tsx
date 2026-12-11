@@ -331,8 +331,8 @@ const DifficultyPicker: React.FC = () => {
       })}
       <T size={12}>Coins and XP shown are for a win. A loss pays 5 Coins and less XP.</T>
       <Toggle
-        label="Lying on Hard and Expert"
-        sub="Opponents sometimes cut or dump while holding the suit: Call it! to catch them for +10. Your cards are not locked either: lie if you dare, but they may catch you, less often as your rank rises. Off: a straight game both ways, your cards locked to the rules. Applies to your next game."
+        label="Bluffing on Hard and Expert"
+        sub="Opponents sometimes cut or dump while holding the suit: Call it! to catch them for +10. Your cards are not locked either: bluff if you dare, but they may catch you, less often as your rank rises. Off: a straight game both ways, your cards locked to the rules. Applies to your next game."
         value={settings.lying}
         onChange={(v) => updateSettings({ lying: v })}
       />

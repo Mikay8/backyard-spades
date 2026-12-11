@@ -135,7 +135,7 @@ const OneUseRow: React.FC<{
     it.id === 'shades'
       ? 'Halve your catch risk for one deal'
       : it.id === 'cloak'
-        ? 'Your lies cannot be caught for one deal'
+        ? 'Your bluffs cannot be caught for one deal'
         : it.id === 'clover'
           ? 'Redeal a stronger hand, before you promise'
           : 'Look at every hand, one time';

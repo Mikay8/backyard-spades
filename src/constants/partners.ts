@@ -140,7 +140,7 @@ export const PARTNERS: PartnerDef[] = [
     role: 'Lies Low for Zero',
     quirk: 'Hat down, collar up. Wins nothing, sees everything.',
     backstory: 'Nobody knows when he showed up. Nobody knows where he lives. He is investigating somebody in the neighborhood. Nobody knows who, and nobody knows why.',
-    specialSkill: { name: 'The Tell', text: 'Nobody lies past the Private Eye for long. On Hard and Expert, he catches opponents who cut or dump while holding the led suit, and proves it later if they play that suit. He watches you too: lie while he is at the table and the other side catches you more often, unless he is your partner, when he mostly looks away. He cannot read The Monster.', short: 'Catches lies on Hard and Expert, and proves them later.' },
+    specialSkill: { name: 'The Tell', text: 'Nobody bluffs past the Private Eye for long. On Hard and Expert, he catches opponents who cut or dump while holding the led suit, and proves it later if they play that suit. He watches you too: bluff while he is at the table and the other side catches you more often, unless he is your partner, when he mostly looks away. He cannot read The Monster.', short: 'Catches bluffs on Hard and Expert, and proves them later.' },
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
     stats: { bidsBig: 4, savesSpades: 5, wontSteal: 3, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
