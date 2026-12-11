@@ -245,14 +245,14 @@ export default function Game() {
   const lastCherylCaughtRef = useRef(0);
   const [callResult, setCallResult] = useState<{ good: boolean; title: string; text: string; card: Card | null; ledSuit: Suit | null; points: string | null; stamp?: CallStampInfo | null } | null>(null);
   const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
-  const [callBarH, setCallBarH] = useState(116);
+  const [callBarH, setCallBarH] = useState(50);
   const lastCaughtLieIdRef = useRef(0);
   const callResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!game) return;
     const suitName = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
     const show = (text: string, good: boolean, card: Card | null = null, ledSuit: Suit | null = null) => {
-      setCallResult({ good, title: 'CAUGHT!', text, card, ledSuit, points: good ? '+10' : '-10' });
+      setCallResult({ good, title: text, text: '', card, ledSuit, points: good ? '+10' : '-10' });
       if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
       callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
     };
@@ -260,26 +260,26 @@ export default function Game() {
       lastPeCatchRef.current = game.peCatch.id;
       const bluffer = castById(castIdForSeat(game, game.peCatch.seat));
       buzz('round');
-      show(`The Private Eye caught ${bluffer.name} bluffing!`, true, game.peCatch.card, game.peCatch.card.suit === 'S' ? null : game.peCatch.card.suit);
+      show(`Private Eye caught ${bluffer.short}!`, true, game.peCatch.card, game.peCatch.card.suit === 'S' ? null : game.peCatch.card.suit);
     } else if (game.exposedLie && game.exposedLie.id !== lastExposedRef.current) {
       lastExposedRef.current = game.exposedLie.id;
       const bluffer = castById(castIdForSeat(game, game.exposedLie.seat));
       buzz('round');
-      show(`${bluffer.name} just played ${suitName[game.exposedLie.suit]}... they bluffed earlier!`, true);
+      show(`Proved: ${bluffer.short} bluffed ${suitName[game.exposedLie.suit]}!`, true);
     } else if (game.kayCaught && game.kayCaught.id !== lastKayCaughtRef.current) {
       lastKayCaughtRef.current = game.kayCaught.id;
       buzz('nope');
-      show('They caught Little Kay cutting!', false, game.kayCaught.card, null);
+      show('They caught Little Kay!', false, game.kayCaught.card, null);
     } else if (game.cherylCaught && game.cherylCaught.id !== lastCherylCaughtRef.current) {
       lastCherylCaughtRef.current = game.cherylCaught.id;
       buzz('nope');
-      show('They caught Ms. Cheryl bending a rule!', false, game.cherylCaught.card, null);
+      show('They caught Ms. Cheryl!', false, game.cherylCaught.card, null);
     } else if (game.caughtLie && game.caughtLie.id !== lastCaughtLieIdRef.current) {
       lastCaughtLieIdRef.current = game.caughtLie.id;
       buzz('caught');
       setCallResult({
         good: false,
-        title: 'CAUGHT!',
+        title: 'Caught bluffing! Play a fair card.',
         text: `${game.partnerId === 'privateeye' || game.opponents.includes('privateeye') ? 'The Private Eye caught you bluffing.' : 'They caught you bluffing.'} The card goes back: play a fair one.`,
         card: game.caughtLie.card,
         ledSuit: null,
@@ -604,10 +604,10 @@ export default function Game() {
     const stamp: CallStampInfo = { seat: ch.seat, card: ch.card, kind: 'caught', id: ch.id };
     if (next.challengeBonus.us > game.challengeBonus.us) {
       buzz('round');
-      setCallResult({ good: true, title: `Caught! ${callWho.short} had ${suitWord}.`, text: 'The card goes back and they play again.', card: ch.card, ledSuit: ch.ledSuit, points: '+10', stamp });
+      setCallResult({ good: true, title: `Caught! ${callWho.short} had ${suitWord}`, text: 'The card goes back and they play again.', card: ch.card, ledSuit: ch.ledSuit, points: '+10', stamp });
     } else {
       buzz('nope');
-      setCallResult({ good: false, title: `Honest! ${callWho.short} was out of ${suitWord}.`, text: 'No bluff. No more calls this deal.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
+      setCallResult({ good: false, title: `Honest! ${callWho.short} had no ${suitWord}`, text: 'No bluff. No more calls this deal.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
     }
     if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
     callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
