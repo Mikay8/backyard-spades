@@ -49,6 +49,10 @@ const AI_DELAY_MS = 450;
 // How long a table-talk yell stays up: long enough to read at a glance
 // without the next round playing under it for long.
 const TALK_MS = 2400;
+// How long the bluff verdict banner stays up before play resumes. The
+// caught-you banner gets longer: it has to land while you pick a fair card.
+const CALL_RESULT_MS = 2800;
+const CAUGHT_RESULT_MS = 4200;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** "7 of clubs", "Ace of spades" — a card in plain words. */
@@ -254,7 +258,7 @@ export default function Game() {
     const show = (text: string, good: boolean, card: Card | null = null, ledSuit: Suit | null = null) => {
       setCallResult({ good, title: text, text: '', card, ledSuit, points: good ? '+10' : '-10' });
       if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-      callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), CALL_RESULT_MS);
     };
     if (game.peCatch && game.peCatch.id !== lastPeCatchRef.current) {
       lastPeCatchRef.current = game.peCatch.id;
@@ -286,7 +290,7 @@ export default function Game() {
         points: '-10',
       });
       if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-      callResultTimerRef.current = setTimeout(() => setCallResult(null), 6000);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), CAUGHT_RESULT_MS);
     }
   }, [game, clearBannerTimer]);
 
@@ -610,7 +614,7 @@ export default function Game() {
       setCallResult({ good: false, title: `Honest! ${callWho.short} had no ${suitWord}`, text: 'No bluff. No more calls this deal.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
     }
     if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-    callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
+    callResultTimerRef.current = setTimeout(() => setCallResult(null), CALL_RESULT_MS);
     setGame(next);
   };
   const callBar = callOpen && ch && callWho ? (
