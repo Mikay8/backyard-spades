@@ -11,6 +11,7 @@ import { useColumnWidth, useLayout } from '../components/Scaled';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, Wordmark, coinsText } from '../components/ui';
+import { SCOUT_MIN_DEALS } from '../engine/scout';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
@@ -45,6 +46,7 @@ export default function Home() {
     if (loaded && !profile.welcomed) router.replace('/welcome');
   }, [loaded, profile.welcomed]);
   const firstRun = profile.gamesPlayed === 0;
+  const scoutReady = (profile.scout?.deals ?? 0) >= SCOUT_MIN_DEALS;
   const last = profile.lastGame;
   const picked = partnerById(profile.picked);
   // Hero band: the scene spans the full column width; the visible slice
@@ -157,8 +159,9 @@ export default function Home() {
       <BtnS label="Play a Shared Game" onPress={() => router.push('/challenge')} testID="shared-game-button" />
       <BtnS
         label="What the Table Has Noticed"
-        sub="Your dots, as the neighborhood reads you"
+        sub={scoutReady ? 'Your dots, as the neighborhood reads you' : 'Play a few games. The table is still getting to know you'}
         onPress={() => router.push('/scout')}
+        disabled={!scoutReady}
         testID="scout-button"
       />
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 24 }}>

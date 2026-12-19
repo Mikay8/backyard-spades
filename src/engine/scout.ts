@@ -25,6 +25,9 @@ export const EMPTY_SCOUT: ScoutProfile = { deals: 0, zeroPromises: 0, overpromis
 
 const DECAY = 0.85;
 
+/** Deals before the table has a good read on you. */
+export const SCOUT_MIN_DEALS = 8;
+
 export const updateScout = (prev: ScoutProfile, history: DealResult[], won = false): ScoutProfile => {
   const next: ScoutProfile = {
     deals: prev.deals * DECAY,
@@ -56,15 +59,15 @@ export interface ScoutReads {
 }
 
 export const scoutReads = (s: ScoutProfile): ScoutReads => ({
-  zeroLover: s.deals >= 8 && s.zeroPromises / s.deals >= 0.18,
-  overpromiser: s.deals >= 8 && s.overpromises / s.deals >= 0.45,
-  bagProne: s.deals >= 8 && s.bags / s.deals >= 1.1,
+  zeroLover: s.deals >= SCOUT_MIN_DEALS && s.zeroPromises / s.deals >= 0.18,
+  overpromiser: s.deals >= SCOUT_MIN_DEALS && s.overpromises / s.deals >= 0.45,
+  bagProne: s.deals >= SCOUT_MIN_DEALS && s.bags / s.deals >= 1.1,
 });
 
 /** Plain-language lines for the scout report card. Empty until the table
  *  has seen enough of you. */
 export const scoutLines = (s: ScoutProfile): string[] => {
-  if (s.deals < 8) return ['The table is still getting to know you. Play a few games and they will start forming opinions.'];
+  if (s.deals < SCOUT_MIN_DEALS) return ['The table is still getting to know you. Play a few games and they will start forming opinions.'];
   const r = scoutReads(s);
   const lines: string[] = [];
   if (r.zeroLover) lines.push('You go zero a lot. The table leads low to catch you at it.');
@@ -79,7 +82,7 @@ const dot = (v: number): number => Math.max(1, Math.min(5, Math.round(v)));
 /** Your personality dots, as the table reads them. Same six labels as the
  *  crew, derived from how you actually play. Null until enough deals. */
 export const scoutDots = (s: ScoutProfile): Stats | null => {
-  if (s.deals < 8) return null;
+  if (s.deals < SCOUT_MIN_DEALS) return null;
   const avgPromise = s.promiseTotal / s.deals;
   return {
     bidsBig: dot(1 + (avgPromise - 2) * 1.6),
