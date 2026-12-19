@@ -50,6 +50,8 @@ export interface DealResult {
   blindZeros: boolean[];
   /** Partner's own promise / rounds won this deal (for the result review line). */
   partnerPromise: number;
+  /** Your own promise this deal (for the scout report). */
+  playerPromise: number;
   partnerWon: number;
   /** Sparrow Man's Second Wind halved this deal's set penalty. */
   secondWind?: boolean;
@@ -190,6 +192,8 @@ export interface GameState {
   /** Chemistry level with this partner (0–3), fixed for the whole game.
    *  Drives the teamwork perks: signal leads, zero cover, steal restraint. */
   chemistryLevel: number;
+  /** Scout reads the Expert opponents play to (null below Expert: view-only). */
+  scoutReads: { zeroLover: boolean; overpromiser: boolean; bagProne: boolean } | null;
   /** Set when this game came from a shared-game code: the sender's result
    *  to beat, and the item locked onto the partner. Challenge games earn
    *  no rewards and one-use items stay in the Shed. */
@@ -229,6 +233,7 @@ export interface NewGameOptions {
   partnerSkill?: Difficulty;
   /** Chemistry level with this partner, 0–3 (default 0). */
   chemistryLevel?: number;
+  scoutReads?: { zeroLover: boolean; overpromiser: boolean; bagProne: boolean } | null;
   seed?: number;
   /** Deal number (varies the AI's chances from deal to deal). */
   dealNumber?: number;
@@ -328,6 +333,7 @@ export const applyClover = (state: GameState): GameState => {
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,
+    scoutReads: state.scoutReads,
     seed: state.seed,
     dealNumber: state.dealNumber,
     opponents: state.opponents,
@@ -520,6 +526,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     nickGiftUsed: false,
     crowdFavoriteThisDeal: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
+    scoutReads: opts.scoutReads ?? null,
     challenge: opts.challenge ?? null,
     cloverDeals: opts.cloverDeals ?? [],
   };
@@ -1122,6 +1129,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     partnerNeedsRounds:
       seat === PARTNER ? Math.max(0, (state.promises[PARTNER] ?? 0) - state.wonRounds[PARTNER]) : 0,
     signalSuit,
+    scout: seat !== PARTNER && seat !== YOU ? state.scoutReads ?? undefined : undefined,
   }, rand);
   // Record partner quirk stats before the play mutates state.
   const before = state;
@@ -1188,6 +1196,7 @@ const finishDeal = (state: GameState): GameState => {
     seatWon: [...state.wonRounds],
     blindZeros: [...state.blindZeros],
     partnerPromise: state.promises[PARTNER] ?? 0,
+    playerPromise: state.promises[YOU] ?? 0,
     partnerWon: state.wonRounds[PARTNER],
   };
   // Second Wind (Sparrow Man's skill): once a game, when your team is set,
@@ -1270,6 +1279,7 @@ export const nextDeal = (state: GameState): GameState => {
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,
+    scoutReads: state.scoutReads,
     seed: state.seed,
     dealNumber: state.dealNumber + 1,
     opponents: state.opponents,

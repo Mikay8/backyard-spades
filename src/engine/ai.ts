@@ -141,6 +141,9 @@ export interface AiContext {
   };
   /** Suit the human showed strength in (won a round with a King/Ace). */
   signalSuit?: Suit | null;
+  /** Expert opponents only: what the table has noticed about the human.
+   *  Somewhat influences play; never overrides the hard rules. */
+  scout?: { zeroLover: boolean; overpromiser: boolean; bagProne: boolean };
 }
 
 /** Suits each seat has shown out of (didn't follow when it was led). */
@@ -454,7 +457,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Hard+: set pressure. Win this round if we can: trump in, overtake,
   // whatever it takes. Setting the other team beats saving a card.
   // Expert smells the set one round earlier.
-  const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + (skill === 'expert' ? 3 : 0);
+  const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + (skill === 'expert' ? 3 : 0) + (ctx.scout?.overpromiser ? 1 : 0);
   const mustWinOut = (ctx.teamNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.teamNeeds ?? 0);
   if ((setThreat || mustWinOut) && lowestWin && !partnerWinning) return lowestWin; // hard rule: set hunt / must win out
 
@@ -462,7 +465,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // the highest card that still loses so they keep collecting extras.
   // Only when our own team no longer needs rounds: feeding while short
   // hands away rounds worth 10 points each.
-  if (skill === 'expert' && ctx.enemyMadePromise && !partnerWinning && (ctx.teamNeeds ?? 0) <= 0) {
+  if (skill === 'expert' && (ctx.enemyMadePromise || (ctx.scout?.bagProne && (ctx.enemyNeeds ?? 99) <= 1)) && !partnerWinning && (ctx.teamNeeds ?? 0) <= 0) {
     return loses.length > 0 ? highest(loses) : lowest(legal);
   }
 
