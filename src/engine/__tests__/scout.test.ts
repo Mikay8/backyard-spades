@@ -1,4 +1,4 @@
-import { EMPTY_SCOUT, scoutLines, scoutReads, updateScout } from '../scout';
+import { EMPTY_SCOUT, scoutDots, scoutLines, scoutReads, updateScout } from '../scout';
 import type { DealResult } from '../game';
 
 const deal = (over: Partial<DealResult>): DealResult =>
@@ -29,6 +29,24 @@ describe('scout report', () => {
     expect(r.overpromiser).toBe(true);
     expect(r.bagProne).toBe(true);
     expect(scoutLines(s).length).toBe(3);
+  });
+
+  it('dots: a bold zero lover reads high Daredevil, low Precise', () => {
+    expect(scoutDots(EMPTY_SCOUT)).toBeNull();
+    let s = EMPTY_SCOUT;
+    for (let i = 0; i < 9; i++) {
+      s = updateScout(s, [
+        deal({ playerPromise: 0, usExtras: 2 }),
+        deal({ playerPromise: 5, seatWon: [2, 4, 3, 4], usExtras: 2, usWon: 5 }),
+      ], true);
+    }
+    const dots = scoutDots(s)!;
+    expect(dots.lovesZero).toBeGreaterThanOrEqual(4);
+    expect(dots.avoidsExtras).toBeLessThanOrEqual(2);
+    for (const v of Object.values(dots)) {
+      expect(v).toBeGreaterThanOrEqual(1);
+      expect(v).toBeLessThanOrEqual(5);
+    }
   });
 
   it('decays: old habits fade when play changes', () => {

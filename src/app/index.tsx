@@ -155,6 +155,12 @@ export default function Home() {
         />
       </View>
       <BtnS label="Play a Shared Game" onPress={() => router.push('/challenge')} testID="shared-game-button" />
+      <BtnS
+        label="What the Table Has Noticed"
+        sub="Your dots, as the neighborhood reads you"
+        onPress={() => router.push('/scout')}
+        testID="scout-button"
+      />
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', columnGap: 24 }}>
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />
         {!firstRun ? <LinkBtn label="Tutorial" onPress={() => router.push('/tutorial')} /> : null}
