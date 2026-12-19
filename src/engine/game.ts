@@ -252,6 +252,12 @@ const dealHands = (seed: number, deal: number, fixedHands?: Card[][]): Card[][] 
   return [0, 1, 2, 3].map((seat) => sortHand(deck.slice(seat * 13, seat * 13 + 13)));
 };
 
+/** Opponents play one brain tier above the table (capped at Expert):
+ *  partner scales with difficulty, opponents scale past it. Their edge
+ *  is deeper reads and pair coordination, never a weaker partner. */
+export const opponentSkillFor = (difficulty: Difficulty): Difficulty =>
+  difficulty === 'easy' ? 'easy' : difficulty === 'normal' ? 'hard' : 'expert';
+
 /** An opponent's promise for a hand (same seeded choice the deal start makes). */
 const opponentPromise = (
   hand: Card[],
@@ -263,9 +269,9 @@ const opponentPromise = (
 ): number =>
   choosePromise(
     hand,
-    opponentPlayer(difficulty, castById(opponents[seat === LEFT ? 0 : 1]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[seat === LEFT ? 0 : 1]).stats),
     makeRand(seed + deal * 1009 + seat * 97 + 7),
-    { promiseUp: difficulty === 'expert' },
+    { promiseUp: difficulty === 'hard' || difficulty === 'expert' },
   );
 
 /** How strong a hand is: the expected number of rounds it wins (spades
@@ -401,7 +407,10 @@ export const createGame = (opts: NewGameOptions): GameState => {
   // AI promises are made at deal start (partner + both opponents).
   const difficulty = opts.difficulty ?? 'normal';
   const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
-  const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
+  // Partners play at the table's level (never below Normal): difficulty
+  // sharpens both sides, and the opponents' edge is pair coordination,
+  // bluffing, and deeper reads, not a weaker partner.
+  const partnerSkill = opts.partnerSkill ?? (difficulty === 'easy' ? 'normal' : difficulty);
   const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
   const blindZeros = [false, false, false, false];
@@ -418,18 +427,18 @@ export const createGame = (opts: NewGameOptions): GameState => {
   };
   promises[LEFT] = aiPromiseFor(
     LEFT,
-    opponentPlayer(difficulty, castById(opponents[0]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[0]).stats),
     () => {
       const own = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
       return opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
     },
   );
-  promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill }, () =>
-    choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill }, promiseRand(PARTNER)),
+  promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill, noBoost: true }, () =>
+    choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill, noBoost: true }, promiseRand(PARTNER)),
   );
   promises[RIGHT] = aiPromiseFor(
     RIGHT,
-    opponentPlayer(difficulty, castById(opponents[1]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[1]).stats),
     () => {
       const own = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
       // Hard+: the second opponent promises as a team. Cover a partner's
@@ -844,8 +853,8 @@ export const playAiTurn = (state: GameState): GameState => {
   if (state.phase !== 'play' || seat === YOU) return state;
   const player: AiPlayer =
     seat === PARTNER
-      ? { traits: state.partnerTraits, skill: state.partnerSkill }
-      : opponentPlayer(state.difficulty, castById(state.opponents[seat === LEFT ? 0 : 1]).stats);
+      ? { traits: state.partnerTraits, skill: state.partnerSkill, noBoost: true }
+      : opponentPlayer(opponentSkillFor(state.difficulty), castById(state.opponents[seat === LEFT ? 0 : 1]).stats);
   return playSeatWithAi(state, seat, player);
 };
 
