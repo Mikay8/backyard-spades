@@ -1228,7 +1228,7 @@ export default function Game() {
             {!hideGuides && profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
               game.spadesBroken ? (
-                <PopIn key={`open-${game.dealNumber}`} delay={spadeStamp ? 1100 : 0} reducedMotion={settings.reducedMotion}>
+                <PopIn key={`open-${game.dealNumber}-${spadeStamp ? 'stamp' : ''}`} delay={spadeStamp ? 1100 : 0} reducedMotion={settings.reducedMotion}>
                   <Pill label="Spades are open now" open />
                 </PopIn>
               ) : (
