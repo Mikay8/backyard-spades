@@ -265,7 +265,7 @@ const dealHands = (seed: number, deal: number, fixedHands?: Card[][]): Card[][] 
  *  partner scales with difficulty, opponents scale past it. Their edge
  *  is deeper reads and pair coordination, never a weaker partner. */
 export const opponentSkillFor = (difficulty: Difficulty): Difficulty =>
-  difficulty === 'easy' ? 'easy' : difficulty === 'normal' ? 'hard' : 'expert';
+  difficulty === 'hard' || difficulty === 'expert' ? 'expert' : difficulty;
 
 /** An opponent's promise for a hand (same seeded choice the deal start makes). */
 const opponentPromise = (
@@ -421,7 +421,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
   // Partners play at the table's level (never below Normal): difficulty
   // sharpens both sides, and the opponents' edge is pair coordination,
   // bluffing, and deeper reads, not a weaker partner.
-  const partnerSkill = opts.partnerSkill ?? (difficulty === 'easy' ? 'normal' : difficulty);
+  const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
   const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
   const blindZeros = [false, false, false, false];
@@ -444,8 +444,8 @@ export const createGame = (opts: NewGameOptions): GameState => {
       return opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
     },
   );
-  promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill, noBoost: true }, () =>
-    choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill, noBoost: true }, promiseRand(PARTNER)),
+  promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill }, () =>
+    choosePromise(hands[PARTNER], { traits: partnerTraits, skill: partnerSkill }, promiseRand(PARTNER)),
   );
   promises[RIGHT] = aiPromiseFor(
     RIGHT,
@@ -887,7 +887,7 @@ export const playAiTurn = (state: GameState): GameState => {
   if (state.phase !== 'play' || seat === YOU) return state;
   const player: AiPlayer =
     seat === PARTNER
-      ? { traits: state.partnerTraits, skill: state.partnerSkill, noBoost: true }
+      ? { traits: state.partnerTraits, skill: state.partnerSkill }
       : opponentPlayer(opponentSkillFor(state.difficulty), castById(state.opponents[seat === LEFT ? 0 : 1]).stats);
   return playSeatWithAi(state, seat, player);
 };

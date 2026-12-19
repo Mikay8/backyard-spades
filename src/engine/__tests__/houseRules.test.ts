@@ -296,13 +296,12 @@ describe('AI extras urgency reads the house rule', () => {
     expect(choice.card.rank).toBe(14);
   });
 
-  it('extras ducking is a hard rule under standard and double; off means keep winning', () => {
+  it('extras double: the same seat ducks on a roll standard rules would not', () => {
+    // Standard urgency for Precise 1 is 0; double adds 0.35, so 0.2 ducks.
     const standard = chooseCard(lowPrecise, ctx({ extrasMode: 'standard' }), () => 0.2);
-    expect(standard.card.rank).toBe(3);
+    expect(standard.card.rank).toBe(14);
     const doubled = chooseCard(lowPrecise, ctx({ extrasMode: 'double' }), () => 0.2);
     expect(doubled.card.rank).toBe(3);
-    const off = chooseCard(lowPrecise, ctx({ extrasMode: 'off' }), () => 0.2);
-    expect(off.card.rank).toBe(14);
   });
 });
 
@@ -357,7 +356,6 @@ describe('blind-zero table talk', () => {
       seatWon: [5, 3, 0, 3],
       blindZeros: [false, false, true, false],
       partnerPromise: 0,
-      playerPromise: 3,
       partnerWon: 0,
     };
     expect(g.rules.blindGoZero).toBe(true);

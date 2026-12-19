@@ -24,9 +24,6 @@ export type Rand = () => number;
 export interface AiPlayer {
   traits: Stats;
   skill: Skill;
-  /** Partner seat: plays at table level without the Expert trait boost
-   *  opponents get. The opponents' edge is execution, not a weak partner. */
-  noBoost?: boolean;
 }
 
 /** Opponents' personality: middle-of-the-road, never undercut their partner. */
@@ -38,7 +35,7 @@ const BALANCED_EASY: Stats = { ...BALANCED, wontSteal: 3 };
 export const opponentPlayer = (skill: Skill, traits?: Stats | null): AiPlayer => {
   const base = traits ?? (skill === 'easy' ? BALANCED_EASY : BALANCED);
   // Expert opponents execute one dot sharper still (resolve adds its own
-  // boost): pair coordination made visible as execution, not partner drag.
+  // boost): pair coordination made visible as execution.
   if (skill !== 'expert') return { traits: base, skill };
   const up = (n: number) => Math.min(5, n + 1);
   return {
@@ -53,7 +50,7 @@ const resolve = (who: AiPlayer | string): AiPlayer => {
     // Expert seats play every trait one dot stronger (capped at 5): the
     // same personality, executed at a higher level. Measured: heuristic
     // gates alone left Expert winning the same rounds as Hard.
-    if (who.skill === 'expert' && !who.noBoost) {
+    if (who.skill === 'expert') {
       const t = who.traits;
       const up = (n: number) => Math.min(5, n + 1);
       return {
@@ -141,8 +138,7 @@ export interface AiContext {
   };
   /** Suit the human showed strength in (won a round with a King/Ace). */
   signalSuit?: Suit | null;
-  /** Expert opponents only: what the table has noticed about the human.
-   *  Somewhat influences play; never overrides the hard rules. */
+  /** Expert opponents only: what the table has noticed about the human. */
   scout?: import('./scout').ScoutReads;
 }
 
@@ -331,7 +327,7 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   // rounds left (or we must win out): cash winners now.
   const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + 1;
   const mustWinOut = (ctx.teamNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.teamNeeds ?? 0);
-  if (setThreat || mustWinOut) { // hard rule: cash winners under set pressure
+  if (smart && (setThreat || mustWinOut)) {
     const bosses = legal.filter((c) => isBoss(c, ctx.hand, played));
     return bosses.length > 0 ? highest(bosses) : highest(legal);
   }
@@ -370,11 +366,11 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   }
   // Team already made its promise and this seat avoids extras: lead low.
   // Expert seats always lead low once their promise is made.
-  if (ctx.teamMadePromise && ctx.extrasMode !== 'off') return lowest(legal); // hard rule: promise made, lead low
+  if (ctx.teamMadePromise && (skill === 'expert' || chance(extrasUrgency(traits, ctx.extrasMode), rand))) return lowest(legal);
 
   // In Sync: your partner is going zero — lead a sure winner yourself so
   // they can duck under it instead of being forced to take the round.
-  if (ctx.partnerGoingZero) { // hard rule: lead a winner partner can duck under
+  if ((ctx.chemistryLevel ?? 0) >= 2 && ctx.partnerGoingZero) {
     const bosses = side.filter((c) => isBoss(c, ctx.hand, played));
     return bosses.length > 0 ? highest(bosses) : highest(side);
   }
@@ -398,11 +394,11 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
     if (safe.length > 0 && safe.length < side.length) return lowest(safe);
   }
 
-  // Hard rule: cash a sure winner early while the team needs rounds,
-  // before it gets trumped. Personality only picks among bosses.
-  if ((ctx.teamNeeds ?? 0) > 0) {
+  // Hard+: cash a sure winner first.
+  if (smart) {
     const bosses = side.filter((c) => isBoss(c, ctx.hand, played));
-    if (bosses.length > 0) return highest(bosses);
+    // Hard cashes them often (more with Leads Strong); Expert always does.
+    if (bosses.length > 0 && (skill === 'expert' || chance(0.5 + u(traits.leadsStrong) / 2, rand))) return highest(bosses);
   }
   // Getting Along: lead low in the suit your partner signalled strength
   // in, so they can win it with the big card they showed you.
@@ -443,7 +439,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Hard+ (or In Sync chemistry): partner went zero and is winning this
   // round — take it off them.
-  if (ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin; // hard rule: cover partner's go-zero
+  if ((smart || (ctx.chemistryLevel ?? 0) >= 2) && ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin;
 
   // Hard+: a go-zero opponent is winning this round — leave it with them.
   if (smart && ctx.currentWinnerSeat !== null && ctx.zeroTargets?.includes(ctx.currentWinnerSeat)) {
@@ -452,14 +448,14 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Hard+: no waste. Partner is winning with a sure winner: never trump
   // or overtake it, whatever the traits say.
-  if (partnerWinning && isBoss(ctx.plays[winnerIndex(ctx.plays)].card, ctx.hand, played)) return discard; // hard rule: never overtake partner's boss
+  if (smart && partnerWinning && isBoss(ctx.plays[winnerIndex(ctx.plays)].card, ctx.hand, played)) return discard;
 
   // Hard+: set pressure. Win this round if we can: trump in, overtake,
   // whatever it takes. Setting the other team beats saving a card.
   // Expert smells the set one round earlier.
   const setThreat = (ctx.enemyNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.enemyNeeds ?? 0) + (skill === 'expert' ? 3 : 0) + (ctx.scout?.overpromiser ? 1 : 0);
   const mustWinOut = (ctx.teamNeeds ?? 0) > 0 && ctx.roundsLeft <= (ctx.teamNeeds ?? 0);
-  if ((setThreat || mustWinOut) && lowestWin && !partnerWinning) return lowestWin; // hard rule: set hunt / must win out
+  if (smart && (setThreat || mustWinOut) && lowestWin && !partnerWinning) return lowestWin;
 
   // Expert: the other team made its promise. Feed them rounds: duck with
   // the highest card that still loses so they keep collecting extras.
@@ -472,7 +468,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Avoids Extras: team promise made → duck (harder when extras cost double).
   // Expert seats always duck once their promise is made (set pressure above
   // still wins rounds when a set is on the table).
-  if (ctx.teamMadePromise && ctx.extrasMode !== 'off') return discard; // hard rule: promise made, duck extras
+  if (ctx.teamMadePromise && (skill === 'expert' || chance(extrasUrgency(traits, ctx.extrasMode), rand))) return discard;
 
   // Expert contests rounds: second to play, win with the cheapest winner
   // even when it can still be beaten. Measured: ducking beatable winners
@@ -512,12 +508,12 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   if (!hasLed && lowestWin.suit === 'S' && ledSuit !== 'S') {
     // Expert always trumps while the team needs rounds: measured, holding
     // the spade back conceded more rounds than it saved.
-    const trump = (ctx.teamNeeds ?? 0) > 0 || skill === 'expert' || chance(1 - 0.8 * u(traits.savesSpades), rand) || last; // hard rule: team needs rounds, cut
+    const trump = skill === 'expert' || chance(1 - 0.8 * u(traits.savesSpades), rand) || (smart && last);
     return trump ? lowestWin : discard;
   }
 
   // Hard+: second to play, can't win for sure → keep the big card for later.
-  if (ctx.plays.length === 1 && !isBoss(lowestWin, ctx.hand, played) && loses.length > 0 ) return lowest(loses); // second hand low
+  if (smart && ctx.plays.length === 1 && !isBoss(lowestWin, ctx.hand, played) && loses.length > 0) return lowest(loses);
 
   // Expert pair play: partner already played low this round (ducked or
   // signalled weakness) and is not winning → take the round for the team
@@ -535,7 +531,7 @@ export const chooseCard = (who: AiPlayer | string, ctx: AiContext, randIn: Rand 
   // Expert seats play the same strong line every time: no coin-flip
   // mistakes. The median stream makes every trait chance resolve the
   // same way, so Expert is deterministic.
-  const rand: Rand = p.skill === 'expert' && !p.noBoost ? MEDIAN : randIn; // opponents deterministic, partner human-varied
+  const rand: Rand = p.skill === 'expert' ? MEDIAN : randIn;
   const legal = legalCards(ctx.hand, ctx.ledSuit, ctx.spadesBroken, ctx.leadAnytime ?? false);
   const leading = ctx.ledSuit === null || ctx.plays.length === 0;
   let card: Card;
