@@ -724,7 +724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           [g.partnerId]: { played: withPartner.played + 1, won: withPartner.won + (won ? 1 : 0) },
         },
         partnerStats: { ...p.partnerStats, [g.partnerId]: nextStats },
-        scout: updateScout(p.scout ?? EMPTY_SCOUT, g.dealHistory, won),
+        scout: updateScout(p.scout ?? EMPTY_SCOUT, g.dealHistory, won, g.bluffStats),
         lastGame: {
           partnerId: g.partnerId,
           won,

@@ -65,7 +65,7 @@ export interface PartnerDef {
   portrait: string;
   /** Quirk icon file stem (i- prefix). */
   icon: string;
-  /** Legacy tier, kept for saves/tests. Partners play at the table's level. */
+  /** How well they play the cards. Pricier partners play better. */
   skill: Difficulty;
 }
 
@@ -79,7 +79,7 @@ export const PARTNERS: PartnerDef[] = [
     clue: 'He watches the old laboratory at night',
     goodWith: 'Good with you if you want spades out early and the table opened up.',
     watchOut: 'Watch out: Milo burns spades you might have needed later.',
-    stats: { bidsBig: 3, savesSpades: 1, wontSteal: 2, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
+    stats: { bidsBig: 2, savesSpades: 1, wontSteal: 2, avoidsExtras: 2, lovesZero: 2, leadsStrong: 3 },
     unlockRank: 0,
     price: 0,
     portrait: 'milo',
@@ -96,7 +96,7 @@ export const PARTNERS: PartnerDef[] = [
     clue: 'It got loud when the laboratory showed up',
     goodWith: "Good with you if you want a partner who always has your back — he covers your zero, even half asleep.",
     watchOut: "Watch out: he won't take a round off you, even when he should.",
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 3 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 4, lovesZero: 1, leadsStrong: 3 },
     // Joins for free once you reach rank 2 (no purchase).
     unlockRank: 2,
     price: 0,
@@ -115,7 +115,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Right on the Nose', text: 'Make your promise exactly, not one round more or less, and Bronco digs up 5 bonus points for your team. Becky counts twice; Bronco checks her work.', short: 'Make your promise exactly for 5 bonus points.' },
     goodWith: 'Good with you if you want a safe, steady game — she never wastes a spade, and Bronco guards the rest.',
     watchOut: 'Watch out: slow, safe, never flashy — and Bronco bites. No big swings.',
-    stats: { bidsBig: 2, savesSpades: 4, wontSteal: 4, avoidsExtras: 5, lovesZero: 2, leadsStrong: 3 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 5, lovesZero: 2, leadsStrong: 5 },
     unlockRank: 3,
     price: 25,
     portrait: 'becky',
@@ -133,7 +133,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Second Wind', text: 'Once a game, when your team misses its promise, he catches you: the set penalty is cut in half, up to 20 points.', short: 'Once a game, he cuts your set penalty in half (up to 20 points).' },
     goodWith: 'Good with you if you promise big and want cover plus pressure.',
     watchOut: 'Watch out: his strong leads can cost you extras.',
-    stats: { bidsBig: 4, savesSpades: 2, wontSteal: 5, avoidsExtras: 2, lovesZero: 3, leadsStrong: 4 },
+    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 5, avoidsExtras: 3, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 4,
     price: 40,
     portrait: 'sparrowman',
@@ -151,7 +151,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'The Tell', text: 'Nobody bluffs past the Private Eye for long. On Hard and Expert, he catches opponents who cut or dump while holding the led suit, and proves it later if they play that suit. He watches you too: bluff while he is at the table and the other side catches you more often, unless he is your partner, when he mostly looks away. He cannot read The Monster.', short: 'Catches bluffs on Hard and Expert, and proves them later.' },
     goodWith: 'Good with you if you like huge swing games — he will go zero when he can.',
     watchOut: 'Watch out: terrible if you just want a safe win.',
-    stats: { bidsBig: 3, savesSpades: 4, wontSteal: 2, avoidsExtras: 2, lovesZero: 5, leadsStrong: 4 },
+    stats: { bidsBig: 4, savesSpades: 5, wontSteal: 3, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
     unlockRank: 5,
     price: 60,
     portrait: 'privateeye',
@@ -169,7 +169,7 @@ export const PARTNERS: PartnerDef[] = [
     goodWith: 'Good with you if you play nice — he’s generous, patient, and somehow always knows what’s in your hand.',
     watchOut: 'Watch out: he plays it safe and almost never goes for zero. Too much of a team player to gamble.',
     // Patient, precise, generous; rarely daring.
-    stats: { bidsBig: 2, savesSpades: 4, wontSteal: 5, avoidsExtras: 4, lovesZero: 2, leadsStrong: 3 },
+    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 5, avoidsExtras: 5, lovesZero: 3, leadsStrong: 5 },
     unlockRank: 8,
     price: 60,
     portrait: 'nick',
@@ -187,7 +187,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Crowd Favorite', text: 'The crowd loves a title match. The first round he wins with a spade each deal scores 5 bonus points for your team.', short: 'His first spade win each deal scores 5 bonus points.' },
     goodWith: 'Good with you if your hand is strong — he leads strong and plays bold.',
     watchOut: 'Watch out: he promises 4 on a 3 hand, and sometimes takes a round you had covered.',
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 3, avoidsExtras: 3, lovesZero: 3, leadsStrong: 4 },
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 4, leadsStrong: 4 },
     unlockRank: 10,
     price: 120,
     portrait: 'luchador',
@@ -205,7 +205,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: 'Bad Luck', text: 'Little Kay has terrible luck: her good cards keep wandering off. When her hand is close to a go-zero hand, the card that would spoil it ends up across the table, and a low card comes back. Perfect for going zero. She also cheats: once a deal she may cut in while holding the led suit to steal a round, or to cover your go-zero. If the other side catches her, the card comes back and your team loses 10 points.', short: 'Her good cards wander off. She also cheats, and sometimes gets caught.' },
     goodWith: 'Good with you if you like high-risk games: when her bad luck strikes, she goes zero and you promise big to cover the team.',
     watchOut: 'Watch out: the most stubborn partner. When she is not going zero, she promises big and means it.',
-    stats: { bidsBig: 4, savesSpades: 3, wontSteal: 4, avoidsExtras: 2, lovesZero: 5, leadsStrong: 2 },
+    stats: { bidsBig: 5, savesSpades: 4, wontSteal: 5, avoidsExtras: 3, lovesZero: 5, leadsStrong: 4 },
     unlockRank: 15,
     price: 120,
     portrait: 'kay',
@@ -223,7 +223,7 @@ export const PARTNERS: PartnerDef[] = [
     specialSkill: { name: "Old Pro's Poise", text: 'Nothing rattles Ms. Cheryl. Once a game, when your team misses its promise, she steadies the table: the set penalty drops by 30 points. Once a game, the Old Pro also bends a rule: she cuts in while holding the led suit to steal a round, or to cover your go-zero. She almost never gets caught.', short: 'Once a game she softens a set by 30 points, and bends one rule.' },
     goodWith: 'Good with you if you want a top partner at the table — she reads the whole game, and sighs about it.',
     watchOut: "Watch out: she's pricey, loves going zero, and won't ever tell you 'good job.'",
-    stats: { bidsBig: 3, savesSpades: 3, wontSteal: 4, avoidsExtras: 3, lovesZero: 5, leadsStrong: 2 },
+    stats: { bidsBig: 4, savesSpades: 4, wontSteal: 4, avoidsExtras: 4, lovesZero: 5, leadsStrong: 5 },
     unlockRank: 20,
     price: 200,
     portrait: 'cheryl',

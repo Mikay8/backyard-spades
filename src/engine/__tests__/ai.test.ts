@@ -82,10 +82,10 @@ describe('play — each dot is a chance', () => {
     const b = rate(3000, (rand) => stealsFrom(withStache, rand));
     expect(a).toBeGreaterThan(b + 0.15); // 75% → 50%
   });
-  it('everyone ducks once the team promise is made (hard rule, any Precise dots)', () => {
+  it('Avoids Extras 5 ducks once the team promise is made', () => {
     const ctx = baseCtx({ hand: hand('AH', '2H'), ledSuit: 'H', plays: [{ seat: 1, card: parseCard('KH') }], currentWinnerSeat: 1, teamMadePromise: true });
     expect(chooseCard(traits({ avoidsExtras: 5 }), ctx, always).card).toEqual(parseCard('2H'));
-    expect(chooseCard(traits({ avoidsExtras: 1 }), ctx, always).card).toEqual(parseCard('2H'));
+    expect(chooseCard(traits({ avoidsExtras: 1 }), ctx, always).card).toEqual(parseCard('AH'));
   });
   it('Saves Spades 1 leads spades as soon as they are open; 5 never does', () => {
     const ctx = baseCtx({ hand: hand('AS', 'KH', '2C'), spadesBroken: true });
@@ -129,11 +129,11 @@ describe('opponent skill', () => {
     expect(chooseCard(opponentPlayer('expert'), ctx).card).toEqual(parseCard('4H'));
     expect(chooseCard(opponentPlayer('normal'), ctx).card).toEqual(parseCard('AH'));
   });
-  it('everyone plays second-hand low when its winner is not a sure thing', () => {
+  it('Hard plays second-hand low when its winner is not a sure thing', () => {
     // 5♥ led; I hold Q♥ (not the boss — A/K unseen) and 2♥.
     const ctx = baseCtx({ mySeat: 1, partnerSeat: 3, hand: hand('QH', '2H'), ledSuit: 'H', plays: [{ seat: 0, card: parseCard('5H') }], currentWinnerSeat: 0, played: [parseCard('5H')] });
     expect(chooseCard(opponentPlayer('hard'), ctx).card).toEqual(parseCard('2H'));
-    expect(chooseCard(opponentPlayer('normal'), ctx).card).toEqual(parseCard('2H'));
+    expect(chooseCard(opponentPlayer('normal'), ctx).card).toEqual(parseCard('QH'));
   });
   it('Hard cashes a sure winner (a boss card) when leading', () => {
     // A♥ and K♥ already played, so my Q♥ is the highest heart left.
@@ -161,11 +161,11 @@ describe('chemistry perks', () => {
     const comfortable = { ...coveredCtx, chemistryLevel: 2, partnerNeedsRounds: 2, roundsLeft: 10 };
     expect(chooseCard(traits({ wontSteal: 1 }), comfortable, never).stole).toBe(false);
   });
-  it('partner always covers your go-zero, chemistry or not (hard rule)', () => {
+  it('In Sync: partner covers your go-zero at Normal skill (Hard+ behaviour)', () => {
     const ctx = { ...coveredCtx, chemistryLevel: 2, partnerGoingZero: true };
     expect(chooseCard(traits({ wontSteal: 5 }), ctx, never).card).toEqual(parseCard('AH'));
     const noChem = { ...coveredCtx, chemistryLevel: 0, partnerGoingZero: true };
-    expect(chooseCard(traits({ wontSteal: 5 }), noChem, never).card).toEqual(parseCard('AH'));
+    expect(chooseCard(traits({ wontSteal: 5 }), noChem, never).card).toEqual(parseCard('2H'));
   });
   it('Getting Along: partner leads low in the suit you signalled', () => {
     const lead = baseCtx({ hand: hand('KD', '9D', '2C', '5H'), chemistryLevel: 1, signalSuit: 'D' as const });

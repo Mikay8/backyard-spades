@@ -7,11 +7,11 @@ import { PanResponder, ScrollView, View } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { ItemChips, LockBadge, MysteryRequirement, UnlockRequirements, partnerButtonLabel } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
-import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
+import { Avatar, Bar, BtnP, Divider, Frame, Header, Hearts, Note, Panel, PlayingLevelChip, Screen, T, statDots, ItemIcon, usePalette } from '../components/ui';
 import { useLayout } from '../components/Scaled';
 import { CHEMISTRY_LEVELS, EMPTY_PARTNER_STATS, chemistryLevelName, nextChemistryLevel } from '../constants/chemistry';
 import { effectiveStats, itemById, partnerFirstName } from '../constants/items';
-import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, type PartnerDef } from '../constants/partners';
+import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
 import { COLORS } from '../constants/theme';
 
@@ -207,6 +207,10 @@ export default function PartnerDetail() {
       <T size={14} style={{ opacity: 0.85 }}>
         {p.role}
       </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+        <T size={13}>Playing level:</T>
+        <PlayingLevelChip level={playingLevelLabel(p)} />
+      </View>
       {!owned ? (
         <View style={{ marginTop: 10 }}>
           <UnlockRequirements p={p} rank={rank} coins={profile.coins} xp={profile.xp} />
