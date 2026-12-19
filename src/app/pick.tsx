@@ -412,11 +412,9 @@ export default function Pick() {
               style={{ backgroundColor: COLORS.sun, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10 }}
             >
               <T size={12} center>
-                {picked.name} plays at {playingLevelLabel(picked)} level. On {difficultyDef(level).name} they will be
-                outmatched. That is the challenge
                 {sharper
-                  ? `, or bring ${sharper.name}, who plays at ${playingLevelLabel(sharper)} level.`
-                  : ', and sharper partners unlock as you rank up.'}
+                  ? `${picked.name} plays ${playingLevelLabel(picked)}. ${sharper.name} plays ${playingLevelLabel(sharper)}.`
+                  : `${picked.name} plays ${playingLevelLabel(picked)}. ${difficultyDef(level).name} will outmatch them.`}
               </T>
             </View>
           ) : null}
