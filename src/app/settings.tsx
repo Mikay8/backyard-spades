@@ -10,6 +10,7 @@ import { BtnP, BtnS, Coin, Header, Screen, Sheet, T, Toast, Toggle, usePalette }
 import { DevRankSection } from '../components/DevRankSection';
 import { COLORS, FONT } from '../constants/theme';
 import { DIFFICULTIES, effectiveDifficulty, isBelow, minDifficultyForRank, difficultyDef } from '../constants/difficulty';
+import { SCOUT_MIN_DEALS } from '../engine/scout';
 import { type ExtrasMode } from '../constants/houseRules';
 import { SURVEY_REWARD_COINS, surveyCompleted, surveyRewardAvailable } from '../constants/survey';
 import {
@@ -227,9 +228,10 @@ const Volume: React.FC<{ t: string; value: number; onChange: (v: number) => void
 
 /** Difficulty: your rank sets the minimum; pick harder for bigger win Coins. */
 const DifficultyPicker: React.FC<{ onGameChange: (patch: Partial<AppSettings>) => void }> = ({ onGameChange }) => {
-  const { settings, rank } = useApp();
+  const { settings, rank, profile } = useApp();
   const pal = usePalette();
   const floor = minDifficultyForRank(rank);
+  const scoutReady = (profile.scout?.deals ?? 0) >= SCOUT_MIN_DEALS;
   const current = effectiveDifficulty(settings.difficulty, rank);
   return (
     <View style={{ paddingVertical: 8, borderTopWidth: 2, borderColor: COLORS.line, gap: 8 }}>
@@ -287,6 +289,11 @@ const DifficultyPicker: React.FC<{ onGameChange: (patch: Partial<AppSettings>) =
           </Pressable>
         );
       })}
+      {current === 'expert' && !scoutReady ? (
+        <T size={12} testID="expert-scout-note">
+          The table is still getting to know you. Give it a few games and it will start playing to your habits.
+        </T>
+      ) : null}
       <T size={12}>Coins and XP shown are for a win. A loss pays 5 Coins and less XP.</T>
       <Toggle
         label="Bluffing on Hard and Expert"

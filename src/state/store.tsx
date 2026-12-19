@@ -67,6 +67,7 @@ import { flushSuggestionQueue } from '../services/suggestionSubmit';
 import { claimShareReward, shareRewardDay, type ShareOutcome } from '../services/shareResult';
 import { requestStoreReview, reviewPromptDecision } from '../services/reviewPrompt';
 import { createGame, type DealResult, type GameState } from '../engine/game';
+import { EMPTY_SCOUT, scoutReads, updateScout, type ScoutProfile } from '../engine/scout';
 import { createChallengeGame, type ChallengeData } from '../engine/challenge';
 
 const PROFILE_KEY = 'backyard:profile-v1';
@@ -133,6 +134,8 @@ export interface Profile {
    *  result screen, or the platform was unavailable). Retried after the
    *  next finished game. */
   reviewPending: boolean;
+  /** What the neighborhood has noticed about your play (on-device only). */
+  scout: ScoutProfile;
 }
 
 export const EMPTY_PROFILE: Profile = {
@@ -163,6 +166,7 @@ export const EMPTY_PROFILE: Profile = {
   lastShareRewardDate: null,
   reviewPrompted: false,
   reviewPending: false,
+  scout: EMPTY_SCOUT,
 };
 
 /** On the Railway development website only, every partner is owned from
@@ -499,6 +503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           picked: p.picked && owned.includes(p.picked) ? p.picked : PARTNERS[0].id,
           favourite: p.favourite && owned.includes(p.favourite) ? p.favourite : null,
           // Players from before the welcome screen existed skip it.
+          scout: p.scout ?? EMPTY_SCOUT,
           welcomed: p.welcomed ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
           // Anyone with history is not a new player: no intro popup.
           seenPickIntro: p.seenPickIntro ?? ((p.gamesPlayed ?? 0) > 0 || !!p.tutorialDone || !!p.lastGame),
@@ -582,6 +587,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // The partner plays from their dots, including any equipped item's boost.
           partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
           chemistryLevel: chemistryLevel(chem),
+          // Scout report is view-only below Expert; Expert opponents play to it.
+          scoutReads:
+            effectiveDifficulty(settingsRef.current.difficulty, rank) === 'expert'
+              ? scoutReads(p.scout ?? EMPTY_SCOUT)
+              : null,
         }),
       );
     },
@@ -714,6 +724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           [g.partnerId]: { played: withPartner.played + 1, won: withPartner.won + (won ? 1 : 0) },
         },
         partnerStats: { ...p.partnerStats, [g.partnerId]: nextStats },
+        scout: updateScout(p.scout ?? EMPTY_SCOUT, g.dealHistory, won),
         lastGame: {
           partnerId: g.partnerId,
           won,

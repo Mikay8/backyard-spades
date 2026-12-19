@@ -14,11 +14,11 @@ import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
 import { LockBadge, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
-import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
+import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
 import { CAST } from '../constants/cast';
 import { boostLabel, effectiveStats, itemById } from '../constants/items';
-import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
+import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, type PartnerDef } from '../constants/partners';
 import { chemistryLevelName } from '../constants/chemistry';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { useApp } from '../state/store';
@@ -163,12 +163,6 @@ const ProfileCard: React.FC<{
             </View>
           </View>
           <T size={14}>“{p.quirk}”</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <T size={12} style={{ opacity: 0.85 }}>
-              Playing level:
-            </T>
-            <PlayingLevelChip level={playingLevelLabel(p)} />
-          </View>
           {p.specialSkill ? (
             <View
               style={{
