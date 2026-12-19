@@ -304,6 +304,13 @@ export default function Pick() {
   }, [toast]);
 
   const picked = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
+  // Mismatch warning: on Hard/Expert a lower-level partner is outmatched
+  // by design. Say so before the deal, and name a sharper owned partner.
+  const LEVEL_ORDER = { easy: 0, normal: 1, hard: 2, expert: 3 } as const;
+  const mismatch = hardLevel && LEVEL_ORDER[picked.skill] < LEVEL_ORDER[level];
+  const sharper = PARTNERS.find(
+    (p) => p.id !== picked.id && profile.owned.includes(p.id) && LEVEL_ORDER[p.skill] >= LEVEL_ORDER[level],
+  );
   // The partner on show: starts on the one you picked; swiping to or tapping
   // a locked partner shows them without changing your pick.
   const [viewId, setViewId] = useState(picked.id);
@@ -396,6 +403,20 @@ export default function Pick() {
               <Avatar stem={picked.portrait} size={32} item={profile.equip[picked.id]} />
               <T x size={13} style={{ flex: 1 }}>
                 You’ll play with {picked.name}
+              </T>
+            </View>
+          ) : null}
+          {mismatch ? (
+            <View
+              testID="partner-mismatch"
+              style={{ backgroundColor: COLORS.sun, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10 }}
+            >
+              <T size={12} center>
+                {picked.name} plays at {playingLevelLabel(picked)} level. On {difficultyDef(level).name} they will be
+                outmatched. That is the challenge
+                {sharper
+                  ? `, or bring ${sharper.name}, who plays at ${playingLevelLabel(sharper)} level.`
+                  : ', and sharper partners unlock as you rank up.'}
               </T>
             </View>
           ) : null}
@@ -528,6 +549,7 @@ export default function Pick() {
                           body: 'Opponents may cut or dump while holding the suit: Call it! to catch them, +10 if you are right, −10 if you are wrong. Your cards are not locked either: bluff if you dare, but they may catch you.',
                         },
                         { visual: <Avatar stem={partnerById('luchador').portrait} size={44} />, head: 'Some will cut you', body: "A partner or opponent can trump your winning card. Watch who's out of the suit." },
+                        { visual: <Avatar stem={partnerById('milo').portrait} size={44} />, head: 'Your partner has a level', body: 'Partners play at their own level. A Normal partner on Expert will be outmatched. Bring a sharper partner, or carry the table yourself.' },
                       ]
                     : [
                         { visual: <Avatar stem={partnerById('milo').portrait} size={44} />, head: 'Promise your rounds', body: "Say how many you'll win. Spades beat everything." },
