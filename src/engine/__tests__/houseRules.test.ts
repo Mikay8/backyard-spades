@@ -357,6 +357,7 @@ describe('blind-zero table talk', () => {
       seatWon: [5, 3, 0, 3],
       blindZeros: [false, false, true, false],
       partnerPromise: 0,
+      playerPromise: 3,
       partnerWon: 0,
     };
     expect(g.rules.blindGoZero).toBe(true);

@@ -143,7 +143,7 @@ export interface AiContext {
   signalSuit?: Suit | null;
   /** Expert opponents only: what the table has noticed about the human.
    *  Somewhat influences play; never overrides the hard rules. */
-  scout?: { zeroLover: boolean; overpromiser: boolean; bagProne: boolean };
+  scout?: import('./scout').ScoutReads;
 }
 
 /** Suits each seat has shown out of (didn't follow when it was led). */

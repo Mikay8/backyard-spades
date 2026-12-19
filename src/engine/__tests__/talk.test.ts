@@ -258,6 +258,7 @@ describe('deal yells', () => {
     seatWon: [4, 2, 3, 2],
     blindZeros: [false, false, false, false],
     partnerPromise: 3,
+  playerPromise: 3,
     partnerWon: 3,
     ...over,
   });

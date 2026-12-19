@@ -12,7 +12,7 @@ const deal = (over: Partial<DealResult>): DealResult =>
 describe('scout report', () => {
   it('starts with no opinions', () => {
     expect(scoutLines(EMPTY_SCOUT)[0]).toMatch(/still getting to know you/);
-    expect(scoutReads(EMPTY_SCOUT)).toEqual({ zeroLover: false, overpromiser: false, bagProne: false });
+    expect(Object.values(scoutReads(EMPTY_SCOUT)).every((v) => v === false)).toBe(true);
   });
 
   it('notices a zero lover who overpromises and collects bags', () => {
@@ -47,6 +47,28 @@ describe('scout report', () => {
       expect(v).toBeGreaterThanOrEqual(1);
       expect(v).toBeLessThanOrEqual(5);
     }
+  });
+
+  it('bluff reads: bluffer, trigger-happy, sharp, never calls', () => {
+    let s = EMPTY_SCOUT;
+    for (let i = 0; i < 6; i++) {
+      s = updateScout(s, [deal(), deal()], false, { bluffs: 1, bluffsCaught: 0, calls: 1, callsRight: 0 });
+    }
+    const r = scoutReads(s);
+    expect(r.bluffer).toBe(true);
+    expect(r.triggerHappy).toBe(true);
+    expect(r.sharpCaller).toBe(false);
+    expect(scoutLines(s).some((l) => l.includes('You bluff'))).toBe(true);
+
+    let sharp = EMPTY_SCOUT;
+    for (let i = 0; i < 6; i++) {
+      sharp = updateScout(sharp, [deal(), deal()], false, { bluffs: 0, bluffsCaught: 0, calls: 1, callsRight: 1 });
+    }
+    expect(scoutReads(sharp).sharpCaller).toBe(true);
+
+    let quiet = EMPTY_SCOUT;
+    for (let i = 0; i < 10; i++) quiet = updateScout(quiet, [deal(), deal()], false);
+    expect(scoutReads(quiet).neverCalls).toBe(true);
   });
 
   it('decays: old habits fade when play changes', () => {
