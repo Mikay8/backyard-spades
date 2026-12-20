@@ -355,6 +355,154 @@ const CallStamp: React.FC<CallStampInfo & { reducedMotion?: boolean }> = ({ seat
   );
 };
 
+// ───────────── Card toss, round sweep, spades broken (scene coords)
+/** Where a seat's card comes from: your hand below, your partner's bar
+ *  above, an opponent's portrait. Measured from the card's slot centre. */
+const CARD_W = 52;
+const CARD_H = 74;
+const slotCentre = (seat: number) => ({ x: SLOT_POS[seat].left + CARD_W / 2, y: SLOT_POS[seat].top + CARD_H / 2 });
+const SEAT_POINT: Record<number, { x: number; y: number }> = {
+  0: { x: 195, y: 330 },
+  1: { x: 48, y: 58 },
+  2: { x: 195, y: -40 },
+  3: { x: 342, y: 58 },
+};
+const TOSS_ROT: Record<number, number> = { 0: -8, 1: -22, 2: 12, 3: 22 };
+/** Cards that already landed this round, so a re-render (or the round's
+ *  cards coming back for the win banner) never tosses them twice. */
+const landed = new Set<string>();
+const cardKey = (p: Play) => `${p.seat}:${p.card.suit}${p.card.rank}`;
+/** When the round's winner shows, the sweep waits for the last card to
+ *  land, gathers the cards under the winner, then sends the stack off. */
+export const SWEEP_MS = { wait: 420, gather: 180, hold: 110, exit: 320 };
+
+const PlayedCard: React.FC<{ play: Play; lead: boolean; winnerSeat: number | null; reducedMotion?: boolean; children: React.ReactNode }> = ({
+  play,
+  lead,
+  winnerSeat,
+  reducedMotion,
+  children,
+}) => {
+  const key = cardKey(play);
+  const [toss] = useState(() => new Animated.Value(reducedMotion || landed.has(key) ? 1 : 0));
+  const [sweep] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (lead && !landed.has(key)) landed.clear();
+    landed.add(key);
+    if (reducedMotion) return undefined;
+    const a = Animated.timing(toss, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [toss, key, lead, reducedMotion]);
+  useEffect(() => {
+    if (reducedMotion || winnerSeat === null) return undefined;
+    const isWinner = winnerSeat === play.seat;
+    const a = Animated.sequence([
+      Animated.delay(SWEEP_MS.wait),
+      Animated.timing(sweep, { toValue: 1, duration: isWinner ? 1 : SWEEP_MS.gather, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.delay(SWEEP_MS.hold),
+      Animated.timing(sweep, { toValue: 2, duration: SWEEP_MS.exit, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+    ]);
+    a.start();
+    return () => a.stop();
+  }, [sweep, winnerSeat, play.seat, reducedMotion]);
+  const me = slotCentre(play.seat);
+  const from = SEAT_POINT[play.seat];
+  const fx = from.x - me.x;
+  const fy = from.y - me.y;
+  const rot = TOSS_ROT[play.seat];
+  // Sweep: 0 → 1 gathers onto the winner's slot, 1 → 2 leaves for the
+  // winner's seat, shrinking and fading.
+  const win = winnerSeat === null ? me : slotCentre(winnerSeat);
+  const dest = winnerSeat === null ? me : SEAT_POINT[winnerSeat];
+  const gx = win.x - me.x;
+  const gy = win.y - me.y;
+  const ex = gx + (dest.x - win.x);
+  const ey = gy + (dest.y - win.y);
+  const exitRot = winnerSeat === 1 ? '-20deg' : '20deg';
+  return (
+    <Animated.View
+      style={{
+        opacity: sweep.interpolate({ inputRange: [0, 1, 1.6, 2], outputRange: [1, 1, 0.7, 0] }),
+        transform: [
+          { translateX: toss.interpolate({ inputRange: [0, 1], outputRange: [fx, 0] }) },
+          { translateY: toss.interpolate({ inputRange: [0, 0.55, 1], outputRange: [fy, fy * 0.45 - 28, 0] }) },
+          { translateX: sweep.interpolate({ inputRange: [0, 1, 2], outputRange: [0, gx, ex] }) },
+          { translateY: sweep.interpolate({ inputRange: [0, 1, 2], outputRange: [0, gy, ey] }) },
+          { rotate: toss.interpolate({ inputRange: [0, 1], outputRange: [`${rot}deg`, '0deg'] }) },
+          { rotate: sweep.interpolate({ inputRange: [0, 1, 2], outputRange: ['0deg', '0deg', exitRot] }) },
+          { scale: toss.interpolate({ inputRange: [0, 0.55, 0.85, 1], outputRange: [0.82, 1.08, 0.97, 1] }) },
+          { scale: sweep.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 1, 0.35] }) },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+};
+
+/** First spade of the deal: a SPADES BROKEN! stamp slams onto the table,
+ *  holds, then drops toward the reminder pill under the scene. */
+export const SpadesBrokenStamp: React.FC<{ reducedMotion?: boolean }> = ({ reducedMotion }) => {
+  const [t] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [away] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const a = Animated.sequence([
+      reducedMotion ? Animated.delay(0) : Animated.timing(t, { toValue: 1, duration: 300, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
+      Animated.delay(reducedMotion ? 1100 : 850),
+      Animated.timing(away, { toValue: 1, duration: reducedMotion ? 200 : 360, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+    ]);
+    a.start();
+    return () => a.stop();
+  }, [t, away, reducedMotion]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID="spades-broken-stamp"
+      accessibilityLabel="Spades broken"
+      accessibilityLiveRegion="polite"
+      style={{
+        position: 'absolute',
+        left: 105,
+        top: 40,
+        zIndex: 4,
+        backgroundColor: COLORS.paper,
+        borderWidth: 4,
+        borderColor: COLORS.tomato,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        boxShadow: `0 0 0 3px ${COLORS.ink}`,
+        opacity: Animated.multiply(
+          t.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+          away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+        ),
+        transform: [
+          { translateY: away.interpolate({ inputRange: [0, 1], outputRange: [0, reducedMotion ? 0 : 150] }) },
+          { rotate: '-7deg' },
+          { scale: t.interpolate({ inputRange: [0, 1], outputRange: [2.6, 1] }) },
+          { scale: away.interpolate({ inputRange: [0, 1], outputRange: [1, reducedMotion ? 1 : 0.3] }) },
+        ],
+      }}
+    >
+      <T px fixed size={14} color={COLORS.tomato} center style={{ lineHeight: 20 }}>
+        {'SPADES\nBROKEN!'}
+      </T>
+    </Animated.View>
+  );
+};
+
+/** Short sideways jolt of the table when a spade first slams down. */
+const useJolt = (joltKey: number | undefined, reducedMotion?: boolean) => {
+  const [x] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!joltKey || reducedMotion) return undefined;
+    const a = Animated.sequence([7, -7, 4, -4, 0].map((v) => Animated.timing(x, { toValue: v, duration: 55, useNativeDriver: true })));
+    a.start();
+    return () => a.stop();
+  }, [x, joltKey, reducedMotion]);
+  return x;
+};
+
 /** The 390×252 backyard scene with both opponents and the cards in play. */
 export const TableScene: React.FC<{
   left: SeatInfo;
@@ -377,8 +525,12 @@ export const TableScene: React.FC<{
   suspect?: { seat: number; ledSeat: number } | null;
   /** Call it! verdict stamped on the board. */
   stamp?: CallStampInfo | null;
+  /** Changes when the table should jolt (first spade of a deal). */
+  joltKey?: number;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, suspect, stamp, children }) => (
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, suspect, stamp, joltKey, children }) => {
+  const jolt = useJolt(joltKey, reducedMotion);
+  return (
   <Scaled w={390} h={sceneH} maxH={maxH}>
     {sceneH === 252 ? (
       <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
@@ -390,11 +542,12 @@ export const TableScene: React.FC<{
         style={[{ position: 'absolute', left: 0, top: 0, width: 390, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
       />
     )}
-    <View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252 }}>
+    <Animated.View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
     <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
-    {plays.map((p) => (
-      <View key={`${p.seat}`} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat || suspect?.seat === p.seat ? 2 : 1 }}>
+    {plays.map((p, i) => (
+      <View key={cardKey(p)} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat || suspect?.seat === p.seat ? 2 : 1 }}>
+        <PlayedCard play={p} lead={i === 0} winnerSeat={winnerSeat} reducedMotion={reducedMotion}>
         <PixelCard
           card={p.card}
           size="sm"
@@ -404,6 +557,7 @@ export const TableScene: React.FC<{
         />
         {suspect?.ledSeat === p.seat && suspect.seat !== p.seat ? <LedTab /> : null}
         {suspect?.seat === p.seat ? <SuspectBadge /> : null}
+        </PlayedCard>
       </View>
     ))}
     {stamp ? <CallStamp key={stamp.id} {...stamp} reducedMotion={reducedMotion} /> : null}
@@ -411,9 +565,10 @@ export const TableScene: React.FC<{
       <SpeechBubble key={talk.id} text={talk.text} speakerName={talk.speakerName} placement={talk.placement} accent={talk.accent} reducedMotion={reducedMotion} />
     ) : null}
     {children}
-    </View>
+    </Animated.View>
   </Scaled>
-);
+  );
+};
 
 /** Where each card of a hand sits (geometry in geometry.ts). */
 export { handLayout } from './geometry';

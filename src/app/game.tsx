@@ -4,14 +4,14 @@
 // deal score, pause, quit, peek (Cheater's Mirror).
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
-import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
+import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
 import { useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
@@ -93,6 +93,24 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
         );
       })}
     </View>
+  );
+};
+
+/** The reminder pill pops when spades open, as the stamp drops into it. */
+const PopIn: React.FC<{ delay: number; reducedMotion: boolean; children: React.ReactNode }> = ({ delay, reducedMotion, children }) => {
+  const [v] = useState(() => new Animated.Value(reducedMotion || delay === 0 ? 1 : 0));
+  useEffect(() => {
+    if (reducedMotion || delay === 0) return undefined;
+    const a = Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2.4)), useNativeDriver: true })]);
+    a.start();
+    return () => a.stop();
+    // Only on mount: the pop is for the moment spades open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+      {children}
+    </Animated.View>
   );
 };
 
@@ -190,9 +208,39 @@ export default function Game() {
       bannerTimerRef.current = setTimeout(() => {
         bannerTimerRef.current = null;
         setBanner(null);
-      }, settings.reducedMotion ? 600 : 750);
+      }, settings.reducedMotion ? 600 : SWEEP_MS.wait + SWEEP_MS.gather + SWEEP_MS.hold + SWEEP_MS.exit + 60);
     }
   }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
+
+  // Spades broken: the first spade of a deal slams down with a stamp and
+  // a jolt of the table. Not under Lead spades anytime (no such moment).
+  const [spadeStamp, setSpadeStamp] = useState(0);
+  // undefined until the screen first sees the game, so resuming a deal
+  // where spades are already open doesn't stamp it again.
+  const brokenRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!game || game.rules.leadSpadesAnytime) return undefined;
+    const key = game.spadesBroken ? `${game.dealNumber}` : null;
+    if (brokenRef.current === undefined) {
+      brokenRef.current = key;
+      return undefined;
+    }
+    if (!key) {
+      brokenRef.current = null;
+      return undefined;
+    }
+    if (brokenRef.current === key) return undefined;
+    const fresh = brokenRef.current === null && game.phase === 'play';
+    brokenRef.current = key;
+    if (!fresh) return undefined;
+    setSpadeStamp((n) => n + 1);
+    return undefined;
+  }, [game]);
+  useEffect(() => {
+    if (!spadeStamp) return undefined;
+    const t = setTimeout(() => setSpadeStamp(0), 1500);
+    return () => clearTimeout(t);
+  }, [spadeStamp]);
 
   // The Private Eye caught a lie: the card came back. The moment plays
   // out at the table (overlay, long haptic, bubbles); the sequence is
@@ -1172,11 +1220,20 @@ export default function Game() {
                 : null
             }
             reducedMotion={settings.reducedMotion}
-          />
+            joltKey={spadeStamp || undefined}
+          >
+            {spadeStamp ? <SpadesBrokenStamp key={spadeStamp} reducedMotion={settings.reducedMotion} /> : null}
+          </TableScene>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
             {!hideGuides && profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
-              <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+              game.spadesBroken ? (
+                <PopIn key={`open-${game.dealNumber}-${spadeStamp ? 'stamp' : ''}`} delay={spadeStamp ? 1100 : 0} reducedMotion={settings.reducedMotion}>
+                  <Pill label="Spades are open now" open />
+                </PopIn>
+              ) : (
+                <Pill label="No spade has been played yet" />
+              )
             ) : null}
             {game.crowdFavoriteThisDeal ? (
               <Pill label="Crowd Favorite: +5 bonus points this deal" open />
