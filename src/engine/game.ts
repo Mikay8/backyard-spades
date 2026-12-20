@@ -1146,7 +1146,20 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       myZeroClean: cleanZero(seat),
       partnerZeroClean: cleanZero(partnerSeat),
       enemyZeroClean: otherTeam.some(cleanZero),
+      promises: [...state.promises],
+      wonRounds: [...state.wonRounds],
     },
+    // Monte Carlo endgame lookahead: opponents only, deeper on Expert.
+    // Partners keep their own playing level, so the ladder still means
+    // something and a sharper partner stays a real unlock.
+    deepThink:
+      seat === PARTNER || seat === YOU
+        ? 0
+        : state.difficulty === 'expert' && state.hands[seat].length <= 5
+          ? 32
+          : state.difficulty === 'hard' && state.hands[seat].length <= 3
+            ? 12
+            : 0,
     roundsLeft: state.hands[seat].length,
     played: state.playedCards,
     rounds: state.rounds,

@@ -18,7 +18,7 @@ const report = (difficulty: Difficulty) => {
     `${difficulty} opponents, ${GAMES} games each, first to 250\n` +
       rows.map(({ p, win }) => `  ${p.name.padEnd(18)} ${String(p.price).padStart(3)} Coins  ${p.skill.padEnd(6)}  ${(100 * win).toFixed(1)}%`).join('\n'),
   );
-  const tiers = [...new Set(PARTNERS.map((p) => p.price))].sort((a, b) => a - b);
+  const tiers = [...new Set(rows.map(({ p }) => p.price))].sort((a, b) => a - b);
   const avg = tiers.map((t) => {
     const r = rows.filter((x) => x.p.price === t);
     return r.reduce((s, x) => s + x.win, 0) / r.length;
