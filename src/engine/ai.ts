@@ -135,7 +135,14 @@ export interface AiContext {
     myZeroClean: boolean;
     partnerZeroClean: boolean;
     enemyZeroClean: boolean;
+    /** Per-seat promises and rounds won, for Monte Carlo deal simulation. */
+    promises?: (number | null)[];
+    wonRounds?: number[];
   };
+  /** Monte Carlo samples for endgame lookahead (opponents on Hard/Expert).
+   *  0 or absent = heuristic play only. Partners never deep-think: their
+   *  playing level is the ladder the player climbs. */
+  deepThink?: number;
   /** Suit the human showed strength in (won a round with a King/Ace). */
   signalSuit?: Suit | null;
   /** Expert opponents only: what the table has noticed about the human. */
@@ -526,6 +533,210 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   return lowestWin;
 };
 
+
+// ───────────────────────────── Monte Carlo endgame lookahead
+//
+// Hard and Expert opponents think ahead in the last rounds of a deal:
+// sample possible layouts of the unseen cards (respecting known voids),
+// play each layout out with the heuristic brains, and pick the card with
+// the best average deal outcome. Only legitimately seen information is
+// used: own hand, cards played, voids shown, promises made. No peeking
+// at the real hands, no stacked deals.
+
+const teamOfSeat = (seat: number) => seat % 2; // YOU/PARTNER vs LEFT/RIGHT
+
+/** Deal points from `team`'s side, extras priced at their long-run cost. */
+const dealValue = (promise: number, won: number): number => {
+  if (promise <= 0) return 0;
+  if (won < promise) return -10 * promise;
+  // Extra round: +1 now, about -9 later when ten extras cost 100.
+  return 10 * promise - 8 * (won - promise);
+};
+
+interface SimState {
+  hands: Card[][];
+  plays: Play[];
+  leader: number;
+  spadesBroken: boolean;
+  won: number[]; // rounds won per seat, including before simulation
+  played: Card[];
+  rounds: Play[][];
+}
+
+const simCtx = (p: AiPlayer, ctx: AiContext, sim: SimState, seat: number): AiContext => {
+  const partnerSeat = (seat + 2) % 4;
+  const ds = ctx.dealState!;
+  const myTeam = teamOfSeat(seat) === teamOfSeat(ctx.mySeat);
+  const teamPromise = myTeam ? ds.teamPromise : ds.enemyPromise;
+  const enemyPromise = myTeam ? ds.enemyPromise : ds.teamPromise;
+  const teamWon = sim.won[seat] + sim.won[partnerSeat];
+  const enemyWon = sim.won[(seat + 1) % 4] + sim.won[(seat + 3) % 4];
+  const zeroClean = (s: number) => (ds.promises?.[s] ?? 1) === 0 && sim.won[s] === 0;
+  return {
+    hand: sim.hands[seat],
+    ledSuit: sim.plays.length ? sim.plays[0].card.suit : null,
+    plays: sim.plays,
+    spadesBroken: sim.spadesBroken,
+    leadAnytime: ctx.leadAnytime,
+    extrasMode: ctx.extrasMode,
+    mySeat: seat,
+    partnerSeat,
+    currentWinnerSeat: sim.plays.length ? roundWinner(sim.plays) : null,
+    goingZero: zeroClean(seat),
+    teamMadePromise: teamWon >= teamPromise,
+    teamNeeds: Math.max(0, teamPromise - teamWon),
+    enemyNeeds: Math.max(0, enemyPromise - enemyWon),
+    enemyMadePromise: enemyWon >= enemyPromise,
+    roundsLeft: sim.hands[seat].length,
+    played: sim.played,
+    rounds: sim.rounds,
+    partnerGoingZero: zeroClean(partnerSeat),
+    zeroTargets: [(seat + 1) % 4, (seat + 3) % 4].filter(zeroClean),
+    chemistryLevel: 0,
+    // No deepThink inside the simulation: heuristic brains play it out.
+  };
+};
+
+/** Play a sampled layout to the end of the deal; return my team's value. */
+const simulateLayout = (p: AiPlayer, ctx: AiContext, hands: Card[][], firstCard: Card): number => {
+  const ds = ctx.dealState!;
+  const sim: SimState = {
+    hands: hands.map((h) => [...h]),
+    plays: [...ctx.plays],
+    leader: ctx.plays.length ? ctx.plays[0].seat : ctx.mySeat,
+    spadesBroken: ctx.spadesBroken,
+    won: [...(ds.wonRounds ?? [0, 0, 0, 0])],
+    played: [...(ctx.played ?? [])],
+    rounds: [...(ctx.rounds ?? [])],
+  };
+  const brains: AiPlayer[] = [0, 1, 2, 3].map((seat) =>
+    teamOfSeat(seat) === teamOfSeat(ctx.mySeat)
+      ? seat === ctx.mySeat
+        ? p
+        : { traits: BALANCED, skill: 'normal' as Skill }
+      : { traits: BALANCED, skill: p.skill },
+  );
+  let turn = ctx.mySeat;
+  let forced: Card | null = firstCard;
+  let guard = 0;
+  while (guard++ < 60) {
+    if (sim.plays.length === 4) {
+      const winner = roundWinner(sim.plays);
+      sim.won[winner] += 1;
+      sim.played.push(...sim.plays.map((x) => x.card));
+      sim.rounds.push(sim.plays);
+      sim.plays = [];
+      sim.leader = winner;
+      turn = winner;
+      if (sim.hands.every((h) => h.length === 0)) break;
+      continue;
+    }
+    if (sim.hands[turn].length === 0 && sim.plays.length === 0) break;
+    const card =
+      forced ??
+      chooseCard(brains[turn], simCtx(brains[turn], ctx, sim, turn), MEDIAN).card;
+    forced = null;
+    sim.hands[turn] = sim.hands[turn].filter((c) => !same(c, card));
+    if (card.suit === 'S') sim.spadesBroken = true;
+    sim.plays.push({ seat: turn, card });
+    turn = (turn + 1) % 4;
+  }
+  const partnerSeat = (ctx.mySeat + 2) % 4;
+  const e1 = (ctx.mySeat + 1) % 4;
+  const e2 = (ctx.mySeat + 3) % 4;
+  const zeroValue = (seat: number) =>
+    (ds.promises?.[seat] ?? 1) === 0 ? (sim.won[seat] === 0 ? 100 : -100) : 0;
+  return (
+    dealValue(ds.teamPromise, sim.won[ctx.mySeat] + sim.won[partnerSeat]) +
+    zeroValue(ctx.mySeat) +
+    zeroValue(partnerSeat) -
+    dealValue(ds.enemyPromise, sim.won[e1] + sim.won[e2]) -
+    zeroValue(e1) -
+    zeroValue(e2)
+  );
+};
+
+/** Sample one layout of the unseen cards into the other seats' hands. */
+export const sampleLayout = (ctx: AiContext, rand: Rand): Card[][] | null => {
+  const seen = new Set<string>();
+  for (const c of [...ctx.hand, ...(ctx.played ?? []), ...ctx.plays.map((x) => x.card)])
+    seen.add(`${c.suit}${c.rank}`);
+  const unseenCards = newDeck().filter((c) => !seen.has(`${c.suit}${c.rank}`));
+  const playedThisRound = new Set(ctx.plays.map((x) => x.seat));
+  const sizes = [0, 1, 2, 3].map((seat) =>
+    seat === ctx.mySeat ? ctx.hand.length : ctx.roundsLeft - (playedThisRound.has(seat) ? 1 : 0),
+  );
+  if (unseenCards.length !== sizes.reduce((a, b) => a + b, 0) - ctx.hand.length) return null;
+  const voids = knownVoids(ctx.rounds ?? []);
+  if (ctx.plays.length) {
+    const led = ctx.plays[0].card.suit;
+    for (const x of ctx.plays) if (x.card.suit !== led) voids[x.seat].add(led);
+  }
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const pool = [...unseenCards];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const hands: Card[][] = [[], [], [], []];
+    hands[ctx.mySeat] = [...ctx.hand];
+    let ok = true;
+    // Most-constrained seats first: fewest suits they can still hold.
+    const seats = [0, 1, 2, 3]
+      .filter((s) => s !== ctx.mySeat)
+      .sort((a, b) => voids[b].size - voids[a].size);
+    for (const seat of seats) {
+      const allowed = pool.filter((c) => !voids[seat].has(c.suit));
+      if (allowed.length < sizes[seat]) { ok = false; break; }
+      const take = allowed.slice(0, sizes[seat]);
+      hands[seat] = take;
+      for (const c of take) pool.splice(pool.indexOf(c), 1);
+    }
+    if (ok && pool.length === 0) return hands;
+  }
+  return null;
+};
+
+/** Monte Carlo pick among legal cards; null when sampling is impossible. */
+const monteCarloCard = (p: AiPlayer, ctx: AiContext, legal: Card[], heuristic: Card): Card | null => {
+  const samples = ctx.deepThink ?? 0;
+  if (!samples || legal.length < 2 || !ctx.dealState) return null;
+  // Deterministic stream from the visible state: same table, same think.
+  let hash = 2166136261;
+  const mix = (n: number) => { hash = Math.imul(hash ^ n, 16777619); };
+  for (const c of [...ctx.hand, ...(ctx.played ?? [])]) mix(c.rank * 4 + 'SHDC'.indexOf(c.suit));
+  mix(ctx.mySeat * 31 + ctx.roundsLeft);
+  const rand = makeRand(hash >>> 0);
+  const totals = new Map<string, number>();
+  let used = 0;
+  for (let i = 0; i < samples; i++) {
+    const layout = sampleLayout(ctx, rand);
+    if (!layout) continue;
+    used++;
+    for (const card of legal) {
+      const key = `${card.suit}${card.rank}`;
+      // Small tie-break toward the heuristic pick: personality still shows
+      // when the simulation sees no real difference.
+      const bonus = same(card, heuristic) ? 0.5 : 0;
+      totals.set(key, (totals.get(key) ?? 0) + simulateLayout(p, ctx, layout, card) + bonus);
+    }
+  }
+  if (!used) return null;
+  let best = heuristic;
+  let bestAvg = -Infinity;
+  let heuristicAvg = -Infinity;
+  for (const card of legal) {
+    const avg = (totals.get(`${card.suit}${card.rank}`) ?? 0) / used;
+    if (same(card, heuristic)) heuristicAvg = avg;
+    if (avg > bestAvg) { bestAvg = avg; best = card; }
+  }
+  // Only override the heuristic line when simulation sees a clear gain.
+  // Measured: overriding on any edge made Hard/Expert far too strong
+  // (player wins fell to ~15%); a clear-gain gate keeps opponents sharp
+  // in the spots that matter without playing the endgame perfectly.
+  return bestAvg - heuristicAvg >= (p.skill === 'expert' ? 5 : 8) ? best : heuristic;
+};
+
 export const chooseCard = (who: AiPlayer | string, ctx: AiContext, randIn: Rand = MEDIAN): AiChoice => {
   const p = resolve(who);
   // Expert seats play the same strong line every time: no coin-flip
@@ -542,6 +753,9 @@ export const chooseCard = (who: AiPlayer | string, ctx: AiContext, randIn: Rand 
     card = ctx.goingZero ? lowest(legal) : chooseLead(p, ctx, legal, rand);
   } else {
     card = chooseFollow(p, ctx, legal, rand);
+  }
+  if (ctx.deepThink && p.skill !== 'easy' && p.skill !== 'normal') {
+    card = monteCarloCard(p, ctx, legal, card) ?? card;
   }
   const ledLow = ctx.hand.every((c) => c.rank >= card.rank);
   const stole =
