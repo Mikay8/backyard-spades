@@ -4,7 +4,7 @@
 // deal score, pause, quit, peek (Cheater's Mirror).
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
@@ -13,7 +13,7 @@ import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
 import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
-import { useColumnWidth, useLayout } from '../components/Scaled';
+import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
@@ -63,10 +63,10 @@ const cardWords = (c: Card): string => {
 };
 
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
-const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
+const FaceDownHand: React.FC<{ count: number; large?: boolean; singleRow?: boolean }> = ({ count, large, singleRow }) => {
   const col = useColumnWidth();
   const { wide } = useLayout();
-  const lay = handLayout(count, col, { large, wide });
+  const lay = handLayout(count, col, { large, wide, singleRow });
   return (
     <View style={{ height: lay.height, width: col, alignSelf: 'center' }} accessibilityLabel="Your cards are face down">
       {Array.from({ length: count }).map((_, i) => {
@@ -119,7 +119,7 @@ export default function Game() {
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
   const insets = useSafeAreaInsets();
-  const { wide, playW } = useLayout();
+  const { wide, playW, landscape, width: winW } = useLayout();
   const short = winH < 760;
   const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
@@ -127,6 +127,7 @@ export default function Game() {
   const [askOpen, setAskOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek' | 'bag'>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const sideScrollRef = useRef<ScrollViewInstance>(null);
   const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   // Blind go zero (house rule): each deal starts with your hand face down
   // until you look at your cards or promise zero blind.
@@ -711,8 +712,10 @@ export default function Game() {
   // panel below the hand and the exact pre-existing numbers.
   // Phones: "Table A" (slim partner bar, taller board) always; "Table B"
   // (one scrolling row of large cards, tap-again-to-play) when Large cards
-  // is on. Wide screens keep their own layout.
-  const largePhone = settings.cardSize === 'large' && !wide;
+  // is on. Wide screens keep their own layout. Landscape phones have no
+  // height for Table B's suit tabs, so Large cards there is the one-row
+  // hand with bigger cards.
+  const largePhone = settings.cardSize === 'large' && !wide && !landscape;
   const handHeight = (roomy: boolean) =>
     largePhone
       ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
@@ -839,12 +842,22 @@ export default function Game() {
     setGame(nextDeal(game));
   };
 
-  return (
-    <Screen
-      play
-      contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
-      overlay={
-        <>
+  // Landscape phone sizes: the hand runs one row across the whole width,
+  // and the table takes the height above it (the classic 390×252 board).
+  const rowW = winW - insets.left - insets.right;
+  // Large cards sideways only when the table still gets 150px above them;
+  // on the shortest phones (320 tall) the hand stays normal size.
+  const landLarge = settings.cardSize === 'large' && winH - insets.top - insets.bottom - handLayout(13, rowW, { large: true, singleRow: true }).height - 68 >= 150;
+  const landHandH = handLayout(13, rowW, { large: landLarge, singleRow: true }).height;
+  // The score bar sits above the table on the left (58 tall, compact).
+  const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 10 - 58);
+  // While you promise, nothing is on the table yet: it steps narrower so
+  // the picker's numbers and its button fit beside it without scrolling.
+  const tableW = Math.min(Math.round((tableAvailH * 390) / 252), Math.round(rowW * (game.phase === 'promise' ? 0.38 : 0.56)));
+  // The play screen's pieces, shared by the portrait column and the
+  // landscape layout (table left, side panel right, hand along the bottom).
+  const screenOverlay = (
+            <>
           {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
           {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
           {/* Easy: ask your partner which card to play, and why. */}
@@ -1064,48 +1077,24 @@ export default function Game() {
             <BtnP label="BACK TO THE GAME" size={12} onPress={() => setSheet(null)} />
           </Sheet>
         </>
-      }
-    >
-      {/* Live score: call bonuses count the moment they happen, not at
-          deal scoring. At dealScore the bonus is already inside scores,
-          so it is only added while the deal is live. */}
-      <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={!wide && (tiny || playW < 390)} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
-      {/* During the promise step the picker sheet covers the board at the
-          top (it states the partner's promise itself), so the partner row
-          steps aside and the hand stays on screen below the sheet. */}
-      {game.phase !== 'promise' ? (
-        wide ? (
-          <PartnerRow
-            name={partner.name}
-            stem={partner.portrait}
-            mood={partnerMood}
-            item={profile.equip[partner.id]}
-            compact={short}
-            speaking={visibleTalk?.seat === PARTNER}
-            info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
-          />
-        ) : (
-          <View style={{ marginTop: 4 }}>
-            <PartnerBar
+  );
+  const topBarEl = (
+    <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+  );
+  const partnerBarEl = (
+    <PartnerBar
               name={partner.name}
+              short={partner.short}
               stem={partner.portrait}
               mood={partnerMood}
               item={profile.equip[partner.id]}
-              tiny={tiny}
+              tiny={tiny || landscape}
               speaking={visibleTalk?.seat === PARTNER}
               info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
             />
-          </View>
-        )
-      ) : null}
-
-      {game.phase === 'promise' ? (
-        game.rules.blindGoZero && !looked ? (
-          <>
-            {/* Blind go zero: choose before you see your cards. The panel
-                centres in the spare height; the hand stays at the bottom. */}
-            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
-              <View style={{ marginHorizontal: 12, gap: 8 }}>
+  );
+  const blindPanelEl = (
+    <View style={{ marginHorizontal: 12, gap: 8 }}>
               <View
                 style={{
                   backgroundColor: COLORS.paper,
@@ -1144,16 +1133,9 @@ export default function Game() {
                 <BtnS label="Look at my cards" onPress={() => setLooked(true)} testID="look-at-cards" />
               </View>
               </View>
-            </View>
-            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
-            <View style={{ height: 14 }} />
-          </>
-        ) : (
-          <>
-            {/* Promise phase: the panel centres in the spare height above
-                your hand (never on top of it); the hand pins to the bottom. */}
-            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
-              <View style={{ marginHorizontal: 12, gap: 8 }}>
+  );
+  const promisePanelEl = (
+    <View style={{ marginHorizontal: 12, gap: 8 }}>
               {game.kayBadLuck ? (
                 <Pill
                   label={`Little Kay's bad luck: her ${cardWords(game.kayBadLuck.gave)} wandered across the table, and a ${cardWords(game.kayBadLuck.got)} came back.${game.promises[PARTNER] === 0 ? ' She is going zero.' : ''}`}
@@ -1165,7 +1147,7 @@ export default function Game() {
                 partnerPromise={game.promises[PARTNER]}
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
-                compact={tiny}
+                compact={tiny || landscape}
                 noHints={hideGuides}
                 headerRight={bagButton}
                 banner={
@@ -1199,29 +1181,18 @@ export default function Game() {
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
                 ]}
                 onConfirm={(n) => setGame(setPlayerPromise(game, n))}
+                onPick={landscape ? () => setTimeout(() => sideScrollRef.current?.scrollToEnd({ animated: true }), 50) : undefined}
               />
               </View>
-            </View>
-            {largePhone ? (
-              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
-            ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
-            )}
-            <View style={{ height: 14 }} />
-          </>
-        )
-      ) : (
-        <>
-          {/* Spare height splits above the table and above the hand, so a
-              tall screen breathes instead of pooling beige in one band. */}
-          <View style={{ height: spacerAboveTable }} />
-          <TableScene
+  );
+  const tableEl = (
+    <TableScene
             left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, thinking(LEFT))}
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={budget.tableMaxH}
-            sceneH={wide ? undefined : budget.sceneH}
+            maxH={landscape ? tableAvailH : budget.tableMaxH}
+            sceneH={wide || landscape ? undefined : budget.sceneH}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, suspect: callOpen && ch?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, suspect: callOpen && ch?.seat === RIGHT }}
             suspect={callOpen && ch ? { seat: ch.seat, ledSeat: callLedSeat } : null}
@@ -1242,7 +1213,9 @@ export default function Game() {
           >
             {spadeStamp ? <SpadesBrokenStamp key={spadeStamp} reducedMotion={settings.reducedMotion} /> : null}
           </TableScene>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
+  );
+  const pillsEl = (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
             {!hideGuides && profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
               game.spadesBroken ? (
@@ -1267,15 +1240,14 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
-          {hideGuides ? null : <Coach text={status} compact={!wide && tiny} />}
-          <View style={{ height: spacerAboveHand }} />
-          <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
-            {!wide ? (
-              <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch', zIndex: callBar ? 5 : 0 }}>
+  );
+  const coachEl = hideGuides ? null : <Coach text={status} compact={landscape || (!wide && tiny)} />;
+  const youRowEl = (
+    <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch', zIndex: callBar ? 5 : 0 }}>
                 <YouLine
                   info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
                   roundsLeft={Math.max(0, 13 - roundsPlayed)}
-                  compact={tiny}
+                  compact={tiny || landscape}
                   chip={riskChip}
                   style={{ flex: 1, marginHorizontal: 0 }}
                 />
@@ -1293,14 +1265,148 @@ export default function Game() {
                   </View>
                 ) : null}
               </View>
-            ) : null}
-            <View style={callOpen ? { opacity: 0.45 } : undefined} pointerEvents={callOpen ? 'none' : 'auto'} aria-hidden={callOpen || undefined}>
+  );
+  const playHandEl = (
+    <View style={callOpen ? { opacity: 0.45 } : undefined} pointerEvents={callOpen ? 'none' : 'auto'} aria-hidden={callOpen || undefined}>
               {largePhone ? (
                 <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
               ) : (
-                <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
+                <Hand cards={myHand} large={landscape ? landLarge : settings.cardSize === 'large'} roomy={roomyHand} singleRow={landscape} isLegal={isLegal} onTap={onTapCard} />
               )}
             </View>
+  );
+
+  if (landscape) {
+    // Landscape phone: the table fills the left, a side panel on the right
+    // holds the scores, your partner, the rule pills, the coach line and
+    // your line (or the promise picker), and your hand runs in one row
+    // along the bottom.
+    // The score bar needs about 290px even when a short screen shrinks
+    // the table below that, so the left column never gets narrower.
+    const leftW = Math.max(tableW, 290);
+    const sideW = rowW - leftW - 24;
+    const promising = game.phase === 'promise';
+    const blind = promising && game.rules.blindGoZero && !looked;
+    return (
+      <Screen play scroll={false} contentStyle={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(4, insets.bottom) }} overlay={screenOverlay}>
+        <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 4 }} testID="landscape-play">
+          <View style={{ width: leftW }}>
+            <ColumnWidthProvider value={leftW}>
+              <View style={{ marginLeft: -6, marginRight: -12 }}>{topBarEl}</View>
+            </ColumnWidthProvider>
+            <ColumnWidthProvider value={tableW}>
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: tableW }}>{tableEl}</View>
+              </View>
+            </ColumnWidthProvider>
+          </View>
+          <ColumnWidthProvider value={sideW}>
+            {/* Keyed by step: the promise picker scrolls down to its button,
+                and play starts back at the top with your partner showing. */}
+            <ScrollView key={promising ? 'promise' : 'play'} ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
+              {promising ? (
+                <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
+              ) : (
+                <>
+                  {partnerBarEl}
+                  {pillsEl}
+                  {coachEl ? <View style={{ marginHorizontal: -12 }}>{coachEl}</View> : null}
+                  <View style={{ marginHorizontal: -12 }}>{youRowEl}</View>
+                </>
+              )}
+            </ScrollView>
+          </ColumnWidthProvider>
+        </View>
+        <ColumnWidthProvider value={rowW}>
+          {blind ? (
+            <FaceDownHand count={myHand.length} large={landLarge} singleRow />
+          ) : promising ? (
+            largePhone ? (
+              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
+            ) : (
+              <Hand cards={myHand} large={landLarge} singleRow isLegal={() => null} onTap={() => undefined} disabled />
+            )
+          ) : (
+            playHandEl
+          )}
+        </ColumnWidthProvider>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      play
+      contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
+      overlay={
+        screenOverlay
+      }
+    >
+      {/* Live score: call bonuses count the moment they happen, not at
+          deal scoring. At dealScore the bonus is already inside scores,
+          so it is only added while the deal is live. */}
+      {topBarEl}
+      {/* During the promise step the picker sheet covers the board at the
+          top (it states the partner's promise itself), so the partner row
+          steps aside and the hand stays on screen below the sheet. */}
+      {game.phase !== 'promise' ? (
+        wide ? (
+          <PartnerRow
+            name={partner.name}
+            stem={partner.portrait}
+            mood={partnerMood}
+            item={profile.equip[partner.id]}
+            compact={short}
+            speaking={visibleTalk?.seat === PARTNER}
+            info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+          />
+        ) : (
+          <View style={{ marginTop: 4 }}>
+            {partnerBarEl}
+          </View>
+        )
+      ) : null}
+
+      {game.phase === 'promise' ? (
+        game.rules.blindGoZero && !looked ? (
+          <>
+            {/* Blind go zero: choose before you see your cards. The panel
+                centres in the spare height; the hand stays at the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              {blindPanelEl}
+            </View>
+            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
+            <View style={{ height: 14 }} />
+          </>
+        ) : (
+          <>
+            {/* Promise phase: the panel centres in the spare height above
+                your hand (never on top of it); the hand pins to the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              {promisePanelEl}
+            </View>
+            {largePhone ? (
+              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
+            ) : (
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
+            )}
+            <View style={{ height: 14 }} />
+          </>
+        )
+      ) : (
+        <>
+          {/* Spare height splits above the table and above the hand, so a
+              tall screen breathes instead of pooling beige in one band. */}
+          <View style={{ height: spacerAboveTable }} />
+          {tableEl}
+          {pillsEl}
+          {coachEl}
+          <View style={{ height: spacerAboveHand }} />
+          <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
+            {!wide ? (
+              youRowEl
+            ) : null}
+            {playHandEl}
             {wide && callBar ? <View style={{ marginHorizontal: 16 }}>{callBar}</View> : null}
             {wide && !callBar ? (
               <View style={{ flexDirection: 'row', marginHorizontal: 16, gap: 8, alignItems: 'stretch' }}>

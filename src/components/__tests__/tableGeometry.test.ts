@@ -288,8 +288,8 @@ describe('play screen height budget', () => {
   });
 
   it('the you-line carries promise, won, dots, and rounds left', () => {
-    expect(youLineParts('3', 1, '●○○', 9)).toEqual({ left: 'YOU · Promised 3 · Won 1', dots: '●○○', right: '9 rounds left' });
-    expect(youLineParts('Zero', 0, '', 13)).toEqual({ left: 'YOU · Promised Zero · Won 0', dots: '', right: '13 rounds left' });
+    expect(youLineParts('3', 1, '●○○', 9)).toEqual({ left: 'YOU · Promised 3 · Won 1', leftShort: 'Promised 3 · Won 1', dots: '●○○', right: '9 rounds left', rightShort: '9 left' });
+    expect(youLineParts('Zero', 0, '', 13)).toEqual({ left: 'YOU · Promised Zero · Won 0', leftShort: 'Promised Zero · Won 0', dots: '', right: '13 rounds left', rightShort: '13 left' });
     expect(youLineParts('—', 0, '', 13).left).toContain('Promised —');
   });
 });

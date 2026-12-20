@@ -85,10 +85,10 @@ export default function Crew() {
                     </T>
                     {owned ? <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={12} /> : null}
                   </View>
-                  <T size={12} numberOfLines={1}>
+                  <T size={12}>
                     {p.quirk}
                   </T>
-                  <T x size={11} color={CLOAK} numberOfLines={1}>
+                  <T x size={11} color={CLOAK} numberOfLines={2}>
                     Clue: {p.clue}
                   </T>
                 </>

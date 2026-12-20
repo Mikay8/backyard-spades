@@ -1094,3 +1094,48 @@ export const PartnerBlurb: React.FC<{ partner: PartnerDef }> = ({ partner }) => 
     </T>
   </View>
 );
+
+/**
+ * Shows the first of `options` that fits on one line in the space it has,
+ * so a long label can step down to a shorter wording instead of being cut
+ * off with "…". Every option is measured once, off screen and hidden from
+ * screen readers; the last option is used when none fits. In a row,
+ * give it flex: 1 so it takes the space left over. An option can be a
+ * function of `measuring`, to stretch only when it is the one shown.
+ */
+export const FitOne: React.FC<{ options: (React.ReactNode | ((measuring: boolean) => React.ReactNode))[]; style?: StyleProp<ViewStyle> }> = ({ options, style }) => {
+  const [avail, setAvail] = useState(0);
+  const [widths, setWidths] = useState<number[]>([]);
+  const measured = avail > 0 && options.every((_, i) => widths[i] != null);
+  const fit = measured ? widths.findIndex((w) => w <= avail + 0.5) : 0;
+  const pick = fit < 0 ? options.length - 1 : fit;
+  const draw = (i: number, measuring: boolean) => {
+    const o = options[i];
+    return typeof o === 'function' ? o(measuring) : o;
+  };
+  return (
+    <View style={[{ minWidth: 0, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' }, style]} onLayout={(e) => setAvail(e.nativeEvent.layout.width)}>
+      {draw(pick, false)}
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0 }}
+      >
+        {options.map((_, i) => (
+          <View
+            key={i}
+            style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center' }}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              setWidths((p) => (p[i] === w ? p : Object.assign([...p], { [i]: w })));
+            }}
+          >
+            {draw(i, true)}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+};

@@ -10,7 +10,7 @@ import { COLORS } from '../constants/theme';
 import { type Card, type Play } from '../engine/cards';
 import { Scaled, useColumnWidth, useLayout } from './Scaled';
 import { LARGE_HAND, SLOT_POS, handLayout, largeHandRow, youLineParts } from './geometry';
-import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, SuitImg, T, promiseDots, ItemIcon, usePalette } from './ui';
+import { Bar, CardBacks, Frame, IconBtn, PixelCard, Pix, SuitImg, T, promiseDots, ItemIcon, usePalette, FitOne } from './ui';
 import { SUIT_NAME } from '../engine/cards';
 
 export const TopBar: React.FC<{
@@ -132,13 +132,15 @@ export const PartnerRow: React.FC<{
  */
 export const PartnerBar: React.FC<{
   name: string;
+  /** Shorter name for narrow bars, e.g. "Becky" for "Becky & Bronco". */
+  short?: string;
   stem: string;
   mood: 'happy' | 'neutral' | 'wince';
   item?: string | null;
   info: SeatInfo;
   tiny?: boolean;
   speaking?: boolean;
-}> = ({ name, stem, mood, item, info, tiny, speaking }) => (
+}> = ({ name, short, stem, mood, item, info, tiny, speaking }) => (
   <View
     style={{
       marginHorizontal: 12,
@@ -162,19 +164,36 @@ export const PartnerBar: React.FC<{
       style={[{ margin: 4 }, speaking ? { transform: [{ scale: 1.08 }] } : null]}
     />
     <View style={{ flex: 1, minWidth: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <T x size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
-          {name}
-        </T>
-        {item ? <ItemIcon id={item} size={16} label="Equipped item" /> : null}
-        <T size={11} numberOfLines={1}>
-          · your partner
-        </T>
-      </View>
-      <T size={13} numberOfLines={1}>
-        Promised {info.promise} · Won {info.won}
-        {info.dots ? `  ${info.dots}` : ''}
-      </T>
+      {/* Narrow bars step down (short name, then no "your partner", then
+          no dots) rather than cutting words off with "…". */}
+      <FitOne
+        options={[
+          [name, true],
+          [short ?? name, true],
+          [name, false],
+          [short ?? name, false],
+        ].map(([n, role], i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <T x size={15} numberOfLines={1}>
+              {n}
+            </T>
+            {item ? <ItemIcon id={item} size={16} label="Equipped item" /> : null}
+            {role ? (
+              <T size={11} numberOfLines={1}>
+                · your partner
+              </T>
+            ) : null}
+          </View>
+        ))}
+      />
+      <FitOne
+        options={([[info.dots, 13], ['', 13], ['', 11], ['', 10]] as const).map(([d, size], i) => (
+          <T key={i} size={size} numberOfLines={1}>
+            Promised {info.promise} · Won {info.won}
+            {d ? `  ${d}` : ''}
+          </T>
+        ))}
+      />
     </View>
     <View style={{ alignItems: 'flex-end' }}>
       <T size={12}>{info.cards} cards</T>
@@ -845,21 +864,47 @@ export const YouLine: React.FC<{ info: SeatInfo; roundsLeft: number; compact?: b
         style,
       ]}
     >
-      <T x size={11} numberOfLines={1} style={{ flexShrink: chip ? 1 : 0 }}>
-        {parts.left}
-      </T>
-      {!chip && parts.dots ? (
-        <T fixed size={9} numberOfLines={1} style={{ flexShrink: 1 }}>
-          {parts.dots}
-        </T>
-      ) : null}
-      <View style={{ flex: 1 }} />
-      {chip}
-      {!chip ? (
-        <T fixed size={10} numberOfLines={1} style={{ flexShrink: 0 }}>
-          {parts.right}
-        </T>
-      ) : null}
+      {chip ? (
+        <>
+          <T x size={11} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {parts.left}
+          </T>
+          <View style={{ flex: 1 }} />
+          {chip}
+        </>
+      ) : (
+        // Narrow lines step down: no dots, "7 left", no "YOU ·", then
+        // no rounds left (your hand shows that too).
+        <FitOne
+          style={{ flex: 1 }}
+          options={[
+            [parts.left, parts.dots, parts.right],
+            [parts.left, '', parts.right],
+            [parts.left, '', parts.rightShort],
+            [parts.leftShort, '', parts.rightShort],
+            [parts.leftShort, '', ''],
+            // A render function for FitOne, not a component.
+            // eslint-disable-next-line react/display-name
+          ].map(([left, dots, right]) => (measuring: boolean) => (
+            <View style={{ flex: measuring ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <T x size={11} numberOfLines={1}>
+                {left}
+              </T>
+              {dots ? (
+                <T fixed size={9} numberOfLines={1}>
+                  {dots}
+                </T>
+              ) : null}
+              <View style={{ flex: 1, minWidth: 8 }} />
+              {right ? (
+                <T fixed size={10} numberOfLines={1}>
+                  {right}
+                </T>
+              ) : null}
+            </View>
+          ))}
+        />
+      )}
     </View>
   );
 };
