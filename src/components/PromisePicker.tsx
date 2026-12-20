@@ -81,7 +81,10 @@ export const PromisePicker: React.FC<{
   headerRight?: React.ReactNode;
   /** Rendered under the promise lines (the clover-ready hint in game). */
   banner?: React.ReactNode;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner }) => {
+  /** Called after a number (or go zero) is picked, e.g. so a landscape
+   *  side panel can scroll its confirm button into view. */
+  onPick?: (n: number) => void;
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner, onPick }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -94,6 +97,7 @@ export const PromisePicker: React.FC<{
       if (!guided) return;
     }
     setPicked(n);
+    onPick?.(n);
   };
   const help =
     helpOverride ??

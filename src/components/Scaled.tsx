@@ -27,18 +27,24 @@ export interface Layout {
   readW: number;
   /** Column width for the play screens. */
   playW: number;
+  /** A phone turned sideways (wider than tall, too short for the wide
+   *  layout): the play screens put the table beside a side panel, with
+   *  the hand in one row along the bottom. */
+  landscape: boolean;
 }
 
 export const useLayout = (): Layout => {
   const { width, height } = useWindowDimensions();
   const wide = width >= WIDE_MIN_W && height >= WIDE_MIN_H;
+  const landscape = !wide && width > height;
   const margin = 48;
   return {
     width,
     height,
     wide,
+    landscape,
     readW: wide ? Math.min(width - margin, READ_W) : Math.min(width, PHONE_W),
-    playW: wide ? Math.min(width - margin, PLAY_W) : Math.min(width, PHONE_W),
+    playW: wide ? Math.min(width - margin, PLAY_W) : landscape ? width : Math.min(width, PHONE_W),
   };
 };
 
