@@ -128,6 +128,7 @@ export default function Game() {
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek' | 'bag'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const sideScrollRef = useRef<ScrollViewInstance>(null);
+  const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   // Blind go zero (house rule): each deal starts with your hand face down
   // until you look at your cards or promise zero blind.
   const [looked, setLooked] = useState(false);
@@ -194,6 +195,15 @@ export default function Game() {
       scheduleBannerClear();
       return;
     }
+    const callPromptOpen =
+      !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+    if (key === lastRoundRef.current && banner && !callPromptOpen && !bannerTimerRef.current) {
+      // The call was answered or let go: now the round can clear.
+      bannerTimerRef.current = setTimeout(() => {
+        bannerTimerRef.current = null;
+        setBanner(null);
+      }, 1100);
+    }
     if (key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
@@ -206,12 +216,17 @@ export default function Game() {
             : `${castById(game.opponents[w === LEFT ? 0 : 1]).short} took the round.`,
       );
       clearBannerTimer();
-      bannerTimerRef.current = setTimeout(() => {
-        bannerTimerRef.current = null;
-        setBanner(null);
-      }, settings.reducedMotion ? 600 : SWEEP_MS.wait + SWEEP_MS.gather + SWEEP_MS.hold + SWEEP_MS.exit + 60);
+      // A bluff on the last card of the round: hold the finished round on
+      // the table until the player calls it or lets it go. Clearing on the
+      // sweep timer took the cards away before they could answer.
+      if (!callPromptOpen) {
+        bannerTimerRef.current = setTimeout(() => {
+          bannerTimerRef.current = null;
+          setBanner(null);
+        }, settings.reducedMotion ? 600 : SWEEP_MS.wait + SWEEP_MS.gather + SWEEP_MS.hold + SWEEP_MS.exit + 60);
+      }
     }
-  }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
+  }, [game, banner, dismissedChallengeId, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
 
   // Spades broken: the first spade of a deal slams down with a stamp and
   // a jolt of the table. Not under Lead spades anytime (no such moment).
@@ -297,7 +312,6 @@ export default function Game() {
   const lastKayCaughtRef = useRef(0);
   const lastCherylCaughtRef = useRef(0);
   const [callResult, setCallResult] = useState<{ good: boolean; title: string; text: string; card: Card | null; ledSuit: Suit | null; points: string | null; stamp?: CallStampInfo | null } | null>(null);
-  const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   const [callBarH, setCallBarH] = useState(50);
   const lastCaughtLieIdRef = useRef(0);
   const callResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -492,7 +506,11 @@ export default function Game() {
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
   const plays = banner && game.lastRoundPlays.length > 0 ? game.lastRoundPlays : game.currentPlays;
-  const winnerSeat = banner ? game.lastRoundWinner : null;
+  // While a last-card bluff waits on your call, hold the finished round
+  // on the table: no sweep until you answer.
+  const callHoldingRound =
+    !!banner && !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+  const winnerSeat = banner && !callHoldingRound ? game.lastRoundWinner : null;
   const dealDone = game.phase === 'dealScore' || game.phase === 'gameOver';
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
