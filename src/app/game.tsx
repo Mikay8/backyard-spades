@@ -63,10 +63,10 @@ const cardWords = (c: Card): string => {
 };
 
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
-const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
+const FaceDownHand: React.FC<{ count: number; large?: boolean; singleRow?: boolean }> = ({ count, large, singleRow }) => {
   const col = useColumnWidth();
   const { wide } = useLayout();
-  const lay = handLayout(count, col, { large, wide });
+  const lay = handLayout(count, col, { large, wide, singleRow });
   return (
     <View style={{ height: lay.height, width: col, alignSelf: 'center' }} accessibilityLabel="Your cards are face down">
       {Array.from({ length: count }).map((_, i) => {
@@ -694,8 +694,10 @@ export default function Game() {
   // panel below the hand and the exact pre-existing numbers.
   // Phones: "Table A" (slim partner bar, taller board) always; "Table B"
   // (one scrolling row of large cards, tap-again-to-play) when Large cards
-  // is on. Wide screens keep their own layout.
-  const largePhone = settings.cardSize === 'large' && !wide;
+  // is on. Wide screens keep their own layout. Landscape phones have no
+  // height for Table B's suit tabs, so Large cards there is the one-row
+  // hand with bigger cards.
+  const largePhone = settings.cardSize === 'large' && !wide && !landscape;
   const handHeight = (roomy: boolean) =>
     largePhone
       ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
@@ -825,7 +827,10 @@ export default function Game() {
   // Landscape phone sizes: the hand runs one row across the whole width,
   // and the table takes the height above it (the classic 390×252 board).
   const rowW = winW - insets.left - insets.right;
-  const landHandH = largePhone ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height : handLayout(13, rowW, { large: settings.cardSize === 'large' }).height;
+  // Large cards sideways only when the table still gets 150px above them;
+  // on the shortest phones (320 tall) the hand stays normal size.
+  const landLarge = settings.cardSize === 'large' && winH - insets.top - insets.bottom - handLayout(13, rowW, { large: true, singleRow: true }).height - 68 >= 150;
+  const landHandH = handLayout(13, rowW, { large: landLarge, singleRow: true }).height;
   // The score bar sits above the table on the left (58 tall, compact).
   const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 10 - 58);
   // While you promise, nothing is on the table yet: it steps narrower so
@@ -1061,6 +1066,7 @@ export default function Game() {
   const partnerBarEl = (
     <PartnerBar
               name={partner.name}
+              short={partner.short}
               stem={partner.portrait}
               mood={partnerMood}
               item={profile.equip[partner.id]}
@@ -1247,7 +1253,7 @@ export default function Game() {
               {largePhone ? (
                 <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
               ) : (
-                <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
+                <Hand cards={myHand} large={landscape ? landLarge : settings.cardSize === 'large'} roomy={roomyHand} singleRow={landscape} isLegal={isLegal} onTap={onTapCard} />
               )}
             </View>
   );
@@ -1257,20 +1263,29 @@ export default function Game() {
     // holds the scores, your partner, the rule pills, the coach line and
     // your line (or the promise picker), and your hand runs in one row
     // along the bottom.
-    const sideW = rowW - tableW - 24;
+    // The score bar needs about 290px even when a short screen shrinks
+    // the table below that, so the left column never gets narrower.
+    const leftW = Math.max(tableW, 290);
+    const sideW = rowW - leftW - 24;
     const promising = game.phase === 'promise';
     const blind = promising && game.rules.blindGoZero && !looked;
     return (
       <Screen play scroll={false} contentStyle={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(4, insets.bottom) }} overlay={screenOverlay}>
         <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 4 }} testID="landscape-play">
-          <ColumnWidthProvider value={tableW}>
-            <View style={{ width: tableW }}>
+          <View style={{ width: leftW }}>
+            <ColumnWidthProvider value={leftW}>
               <View style={{ marginLeft: -6, marginRight: -12 }}>{topBarEl}</View>
-              <View style={{ flex: 1, justifyContent: 'center' }}>{tableEl}</View>
-            </View>
-          </ColumnWidthProvider>
+            </ColumnWidthProvider>
+            <ColumnWidthProvider value={tableW}>
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: tableW }}>{tableEl}</View>
+              </View>
+            </ColumnWidthProvider>
+          </View>
           <ColumnWidthProvider value={sideW}>
-            <ScrollView ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
+            {/* Keyed by step: the promise picker scrolls down to its button,
+                and play starts back at the top with your partner showing. */}
+            <ScrollView key={promising ? 'promise' : 'play'} ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
               {promising ? (
                 <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
               ) : (
@@ -1286,12 +1301,12 @@ export default function Game() {
         </View>
         <ColumnWidthProvider value={rowW}>
           {blind ? (
-            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
+            <FaceDownHand count={myHand.length} large={landLarge} singleRow />
           ) : promising ? (
             largePhone ? (
               <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
             ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} isLegal={() => null} onTap={() => undefined} disabled />
+              <Hand cards={myHand} large={landLarge} singleRow isLegal={() => null} onTap={() => undefined} disabled />
             )
           ) : (
             playHandEl

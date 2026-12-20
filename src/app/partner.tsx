@@ -42,7 +42,7 @@ const CrewFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; ran
         </View>
       </View>
       <T x={selected} fixed size={10} numberOfLines={1} center>
-        {owned ? p.name : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
+        {owned ? (p.short ?? p.name) : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
       </T>
     </Pressable>
   );

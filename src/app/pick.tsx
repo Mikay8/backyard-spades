@@ -72,7 +72,7 @@ const RosterFace: React.FC<{ p: PartnerDef; selected: boolean; owned: boolean; r
         </View>
       </View>
       <T x={selected} fixed size={10} numberOfLines={1} center>
-        {owned ? p.name : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
+        {owned ? (p.short ?? p.name) : rankLocked ? `Rank ${p.unlockRank}` : p.price === 0 ? 'Free' : `${p.price} Coins`}
       </T>
     </Pressable>
   );
@@ -204,7 +204,7 @@ const ProfileCard: React.FC<{
             >
               <ItemIcon id={item.id} size={28} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T x size={13} numberOfLines={1}>
+                <T x size={13} numberOfLines={2}>
                   {item.name}
                 </T>
                 <T size={12}>{boostLabel(item, ' • ')}</T>

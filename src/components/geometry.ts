@@ -134,8 +134,10 @@ export const handLayout = (n: number, col: number, opts: { large?: boolean; sing
   // (66px instead of 58) so the hand fills the space instead of beige.
   const roomy = !!opts.roomy && !opts.wide && !opts.large;
   const baseCw = opts.wide ? (opts.large ? 120 : 96) : opts.large ? 72 : roomy ? 66 : 58;
-  const MIN_PITCH = 40;
-  const oneRow = n <= 4 || avail >= baseCw + (n - 1) * MIN_PITCH;
+  // singleRow (landscape, short tutorial screens): there is no height for
+  // a second row, so the strip may narrow to 36px before cards shrink.
+  const MIN_PITCH = opts.singleRow ? 36 : 40;
+  const oneRow = n <= 4 || !!opts.singleRow || avail >= baseCw + (n - 1) * MIN_PITCH;
   const cols = oneRow ? n : Math.ceil(n / 2);
   const maxStep = opts.wide ? Math.round(baseCw * 0.85) : phoneLarge || roomy ? 56 : 52;
   let cw = baseCw;
@@ -373,8 +375,10 @@ export const playBudget = (input: PlayBudgetInput): PlayBudget => {
  */
 export const youLineParts = (promise: string, won: number, dots: string, roundsLeft: number) => ({
   left: `YOU · Promised ${promise} · Won ${won}`,
+  leftShort: `Promised ${promise} · Won ${won}`,
   dots,
   right: `${roundsLeft} rounds left`,
+  rightShort: `${roundsLeft} left`,
 });
 
 /**
