@@ -196,7 +196,7 @@ export default function Game() {
       return;
     }
     const callPromptOpen =
-      !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+      !!game.challengeable && game.challengeable.id !== dismissedChallengeId;
     if (key === lastRoundRef.current && banner && !callPromptOpen && !bannerTimerRef.current) {
       // The call was answered or let go: now the round can clear.
       bannerTimerRef.current = setTimeout(() => {
@@ -459,7 +459,7 @@ export default function Game() {
   // applies to honest off-suit plays too, so it never leaks whether the
   // play was a lie.
   useEffect(() => {
-    const promptOpen = !!game?.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+    const promptOpen = !!game?.challengeable && game.challengeable.id !== dismissedChallengeId;
     if (!game || game.phase !== 'play' || game.turnSeat === YOU || banner || sheet || callResult || promptOpen || !focused) return undefined;
     const t = setTimeout(() => setGame(playAiTurn(game)), AI_DELAY_MS);
     return () => clearTimeout(t);
@@ -509,7 +509,7 @@ export default function Game() {
   // While a last-card bluff waits on your call, hold the finished round
   // on the table: no sweep until you answer.
   const callHoldingRound =
-    !!banner && !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+    !!banner && !!game.challengeable && game.challengeable.id !== dismissedChallengeId;
   const winnerSeat = banner && !callHoldingRound ? game.lastRoundWinner : null;
   const dealDone = game.phase === 'dealScore' || game.phase === 'gameOver';
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
@@ -665,7 +665,7 @@ export default function Game() {
   // Call it!: an opponent's off-suit play waits on your answer. The
   // question docks where your YOU line sits, so the board stays in view.
   const ch = game.challengeable;
-  const callOpen = !!ch && !game.challengeClosed && game.phase === 'play' && ch.id !== dismissedChallengeId;
+  const callOpen = !!ch && game.phase === 'play' && ch.id !== dismissedChallengeId;
   const callWho = ch ? castById(castIdForSeat(game, ch.seat)) : null;
   const callLedSeat = ch ? (game.currentPlays.length > 0 ? game.currentPlays[0].seat : game.lastRoundPlays[0]?.seat ?? ch.seat) : 0;
   const onCallIt = () => {
@@ -678,7 +678,7 @@ export default function Game() {
       setCallResult({ good: true, title: `Caught! ${callWho.short} had ${suitWord}`, text: 'The card goes back and they play again.', card: ch.card, ledSuit: ch.ledSuit, points: '+10', stamp });
     } else {
       buzz('nope');
-      setCallResult({ good: false, title: `Honest! ${callWho.short} had no ${suitWord}`, text: 'No bluff. No more calls this deal.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
+      setCallResult({ good: false, title: `Honest! ${callWho.short} had no ${suitWord}`, text: 'No bluff. That one was honest.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
     }
     if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
     callResultTimerRef.current = setTimeout(() => setCallResult(null), CALL_RESULT_MS);

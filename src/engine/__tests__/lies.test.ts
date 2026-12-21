@@ -352,7 +352,7 @@ describe('opponent lies and challenges', () => {
     }
   });
 
-  it('a wrong call costs 10 and closes challenges for the deal', () => {
+  it('a wrong call costs 10 and the panel keeps showing that deal', () => {
     // Left is genuinely out of hearts here: the spade is honest.
     const voidHands = [
       ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
@@ -370,8 +370,11 @@ describe('opponent lies and challenges', () => {
     expect(g.challengeable?.wasLie).toBe(false);
     const wrong = challengeLie(g);
     expect(wrong.challengeBonus.us).toBe(-10);
-    expect(wrong.challengeClosed).toBe(true);
+    expect(wrong.challengeClosed).toBe(false);
     expect(wrong.challengeable).toBeNull();
+    // A later off-suit play that deal is callable again.
+    const again = challengeLie({ ...wrong, challengeable: g.challengeable });
+    expect(again.challengeBonus.us).toBe(-20);
   });
 
   it('an off-suit play that closes the round stays callable until the next lead', () => {
