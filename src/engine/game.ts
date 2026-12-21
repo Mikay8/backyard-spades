@@ -155,7 +155,8 @@ export interface GameState {
   oppLiedSuits: Record<number, Suit[]>;
   /** The latest opponent off-suit play the player may challenge. */
   challengeable: { seat: number; card: Card; wasLie: boolean; ledSuit: Suit; id: number } | null;
-  /** A wrong call was made this deal: no more challenges until next deal. */
+  /** Legacy: wrong calls used to close challenges for the deal. Kept
+   *  for save compatibility; always false now, the panel keeps showing. */
   challengeClosed: boolean;
   /** Challenge bonus points for this deal, by team (can be negative). */
   challengeBonus: { us: number; them: number };
@@ -705,10 +706,10 @@ const oppLieChance = (state: GameState): number => {
 
 /** The player calls out an opponent's off-suit play. A real lie is caught
  *  (card back, legal replay, +10, liar banned). A wrong call costs 10
- *  points and closes challenges for the rest of the deal. */
+ *  points; the panel keeps showing on later off-suit plays that deal. */
 export const challengeLie = (state: GameState): GameState => {
   const ch = state.challengeable;
-  if (!ch || state.challengeClosed || state.phase !== 'play') return state;
+  if (!ch || state.phase !== 'play') return state;
   const bluffStats = {
     ...state.bluffStats,
     calls: state.bluffStats.calls + 1,
@@ -719,7 +720,6 @@ export const challengeLie = (state: GameState): GameState => {
     ...state,
     bluffStats,
     challengeable: null,
-    challengeClosed: true,
     challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
   };
 };
