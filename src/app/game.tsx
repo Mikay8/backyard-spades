@@ -11,7 +11,7 @@ import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
-import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
+import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, SoloTopBar, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
 import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
@@ -495,7 +495,6 @@ export default function Game() {
   const soloName = (seat: number) =>
     seat === YOU ? 'You' : seat === PARTNER ? partner.name : castById(game.opponents[seat === LEFT ? 0 : 1]).name;
   const standings = game.solo ? soloStandings(game.soloScores) : [];
-  const leader = standings.find((r) => r.seat !== YOU);
   const placeWord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : '4th');
   // A yell shows only while the table is up: not under a sheet, not on the
   // deal-score sheet, and never when table talk is switched off.
@@ -1097,13 +1096,22 @@ export default function Game() {
           </Sheet>
         </>
   );
-  const topBarEl = (
+  const soloShort = (seat: number) =>
+    seat === YOU ? 'You' : seat === PARTNER ? (partner.short ?? first) : castById(game.opponents[seat === LEFT ? 0 : 1]).short;
+  const topBarEl = game.solo ? (
+    <SoloTopBar
+      rows={[YOU, LEFT, PARTNER, RIGHT].map((seat) => ({
+        seat,
+        name: soloShort(seat),
+        points: game.soloScores[seat],
+        place: standings.find((r) => r.seat === seat)?.place ?? 4,
+      }))}
+      deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+  ) : (
     <TopBar
       us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)}
-      them={game.solo ? (leader?.points ?? 0) : game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)}
-      usLabel={game.solo ? `YOU ${placeWord(standings.find((r) => r.seat === YOU)?.place ?? 4)}` : 'YOU'}
-      themLabel={game.solo ? (leader ? (leader.seat === PARTNER ? (partner.short ?? first) : castById(game.opponents[leader.seat === LEFT ? 0 : 1]).short).toUpperCase() : 'LEADER') : 'THEM'}
-      deal={game.dealNumber} target={game.target} compact={game.solo || landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+      them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)}
+      deal={game.dealNumber} target={game.target} compact={landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
   );
   const partnerBarEl = (
     <PartnerBar

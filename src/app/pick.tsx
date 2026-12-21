@@ -284,15 +284,20 @@ export default function Pick() {
     markPickIntroSeen();
     if (hardLevel) markBluffIntroSeen();
   };
-  const params = useLocalSearchParams<{ partner?: string }>();
+  const params = useLocalSearchParams<{ partner?: string; solo?: string }>();
   const [buyId, setBuyId] = useState<string | null>(null);
   const [shortId, setShortId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [solo, setSolo] = useState(false);
+  const [solo, setSolo] = useState(params.solo === '1');
 
   useEffect(() => {
     if (params.partner) setPicked(params.partner);
   }, [params.partner, setPicked]);
+  // Home Solo Table button lands here with solo preselected; the toggle
+  // below still turns it off.
+  useEffect(() => {
+    if (params.solo === '1') setSolo(true);
+  }, [params.solo]);
   // Warm every cast portrait's neutral while the player chooses, so the
   // game table's first paint never shows an empty frame.
   useEffect(() => {

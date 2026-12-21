@@ -68,6 +68,47 @@ export const TopBar: React.FC<{
   </View>
 );
 
+export interface SoloBarRow {
+  seat: number;
+  name: string;
+  points: number;
+  place: number;
+}
+
+/** Solo table top bar: all four players, each with place, points, and a
+ *  progress bar toward the target. Two columns of two keeps names whole
+ *  at phone width; seat order stays fixed so bars do not jump around. */
+export const SoloTopBar: React.FC<{
+  rows: SoloBarRow[];
+  deal: number;
+  target: number;
+  onPause?: () => void;
+  onSettings?: () => void;
+}> = ({ rows, deal, target, onPause, onSettings }) => {
+  const placeWord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : '4th');
+  const cell = (row: SoloBarRow) => (
+    <View key={row.seat} testID={`solo-bar-${row.seat}`} style={{ flex: 1, gap: 2 }}>
+      <T x={row.seat === 0} size={12} numberOfLines={1}>
+        {placeWord(row.place)} {row.name} {row.points}
+      </T>
+      <Bar pct={(100 * row.points) / target} kind={row.seat === 0 ? 'xp' : 'them'} height={7} label={`${row.name}, ${placeWord(row.place)}, ${row.points} points toward ${target}`} />
+    </View>
+  );
+  return (
+    <View testID="solo-status-bars" style={{ paddingHorizontal: 12, paddingTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : <View style={{ width: 44 }} />}
+      <View style={{ flex: 1, gap: 5 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>{rows.slice(0, 2).map(cell)}</View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>{rows.slice(2, 4).map(cell)}</View>
+        <T size={11} center>
+          Deal {deal} • first to {target} wins
+        </T>
+      </View>
+      {onSettings ? <IconBtn icon="gear" label="Settings" onPress={onSettings} /> : <View style={{ width: 44 }} />}
+    </View>
+  );
+};
+
 export interface SeatInfo {
   promise: string;
   won: number;
