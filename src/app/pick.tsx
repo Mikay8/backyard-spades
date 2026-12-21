@@ -288,6 +288,7 @@ export default function Pick() {
   const [buyId, setBuyId] = useState<string | null>(null);
   const [shortId, setShortId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [solo, setSolo] = useState(false);
 
   useEffect(() => {
     if (params.partner) setPicked(params.partner);
@@ -406,7 +407,28 @@ export default function Pick() {
               </T>
             </View>
           ) : null}
-          {mismatch ? (
+          {hardLevel ? (
+            <Pressable
+              testID="solo-toggle"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: solo }}
+              accessibilityLabel="Solo table. Everyone for themselves. Each player makes their own promise."
+              onPress={() => setSolo(!solo)}
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 10,
+                backgroundColor: solo ? COLORS.sun : COLORS.paper,
+                borderWidth: 3, borderColor: COLORS.ink, borderRadius: 10,
+                paddingVertical: 8, paddingHorizontal: 10,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <T x size={13}>Solo table</T>
+                <T size={12}>Everyone for themselves. Your pick sits across as an opponent.</T>
+              </View>
+              <T x size={13}>{solo ? 'ON' : 'OFF'}</T>
+            </Pressable>
+          ) : null}
+          {mismatch && !solo ? (
             <View
               testID="partner-mismatch"
               style={{ backgroundColor: COLORS.sun, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10 }}
@@ -441,7 +463,7 @@ export default function Pick() {
               </View>
             )
           ) : (
-            <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push('/items')} testID="next-items" />
+            <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push({ pathname: '/items', params: solo && hardLevel ? { solo: '1' } : {} })} testID="next-items" />
           )}
         </>
       }

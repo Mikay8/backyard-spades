@@ -62,6 +62,8 @@ export const PromisePicker: React.FC<{
   partnerName: string;
   seePartnerPromise: boolean;
   opponentPromises: { name: string; promise: number }[];
+  /** Solo table: list each opponent's own promise, no partner line. */
+  solo?: boolean;
   onConfirm: (n: number) => void;
   /** Tutorial mode: only `suggested` is the right answer; other taps show hints. */
   suggested?: number;
@@ -84,7 +86,7 @@ export const PromisePicker: React.FC<{
   /** Called after a number (or go zero) is picked, e.g. so a landscape
    *  side panel can scroll its confirm button into view. */
   onPick?: (n: number) => void;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner, onPick }) => {
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, solo, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner, onPick }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -132,8 +134,9 @@ export const PromisePicker: React.FC<{
         {headerRight}
       </View>
       <T size={compact ? 12 : 13}>
-        {partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}
-        {'\n'}The other side promised {otherSide} together
+        {solo
+          ? opponentPromises.map((o) => `${o.name} promised ${o.promise}`).join(' • ')
+          : `${partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}\nThe other side promised ${otherSide} together`}
       </T>
       {banner}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>

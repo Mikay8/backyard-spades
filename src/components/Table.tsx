@@ -23,7 +23,10 @@ export const TopBar: React.FC<{
   onSettings?: () => void;
   /** Short phone screens: same bar, less air (58px instead of 74). */
   compact?: boolean;
-}> = ({ us, them, deal, target, onPause, onClose, onSettings, compact }) => (
+  /** Solo table: labels for the two stacks (you, and the current leader). */
+  usLabel?: string;
+  themLabel?: string;
+}> = ({ us, them, deal, target, onPause, onClose, onSettings, compact, usLabel = 'YOU', themLabel = 'THEM' }) => (
   <View style={{ height: compact ? 58 : 74, paddingHorizontal: 12, paddingTop: compact ? 2 : 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
@@ -35,11 +38,11 @@ export const TopBar: React.FC<{
         <View style={{ flex: 1, gap: 3 }}>
           {compact ? (
             <T x size={15} numberOfLines={1}>
-              YOU {us}
+              {usLabel} {us}
             </T>
           ) : (
             <T px size={16} numberOfLines={1}>
-              YOU {us}
+              {usLabel} {us}
             </T>
           )}
           <Bar pct={(100 * us) / target} height={8} label={`You, toward ${target}`} />
@@ -47,11 +50,11 @@ export const TopBar: React.FC<{
         <View style={{ flex: 1, gap: 3 }}>
           {compact ? (
             <T x size={15} numberOfLines={1}>
-              THEM {them}
+              {themLabel} {them}
             </T>
           ) : (
             <T px size={16} numberOfLines={1}>
-              THEM {them}
+              {themLabel} {them}
             </T>
           )}
           <Bar pct={(100 * them) / target} kind="them" height={8} label={`Them, toward ${target}`} />
@@ -140,7 +143,9 @@ export const PartnerBar: React.FC<{
   info: SeatInfo;
   tiny?: boolean;
   speaking?: boolean;
-}> = ({ name, short, stem, mood, item, info, tiny, speaking }) => (
+  /** Solo table: across seat is an opponent, not your partner. */
+  solo?: boolean;
+}> = ({ name, short, stem, mood, item, info, tiny, speaking, solo }) => (
   <View
     style={{
       marginHorizontal: 12,
@@ -160,7 +165,7 @@ export const PartnerBar: React.FC<{
       size={tiny ? 30 : 38}
       mood={mood}
       item={item}
-      label={`${name}, your partner`}
+      label={solo ? name : `${name}, your partner`}
       style={[{ margin: 4 }, speaking ? { transform: [{ scale: 1.08 }] } : null]}
     />
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -180,7 +185,7 @@ export const PartnerBar: React.FC<{
             {item ? <ItemIcon id={item} size={16} label="Equipped item" /> : null}
             {role ? (
               <T size={11} numberOfLines={1}>
-                · your partner
+                {solo ? '· solo opponent' : '· your partner'}
               </T>
             ) : null}
           </View>

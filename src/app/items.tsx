@@ -1,7 +1,7 @@
 // Pick Items — the step between Pick Your Partner and the game. Put one of
 // your items on the partner you picked (or none), see how it changes their
 // stats, then START GAME. Coins sit top right; more items are in the Shed.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -193,6 +193,8 @@ const OneUseRow: React.FC<{
 
 export default function PickItems() {
   const { profile, rank, settings, equipItem, buyItem, buyAndEquipItem, startGame } = useApp();
+  const params = useLocalSearchParams<{ solo?: string }>();
+  const solo = params.solo === '1';
   const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const first = partnerFirstName(partner.id);
   const equipped = itemById(profile.equip[partner.id]);
@@ -239,7 +241,7 @@ export default function PickItems() {
 
   return (
     <Screen
-      header={<Header title="PICK ITEMS" subtitle={`for ${partner.name}`} onBack={() => goBack('/pick')} right={<CoinsPill />} />}
+      header={<Header title="PICK ITEMS" subtitle={solo ? 'Solo table: everyone for themselves' : `for ${partner.name}`} onBack={() => goBack('/pick')} right={<CoinsPill />} />}
       contentStyle={{ paddingTop: 2, gap: 10, flexGrow: 1 }}
       footer={
         <>
@@ -252,7 +254,7 @@ export default function PickItems() {
           <BtnP
             label="START GAME"
             onPress={() => {
-              startGame(partner.id);
+              startGame(partner.id, { solo });
               router.push('/game');
             }}
             testID="start-game"
@@ -273,14 +275,21 @@ export default function PickItems() {
             }}
             onEarn={() => {
               setShortItem(null);
-              startGame(partner.id);
+              startGame(partner.id, { solo });
               router.push('/game');
             }}
           />
         </>
       }
     >
+      {solo ? (
+        <T size={13}>
+          {partner.name} sits across as an opponent, at their own level. Partner items and chemistry do not apply. One-use items still work.
+        </T>
+      ) : null}
       {/* The partner, wearing the item, and what it does to their stats. */}
+      {!solo ? (
+      <>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
         <Frame stem={partner.portrait} size={112} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
         <View style={{ flex: 1 }}>
@@ -340,6 +349,8 @@ export default function PickItems() {
             })}
           </View>
         </>
+      ) : null}
+      </>
       ) : null}
       <T px size={12} accessibilityRole="header" style={{ marginTop: 10 }}>
         ONE-USE ITEMS

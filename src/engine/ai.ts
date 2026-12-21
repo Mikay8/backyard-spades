@@ -103,6 +103,8 @@ export interface AiContext {
   /** Current winner of the round so far (null when leading). */
   currentWinnerSeat: number | null;
   goingZero: boolean;
+  /** Solo table: no partner. Every seat plays its own promise. */
+  solo?: boolean;
   /** Team has already won at least its promise this deal. */
   teamMadePromise: boolean;
   /** Rounds left in this deal including this one. */
@@ -138,6 +140,7 @@ export interface AiContext {
     /** Per-seat promises and rounds won, for Monte Carlo deal simulation. */
     promises?: (number | null)[];
     wonRounds?: number[];
+    solo?: boolean;
   };
   /** Monte Carlo samples for endgame lookahead (opponents on Hard/Expert).
    *  0 or absent = heuristic play only. Partners never deep-think: their
@@ -358,7 +361,7 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   }
   // Expert pair signals: partner showed strength in a suit (won a round
   // with a King or Ace). Lead low there so partner can take it.
-  if (skill === 'expert' && ctx.signalSuit) {
+  if (!ctx.solo && skill === 'expert' && ctx.signalSuit) {
     const signalled = side.filter((c) => c.suit === ctx.signalSuit);
     if (signalled.length > 0) return lowest(signalled);
   }
@@ -377,7 +380,7 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
 
   // In Sync: your partner is going zero — lead a sure winner yourself so
   // they can duck under it instead of being forced to take the round.
-  if ((ctx.chemistryLevel ?? 0) >= 2 && ctx.partnerGoingZero) {
+  if (!ctx.solo && (ctx.chemistryLevel ?? 0) >= 2 && ctx.partnerGoingZero) {
     const bosses = side.filter((c) => isBoss(c, ctx.hand, played));
     return bosses.length > 0 ? highest(bosses) : highest(side);
   }
@@ -389,10 +392,10 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   // can trump; steer clear of suits an opponent can trump.
   if (skill === 'expert' && ctx.rounds && ctx.rounds.length > 0) {
     const voids = knownVoids(ctx.rounds);
-    const opps = [0, 1, 2, 3].filter((x) => x !== ctx.mySeat && x !== ctx.partnerSeat);
+    const opps = [0, 1, 2, 3].filter((x) => x !== ctx.mySeat && (ctx.solo || x !== ctx.partnerSeat));
     const spadesLeft = unseen(ctx.hand, played).some((c) => c.suit === 'S');
     const oppCanTrump = (s: Suit) => s !== 'S' && spadesLeft && opps.some((o) => voids[o].has(s));
-    const partnerCanTrump = (s: Suit) => s !== 'S' && voids[ctx.partnerSeat].has(s) && !oppCanTrump(s);
+    const partnerCanTrump = (s: Suit) => !ctx.solo && s !== 'S' && voids[ctx.partnerSeat].has(s) && !oppCanTrump(s);
     const feed = side.filter((c) => partnerCanTrump(c.suit));
     if (feed.length > 0) return lowest(feed);
     const safe = side.filter((c) => !oppCanTrump(c.suit));
@@ -409,7 +412,7 @@ const chooseLead = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): Car
   }
   // Getting Along: lead low in the suit your partner signalled strength
   // in, so they can win it with the big card they showed you.
-  if ((ctx.chemistryLevel ?? 0) >= 1 && ctx.signalSuit) {
+  if (!ctx.solo && (ctx.chemistryLevel ?? 0) >= 1 && ctx.signalSuit) {
     const signalled = side.filter((c) => c.suit === ctx.signalSuit);
     if (signalled.length > 0) return lowest(signalled);
   }
@@ -437,7 +440,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   const lowestWin = wins.length > 0 ? lowest(wins) : null;
   // Easy seats throw away their biggest losing card; better seats keep it.
   const discard = loses.length > 0 ? (skill === 'easy' ? highest(loses) : lowest(loses)) : lowest(legal);
-  const partnerWinning = ctx.currentWinnerSeat === ctx.partnerSeat;
+  const partnerWinning = !ctx.solo && ctx.currentWinnerSeat === ctx.partnerSeat;
   const last = ctx.plays.length === 3;
   const hasLed = ctx.hand.some((c) => c.suit === ledSuit);
 
@@ -446,7 +449,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
 
   // Hard+ (or In Sync chemistry): partner went zero and is winning this
   // round — take it off them.
-  if ((smart || (ctx.chemistryLevel ?? 0) >= 2) && ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin;
+  if (!ctx.solo && (smart || (ctx.chemistryLevel ?? 0) >= 2) && ctx.partnerGoingZero && partnerWinning && lowestWin) return lowestWin;
 
   // Hard+: a go-zero opponent is winning this round — leave it with them.
   if (smart && ctx.currentWinnerSeat !== null && ctx.zeroTargets?.includes(ctx.currentWinnerSeat)) {
@@ -525,7 +528,7 @@ const chooseFollow = (p: AiPlayer, ctx: AiContext, legal: Card[], rand: Rand): C
   // Expert pair play: partner already played low this round (ducked or
   // signalled weakness) and is not winning → take the round for the team
   // instead of ducking too and handing it over.
-  if (skill === 'expert' && !partnerWinning) {
+  if (!ctx.solo && skill === 'expert' && !partnerWinning) {
     const partnerPlay = ctx.plays.find((p) => p.seat === ctx.partnerSeat);
     if (partnerPlay && partnerPlay.card.rank <= 6) return lowestWin;
   }
@@ -566,11 +569,16 @@ interface SimState {
 const simCtx = (p: AiPlayer, ctx: AiContext, sim: SimState, seat: number): AiContext => {
   const partnerSeat = (seat + 2) % 4;
   const ds = ctx.dealState!;
+  const solo = !!ds.solo;
   const myTeam = teamOfSeat(seat) === teamOfSeat(ctx.mySeat);
-  const teamPromise = myTeam ? ds.teamPromise : ds.enemyPromise;
+  const teamPromise = solo ? Math.max(0, ds.promises?.[seat] ?? 0) : myTeam ? ds.teamPromise : ds.enemyPromise;
   const enemyPromise = myTeam ? ds.enemyPromise : ds.teamPromise;
-  const teamWon = sim.won[seat] + sim.won[partnerSeat];
+  const teamWon = solo ? ((ds.promises?.[seat] ?? 1) === 0 ? 0 : sim.won[seat]) : sim.won[seat] + sim.won[partnerSeat];
   const enemyWon = sim.won[(seat + 1) % 4] + sim.won[(seat + 3) % 4];
+  const otherNeeds = [0, 1, 2, 3]
+    .filter((x) => x !== seat)
+    .map((x) => Math.max(0, Math.max(0, ds.promises?.[x] ?? 0) - ((ds.promises?.[x] ?? 1) === 0 ? 0 : sim.won[x])))
+    .filter((n) => n > 0);
   const zeroClean = (s: number) => (ds.promises?.[s] ?? 1) === 0 && sim.won[s] === 0;
   return {
     hand: sim.hands[seat],
@@ -583,15 +591,18 @@ const simCtx = (p: AiPlayer, ctx: AiContext, sim: SimState, seat: number): AiCon
     partnerSeat,
     currentWinnerSeat: sim.plays.length ? roundWinner(sim.plays) : null,
     goingZero: zeroClean(seat),
-    teamMadePromise: teamWon >= teamPromise,
+    solo,
+    teamMadePromise: teamPromise > 0 && teamWon >= teamPromise,
     teamNeeds: Math.max(0, teamPromise - teamWon),
-    enemyNeeds: Math.max(0, enemyPromise - enemyWon),
-    enemyMadePromise: enemyWon >= enemyPromise,
+    enemyNeeds: solo ? (otherNeeds.length ? Math.min(...otherNeeds) : 0) : Math.max(0, enemyPromise - enemyWon),
+    enemyMadePromise: solo
+      ? [0, 1, 2, 3].some((x) => x !== seat && (ds.promises?.[x] ?? 0) > 0 && sim.won[x] >= (ds.promises?.[x] ?? 0))
+      : enemyWon >= enemyPromise,
     roundsLeft: sim.hands[seat].length,
     played: sim.played,
     rounds: sim.rounds,
-    partnerGoingZero: zeroClean(partnerSeat),
-    zeroTargets: [(seat + 1) % 4, (seat + 3) % 4].filter(zeroClean),
+    partnerGoingZero: solo ? false : zeroClean(partnerSeat),
+    zeroTargets: (solo ? [0, 1, 2, 3].filter((x) => x !== seat) : [(seat + 1) % 4, (seat + 3) % 4]).filter(zeroClean),
     chemistryLevel: 0,
     // No deepThink inside the simulation: heuristic brains play it out.
   };
@@ -610,11 +621,15 @@ const simulateLayout = (p: AiPlayer, ctx: AiContext, hands: Card[][], firstCard:
     rounds: [...(ctx.rounds ?? [])],
   };
   const brains: AiPlayer[] = [0, 1, 2, 3].map((seat) =>
-    teamOfSeat(seat) === teamOfSeat(ctx.mySeat)
+    ds.solo
       ? seat === ctx.mySeat
         ? p
-        : { traits: BALANCED, skill: 'normal' as Skill }
-      : { traits: BALANCED, skill: p.skill },
+        : { traits: BALANCED, skill: p.skill }
+      : teamOfSeat(seat) === teamOfSeat(ctx.mySeat)
+        ? seat === ctx.mySeat
+          ? p
+          : { traits: BALANCED, skill: 'normal' as Skill }
+        : { traits: BALANCED, skill: p.skill },
   );
   let turn = ctx.mySeat;
   let forced: Card | null = firstCard;
@@ -646,6 +661,15 @@ const simulateLayout = (p: AiPlayer, ctx: AiContext, hands: Card[][], firstCard:
   const e2 = (ctx.mySeat + 3) % 4;
   const zeroValue = (seat: number) =>
     (ds.promises?.[seat] ?? 1) === 0 ? (sim.won[seat] === 0 ? 100 : -100) : 0;
+  if (ds.solo) {
+    // Solo value: my deal points minus the best other seat's. Placement
+    // is what counts, so the leader across the table is the one to beat,
+    // not the average of three.
+    const seatValue = (seat: number) =>
+      dealValue(Math.max(0, ds.promises?.[seat] ?? 0), (ds.promises?.[seat] ?? 1) === 0 ? 0 : sim.won[seat]) + zeroValue(seat);
+    const bestOther = Math.max(...[0, 1, 2, 3].filter((x) => x !== ctx.mySeat).map(seatValue));
+    return seatValue(ctx.mySeat) - bestOther;
+  }
   return (
     dealValue(ds.teamPromise, sim.won[ctx.mySeat] + sim.won[partnerSeat]) +
     zeroValue(ctx.mySeat) +
