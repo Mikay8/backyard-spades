@@ -11,7 +11,7 @@ import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
-import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
+import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, SoloTopBar, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
 import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
@@ -24,7 +24,7 @@ import { coachHint } from '../engine/coach';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyClover, applyCloak, applySunglasses, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, playerCatchChance, setPlayerPromise, strictLegalForTurn, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applyCloak, applySunglasses, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, playerCatchChance, setPlayerPromise, soloStandings, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, rankLabel, sortHand, type Card, type Suit } from '../engine/cards';
 import {
@@ -492,6 +492,10 @@ export default function Game() {
 
   const partner = partnerById(game.partnerId);
   const first = partnerFirstName(partner.id);
+  const soloName = (seat: number) =>
+    seat === YOU ? 'You' : seat === PARTNER ? partner.name : castById(game.opponents[seat === LEFT ? 0 : 1]).name;
+  const standings = game.solo ? soloStandings(game.soloScores) : [];
+  const placeWord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : '4th');
   // A yell shows only while the table is up: not under a sheet, not on the
   // deal-score sheet, and never when table talk is switched off.
   const visibleTalk =
@@ -576,27 +580,7 @@ export default function Game() {
   // words live in its accessibility label, not on screen).
   const catchPct = Math.round(playerCatchChance(game) * 100);
   // One-use items live in the Bag: one button beside your info opens a
-  // sheet listing each item, its stock, and one action. The catch-risk
-  // chip stays on your info line so the state reads at a glance.
-  const riskChip =
-    game.liesEnabled && (game.difficulty === 'hard' || game.difficulty === 'expert') ? (
-      <View
-        style={{
-          borderRadius: 16,
-          borderWidth: 3,
-          borderColor: COLORS.ink,
-          backgroundColor: game.cloak ? '#3B3355' : '#F6C6C6',
-          paddingVertical: 2,
-          paddingHorizontal: 6,
-          alignSelf: 'center',
-        }}
-        accessibilityLabel={game.cloak ? 'Shadow Cloak on. Your bluffs cannot be caught this deal.' : `Your bluffs risk a ${catchPct}% catch chance.`}
-      >
-        <T x size={10} numberOfLines={1} style={game.cloak ? { color: COLORS.paper } : undefined}>
-          {game.cloak ? 'Uncatchable' : `Catch ${catchPct}%`}
-        </T>
-      </View>
-    ) : null;
+  // sheet listing each item, its stock, and one action.
   const lieGame = game.liesEnabled && (game.difficulty === 'hard' || game.difficulty === 'expert');
   const bagRows: BagRow[] = [
     ...(lieGame
@@ -925,9 +909,37 @@ export default function Game() {
                 <T px size={14} accessibilityRole="header">
                   Deal {d.deal} done
                 </T>
+                {game.solo && d.seatPoints ? (
+                  <View testID="solo-deal-standings" style={{ gap: 3 }}>
+                    {[YOU, LEFT, PARTNER, RIGHT].map((seat) => (
+                      <View key={seat} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <T size={14} x={seat === YOU}>
+                          {soloName(seat)} promised {d.seatPromises?.[seat] ?? 0}, won {d.seatWon[seat]}
+                        </T>
+                        <T x size={14}>{fmt(d.seatPoints![seat])}</T>
+                      </View>
+                    ))}
+                    {game.challengeBonus.us !== 0 ? <T size={13}>Calls this deal: {fmt(game.challengeBonus.us)} points, included above.</T> : null}
+                    <T size={13}>
+                      Extras bank: {game.soloExtrasBank[YOU]}. {10 - game.soloExtrasBank[YOU]} more and it is −{extrasCostPer10(game.rules.extras)}.
+                    </T>
+                    <InkLine />
+                    {standings.map((row) => (
+                      <View key={row.seat} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <T size={14} x={row.seat === YOU}>{placeWord(row.place)} {soloName(row.seat)}</T>
+                        <T x size={14}>{row.points}</T>
+                      </View>
+                    ))}
+                    {game.phase === 'gameOver' ? (
+                      <T x size={14}>{standings[0]?.seat === YOU ? `You reached ${game.target} first.` : `${soloName(standings[0]?.seat ?? LEFT)} reached ${game.target}.`}</T>
+                    ) : null}
+                  </View>
+                ) : null}
+                {!game.solo ? (
                 <T x size={17}>
                   You promised {d.usPromise}, won {d.usWon} — {fmt(d.usPoints)}
                 </T>
+                ) : null}
                 {!usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
                 {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is cut in half (up to 20 points).</T> : null}
                 {d.nickGift ? <T size={13}>Nick&rsquo;s Gift: one extra round is forgiven, off the pile.</T> : null}
@@ -935,9 +947,11 @@ export default function Game() {
                 {d.beckyExact ? <T size={13}>Right on the Nose: Bronco dug up 5 bonus points for the exact promise.</T> : null}
                 {d.cherylPoise ? <T size={13}>Old Pro&rsquo;s Poise: Ms. Cheryl steadied the table, the set penalty drops by 30 points.</T> : null}
                 {game.challengeBonus.us !== 0 ? <T size={13}>Calls this deal: {fmt(game.challengeBonus.us)} points from caught bluffs and calls.</T> : null}
+                {!game.solo ? (
                 <T x size={17}>
                   They promised {d.themPromise}, won {d.themWon} — {fmt(d.themPoints)}
                 </T>
+                ) : null}
                 {d.usExtras > 0 || game.extrasBank.us > 0 ? (
                   <T size={13}>
                     {game.rules.extras === 'off'
@@ -973,6 +987,8 @@ export default function Game() {
                     </View>
                   </View>
                 ) : null}
+                {!game.solo ? (
+                  <>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <T x size={12}>
                     You {game.scores.us}
@@ -985,7 +1001,9 @@ export default function Game() {
                   <Bar pct={(100 * game.scores.us) / game.target} style={{ flex: 1 }} />
                   <Bar pct={(100 * game.scores.them) / game.target} kind="them" style={{ flex: 1 }} />
                 </View>
-                {game.phase === 'gameOver' ? (
+                  </>
+                ) : null}
+                {!game.solo && game.phase === 'gameOver' ? (
                   <T x size={14}>
                     {game.winner === 'us'
                       ? game.scores.us >= game.target
@@ -1078,8 +1096,21 @@ export default function Game() {
           </Sheet>
         </>
   );
-  const topBarEl = (
-    <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+  const soloShort = (seat: number) =>
+    seat === YOU ? 'You' : seat === PARTNER ? (partner.short ?? first) : castById(game.opponents[seat === LEFT ? 0 : 1]).short;
+  const topBarEl = game.solo ? (
+    <SoloTopBar
+      rows={[YOU, LEFT, PARTNER, RIGHT].map((seat) => ({
+        seat,
+        name: soloShort(seat),
+        points: game.soloScores[seat],
+      }))}
+      deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+  ) : (
+    <TopBar
+      us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)}
+      them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)}
+      deal={game.dealNumber} target={game.target} compact={landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
   );
   const partnerBarEl = (
     <PartnerBar
@@ -1087,9 +1118,10 @@ export default function Game() {
               short={partner.short}
               stem={partner.portrait}
               mood={partnerMood}
-              item={profile.equip[partner.id]}
+              item={game.solo ? null : profile.equip[partner.id]}
               tiny={tiny || landscape}
               speaking={visibleTalk?.seat === PARTNER}
+              solo={game.solo}
               info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
             />
   );
@@ -1118,8 +1150,9 @@ export default function Game() {
                   <T x size={13}>−200</T>.
                 </T>
                 <T size={12}>
-                  {game.seePartnerPromise ? `${first} promised ${game.promises[PARTNER]}` : `${first} will promise after you`}
-                  {'\n'}The other side promised {(game.promises[LEFT] ?? 0) + (game.promises[RIGHT] ?? 0)} together
+                  {game.solo
+                    ? `Solo table. ${leftCast.short} promised ${game.promises[LEFT]}, ${first} promised ${game.promises[PARTNER]}, ${rightCast.short} promised ${game.promises[RIGHT]}.`
+                    : `${game.seePartnerPromise ? `${first} promised ${game.promises[PARTNER]}` : `${first} will promise after you`}\nThe other side promised ${(game.promises[LEFT] ?? 0) + (game.promises[RIGHT] ?? 0)} together`}
                 </T>
                 <BtnP
                   label="GO ZERO BLIND"
@@ -1146,7 +1179,8 @@ export default function Game() {
                 hand={myHand}
                 partnerPromise={game.promises[PARTNER]}
                 partnerName={first}
-                seePartnerPromise={game.seePartnerPromise}
+                seePartnerPromise={game.solo ? false : game.seePartnerPromise}
+                solo={game.solo}
                 compact={tiny || landscape}
                 noHints={hideGuides}
                 headerRight={bagButton}
@@ -1178,6 +1212,7 @@ export default function Game() {
                 }
                 opponentPromises={[
                   { name: leftCast.short, promise: game.promises[LEFT] ?? 0 },
+                  ...(game.solo ? [{ name: first, promise: game.promises[PARTNER] ?? 0 }] : []),
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
                 ]}
                 onConfirm={(n) => setGame(setPlayerPromise(game, n))}
@@ -1248,7 +1283,6 @@ export default function Game() {
                   info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
                   roundsLeft={Math.max(0, 13 - roundsPlayed)}
                   compact={tiny || landscape}
-                  chip={riskChip}
                   style={{ flex: 1, marginHorizontal: 0 }}
                 />
                 {bagButton}
@@ -1355,7 +1389,7 @@ export default function Game() {
             name={partner.name}
             stem={partner.portrait}
             mood={partnerMood}
-            item={profile.equip[partner.id]}
+            item={game.solo ? null : profile.equip[partner.id]}
             compact={short}
             speaking={visibleTalk?.seat === PARTNER}
             info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
@@ -1414,7 +1448,6 @@ export default function Game() {
                   info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
                   roundsLeft={Math.max(0, 13 - roundsPlayed)}
                   compact={short}
-                  chip={riskChip}
                   style={{ flex: 1, marginHorizontal: 0 }}
                 />
                 {bagButton}
