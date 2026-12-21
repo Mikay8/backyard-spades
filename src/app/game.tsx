@@ -4,16 +4,16 @@
 // deal score, pause, quit, peek (Cheater's Mirror).
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
 import { useHaptics } from '../feedback/haptics';
 import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
-import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
+import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
-import { useColumnWidth, useLayout } from '../components/Scaled';
+import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, MiniCard, Pill, Pix, Screen, Sheet, T, Toast, ItemIcon, preloadPortraits } from '../components/ui';
@@ -49,6 +49,10 @@ const AI_DELAY_MS = 450;
 // How long a table-talk yell stays up: long enough to read at a glance
 // without the next round playing under it for long.
 const TALK_MS = 2400;
+// How long the bluff verdict banner stays up before play resumes. The
+// caught-you banner gets longer: it has to land while you pick a fair card.
+const CALL_RESULT_MS = 2800;
+const CAUGHT_RESULT_MS = 4200;
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** "7 of clubs", "Ace of spades" — a card in plain words. */
@@ -59,10 +63,10 @@ const cardWords = (c: Card): string => {
 };
 
 /** Your hand face down, for the blind go-zero choice. Same layout as Hand. */
-const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, large }) => {
+const FaceDownHand: React.FC<{ count: number; large?: boolean; singleRow?: boolean }> = ({ count, large, singleRow }) => {
   const col = useColumnWidth();
   const { wide } = useLayout();
-  const lay = handLayout(count, col, { large, wide });
+  const lay = handLayout(count, col, { large, wide, singleRow });
   return (
     <View style={{ height: lay.height, width: col, alignSelf: 'center' }} accessibilityLabel="Your cards are face down">
       {Array.from({ length: count }).map((_, i) => {
@@ -92,12 +96,30 @@ const FaceDownHand: React.FC<{ count: number; large?: boolean }> = ({ count, lar
   );
 };
 
+/** The reminder pill pops when spades open, as the stamp drops into it. */
+const PopIn: React.FC<{ delay: number; reducedMotion: boolean; children: React.ReactNode }> = ({ delay, reducedMotion, children }) => {
+  const [v] = useState(() => new Animated.Value(reducedMotion || delay === 0 ? 1 : 0));
+  useEffect(() => {
+    if (reducedMotion || delay === 0) return undefined;
+    const a = Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2.4)), useNativeDriver: true })]);
+    a.start();
+    return () => a.stop();
+    // Only on mount: the pop is for the moment spades open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+      {children}
+    </Animated.View>
+  );
+};
+
 export default function Game() {
   const { game, setGame, finishGame, profile, settings, spendMirror, spendClover, spendShades, spendCloak } = useApp();
   // Short screens (phone browsers with their toolbars) get a tighter table.
   const winH = useWindowDimensions().height;
   const insets = useSafeAreaInsets();
-  const { wide, playW } = useLayout();
+  const { wide, playW, landscape, width: winW } = useLayout();
   const short = winH < 760;
   const tiny = winH < 620;
   const [hint, setHint] = useState<string | null>(null);
@@ -105,6 +127,8 @@ export default function Game() {
   const [askOpen, setAskOpen] = useState(false);
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek' | 'bag'>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const sideScrollRef = useRef<ScrollViewInstance>(null);
+  const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   // Blind go zero (house rule): each deal starts with your hand face down
   // until you look at your cards or promise zero blind.
   const [looked, setLooked] = useState(false);
@@ -171,6 +195,15 @@ export default function Game() {
       scheduleBannerClear();
       return;
     }
+    const callPromptOpen =
+      !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+    if (key === lastRoundRef.current && banner && !callPromptOpen && !bannerTimerRef.current) {
+      // The call was answered or let go: now the round can clear.
+      bannerTimerRef.current = setTimeout(() => {
+        bannerTimerRef.current = null;
+        setBanner(null);
+      }, 1100);
+    }
     if (key !== lastRoundRef.current) {
       lastRoundRef.current = key;
       const w = game.lastRoundWinner;
@@ -183,12 +216,47 @@ export default function Game() {
             : `${castById(game.opponents[w === LEFT ? 0 : 1]).short} took the round.`,
       );
       clearBannerTimer();
-      bannerTimerRef.current = setTimeout(() => {
-        bannerTimerRef.current = null;
-        setBanner(null);
-      }, settings.reducedMotion ? 600 : 750);
+      // A bluff on the last card of the round: hold the finished round on
+      // the table until the player calls it or lets it go. Clearing on the
+      // sweep timer took the cards away before they could answer.
+      if (!callPromptOpen) {
+        bannerTimerRef.current = setTimeout(() => {
+          bannerTimerRef.current = null;
+          setBanner(null);
+        }, settings.reducedMotion ? 600 : SWEEP_MS.wait + SWEEP_MS.gather + SWEEP_MS.hold + SWEEP_MS.exit + 60);
+      }
     }
-  }, [game, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
+  }, [game, banner, dismissedChallengeId, settings.reducedMotion, buzz, scheduleBannerClear, clearBannerTimer]);
+
+  // Spades broken: the first spade of a deal slams down with a stamp and
+  // a jolt of the table. Not under Lead spades anytime (no such moment).
+  const [spadeStamp, setSpadeStamp] = useState(0);
+  // undefined until the screen first sees the game, so resuming a deal
+  // where spades are already open doesn't stamp it again.
+  const brokenRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!game || game.rules.leadSpadesAnytime) return undefined;
+    const key = game.spadesBroken ? `${game.dealNumber}` : null;
+    if (brokenRef.current === undefined) {
+      brokenRef.current = key;
+      return undefined;
+    }
+    if (!key) {
+      brokenRef.current = null;
+      return undefined;
+    }
+    if (brokenRef.current === key) return undefined;
+    const fresh = brokenRef.current === null && game.phase === 'play';
+    brokenRef.current = key;
+    if (!fresh) return undefined;
+    setSpadeStamp((n) => n + 1);
+    return undefined;
+  }, [game]);
+  useEffect(() => {
+    if (!spadeStamp) return undefined;
+    const t = setTimeout(() => setSpadeStamp(0), 1500);
+    return () => clearTimeout(t);
+  }, [spadeStamp]);
 
   // The Private Eye caught a lie: the card came back. The moment plays
   // out at the table (overlay, long haptic, bubbles); the sequence is
@@ -244,7 +312,6 @@ export default function Game() {
   const lastKayCaughtRef = useRef(0);
   const lastCherylCaughtRef = useRef(0);
   const [callResult, setCallResult] = useState<{ good: boolean; title: string; text: string; card: Card | null; ledSuit: Suit | null; points: string | null; stamp?: CallStampInfo | null } | null>(null);
-  const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   const [callBarH, setCallBarH] = useState(50);
   const lastCaughtLieIdRef = useRef(0);
   const callResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -254,7 +321,7 @@ export default function Game() {
     const show = (text: string, good: boolean, card: Card | null = null, ledSuit: Suit | null = null) => {
       setCallResult({ good, title: text, text: '', card, ledSuit, points: good ? '+10' : '-10' });
       if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-      callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), CALL_RESULT_MS);
     };
     if (game.peCatch && game.peCatch.id !== lastPeCatchRef.current) {
       lastPeCatchRef.current = game.peCatch.id;
@@ -286,7 +353,7 @@ export default function Game() {
         points: '-10',
       });
       if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-      callResultTimerRef.current = setTimeout(() => setCallResult(null), 6000);
+      callResultTimerRef.current = setTimeout(() => setCallResult(null), CAUGHT_RESULT_MS);
     }
   }, [game, clearBannerTimer]);
 
@@ -439,7 +506,11 @@ export default function Game() {
   const isLegal = (c: Card) => (myTurn ? legal.some((l) => l.suit === c.suit && l.rank === c.rank) : null);
   const ledSuit = game.currentPlays.length > 0 ? game.currentPlays[0].card.suit : null;
   const plays = banner && game.lastRoundPlays.length > 0 ? game.lastRoundPlays : game.currentPlays;
-  const winnerSeat = banner ? game.lastRoundWinner : null;
+  // While a last-card bluff waits on your call, hold the finished round
+  // on the table: no sweep until you answer.
+  const callHoldingRound =
+    !!banner && !!game.challengeable && !game.challengeClosed && game.challengeable.id !== dismissedChallengeId;
+  const winnerSeat = banner && !callHoldingRound ? game.lastRoundWinner : null;
   const dealDone = game.phase === 'dealScore' || game.phase === 'gameOver';
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
@@ -610,7 +681,7 @@ export default function Game() {
       setCallResult({ good: false, title: `Honest! ${callWho.short} had no ${suitWord}`, text: 'No bluff. No more calls this deal.', card: ch.card, ledSuit: ch.ledSuit, points: '-10', stamp: { ...stamp, kind: 'honest' } });
     }
     if (callResultTimerRef.current) clearTimeout(callResultTimerRef.current);
-    callResultTimerRef.current = setTimeout(() => setCallResult(null), 4000);
+    callResultTimerRef.current = setTimeout(() => setCallResult(null), CALL_RESULT_MS);
     setGame(next);
   };
   const callBar = callOpen && ch && callWho ? (
@@ -641,8 +712,10 @@ export default function Game() {
   // panel below the hand and the exact pre-existing numbers.
   // Phones: "Table A" (slim partner bar, taller board) always; "Table B"
   // (one scrolling row of large cards, tap-again-to-play) when Large cards
-  // is on. Wide screens keep their own layout.
-  const largePhone = settings.cardSize === 'large' && !wide;
+  // is on. Wide screens keep their own layout. Landscape phones have no
+  // height for Table B's suit tabs, so Large cards there is the one-row
+  // hand with bigger cards.
+  const largePhone = settings.cardSize === 'large' && !wide && !landscape;
   const handHeight = (roomy: boolean) =>
     largePhone
       ? largeHandRow(Array.from({ length: 13 }, () => 'S')).height
@@ -769,12 +842,22 @@ export default function Game() {
     setGame(nextDeal(game));
   };
 
-  return (
-    <Screen
-      play
-      contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
-      overlay={
-        <>
+  // Landscape phone sizes: the hand runs one row across the whole width,
+  // and the table takes the height above it (the classic 390×252 board).
+  const rowW = winW - insets.left - insets.right;
+  // Large cards sideways only when the table still gets 150px above them;
+  // on the shortest phones (320 tall) the hand stays normal size.
+  const landLarge = settings.cardSize === 'large' && winH - insets.top - insets.bottom - handLayout(13, rowW, { large: true, singleRow: true }).height - 68 >= 150;
+  const landHandH = handLayout(13, rowW, { large: landLarge, singleRow: true }).height;
+  // The score bar sits above the table on the left (58 tall, compact).
+  const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 10 - 58);
+  // While you promise, nothing is on the table yet: it steps narrower so
+  // the picker's numbers and its button fit beside it without scrolling.
+  const tableW = Math.min(Math.round((tableAvailH * 390) / 252), Math.round(rowW * (game.phase === 'promise' ? 0.38 : 0.56)));
+  // The play screen's pieces, shared by the portrait column and the
+  // landscape layout (table left, side panel right, hand along the bottom).
+  const screenOverlay = (
+            <>
           {/* Hard / Expert: no turn line, so a refused card's reason pops up here. */}
           {hideGuides ? <Toast text={hint} bottom={handH + 64} /> : null}
           {/* Easy: ask your partner which card to play, and why. */}
@@ -994,48 +1077,24 @@ export default function Game() {
             <BtnP label="BACK TO THE GAME" size={12} onPress={() => setSheet(null)} />
           </Sheet>
         </>
-      }
-    >
-      {/* Live score: call bonuses count the moment they happen, not at
-          deal scoring. At dealScore the bonus is already inside scores,
-          so it is only added while the deal is live. */}
-      <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={!wide && (tiny || playW < 390)} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
-      {/* During the promise step the picker sheet covers the board at the
-          top (it states the partner's promise itself), so the partner row
-          steps aside and the hand stays on screen below the sheet. */}
-      {game.phase !== 'promise' ? (
-        wide ? (
-          <PartnerRow
-            name={partner.name}
-            stem={partner.portrait}
-            mood={partnerMood}
-            item={profile.equip[partner.id]}
-            compact={short}
-            speaking={visibleTalk?.seat === PARTNER}
-            info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
-          />
-        ) : (
-          <View style={{ marginTop: 4 }}>
-            <PartnerBar
+  );
+  const topBarEl = (
+    <TopBar us={game.scores.us + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.us : 0)} them={game.scores.them + (game.phase === 'play' || game.phase === 'promise' ? game.challengeBonus.them : 0)} deal={game.dealNumber} target={game.target} compact={landscape || (!wide && (tiny || playW < 390))} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
+  );
+  const partnerBarEl = (
+    <PartnerBar
               name={partner.name}
+              short={partner.short}
               stem={partner.portrait}
               mood={partnerMood}
               item={profile.equip[partner.id]}
-              tiny={tiny}
+              tiny={tiny || landscape}
               speaking={visibleTalk?.seat === PARTNER}
               info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
             />
-          </View>
-        )
-      ) : null}
-
-      {game.phase === 'promise' ? (
-        game.rules.blindGoZero && !looked ? (
-          <>
-            {/* Blind go zero: choose before you see your cards. The panel
-                centres in the spare height; the hand stays at the bottom. */}
-            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
-              <View style={{ marginHorizontal: 12, gap: 8 }}>
+  );
+  const blindPanelEl = (
+    <View style={{ marginHorizontal: 12, gap: 8 }}>
               <View
                 style={{
                   backgroundColor: COLORS.paper,
@@ -1074,16 +1133,9 @@ export default function Game() {
                 <BtnS label="Look at my cards" onPress={() => setLooked(true)} testID="look-at-cards" />
               </View>
               </View>
-            </View>
-            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
-            <View style={{ height: 14 }} />
-          </>
-        ) : (
-          <>
-            {/* Promise phase: the panel centres in the spare height above
-                your hand (never on top of it); the hand pins to the bottom. */}
-            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
-              <View style={{ marginHorizontal: 12, gap: 8 }}>
+  );
+  const promisePanelEl = (
+    <View style={{ marginHorizontal: 12, gap: 8 }}>
               {game.kayBadLuck ? (
                 <Pill
                   label={`Little Kay's bad luck: her ${cardWords(game.kayBadLuck.gave)} wandered across the table, and a ${cardWords(game.kayBadLuck.got)} came back.${game.promises[PARTNER] === 0 ? ' She is going zero.' : ''}`}
@@ -1095,7 +1147,7 @@ export default function Game() {
                 partnerPromise={game.promises[PARTNER]}
                 partnerName={first}
                 seePartnerPromise={game.seePartnerPromise}
-                compact={tiny}
+                compact={tiny || landscape}
                 noHints={hideGuides}
                 headerRight={bagButton}
                 banner={
@@ -1129,29 +1181,18 @@ export default function Game() {
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
                 ]}
                 onConfirm={(n) => setGame(setPlayerPromise(game, n))}
+                onPick={landscape ? () => setTimeout(() => sideScrollRef.current?.scrollToEnd({ animated: true }), 50) : undefined}
               />
               </View>
-            </View>
-            {largePhone ? (
-              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
-            ) : (
-              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
-            )}
-            <View style={{ height: 14 }} />
-          </>
-        )
-      ) : (
-        <>
-          {/* Spare height splits above the table and above the hand, so a
-              tall screen breathes instead of pooling beige in one band. */}
-          <View style={{ height: spacerAboveTable }} />
-          <TableScene
+  );
+  const tableEl = (
+    <TableScene
             left={seatInfo(game.promises[LEFT], game.wonRounds[LEFT], game.hands[LEFT].length, thinking(LEFT))}
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={budget.tableMaxH}
-            sceneH={wide ? undefined : budget.sceneH}
+            maxH={landscape ? tableAvailH : budget.tableMaxH}
+            sceneH={wide || landscape ? undefined : budget.sceneH}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, suspect: callOpen && ch?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, suspect: callOpen && ch?.seat === RIGHT }}
             suspect={callOpen && ch ? { seat: ch.seat, ledSeat: callLedSeat } : null}
@@ -1168,11 +1209,22 @@ export default function Game() {
                 : null
             }
             reducedMotion={settings.reducedMotion}
-          />
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
+            joltKey={spadeStamp || undefined}
+          >
+            {spadeStamp ? <SpadesBrokenStamp key={spadeStamp} reducedMotion={settings.reducedMotion} /> : null}
+          </TableScene>
+  );
+  const pillsEl = (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, alignItems: 'center', paddingVertical: !wide && tiny ? 2 : 4, flexWrap: 'wrap' }}>
             {!hideGuides && profile.gamesPlayed < 3 ? <Pill label="Spades beat everything" /> : null}
             {!hideGuides && !game.rules.leadSpadesAnytime ? (
-              <Pill label={game.spadesBroken ? 'Spades are open now' : 'No spade has been played yet'} open={game.spadesBroken} />
+              game.spadesBroken ? (
+                <PopIn key={`open-${game.dealNumber}-${spadeStamp ? 'stamp' : ''}`} delay={spadeStamp ? 1100 : 0} reducedMotion={settings.reducedMotion}>
+                  <Pill label="Spades are open now" open />
+                </PopIn>
+              ) : (
+                <Pill label="No spade has been played yet" />
+              )
             ) : null}
             {game.crowdFavoriteThisDeal ? (
               <Pill label="Crowd Favorite: +5 bonus points this deal" open />
@@ -1188,15 +1240,14 @@ export default function Game() {
               </BtnS>
             ) : null}
           </View>
-          {hideGuides ? null : <Coach text={status} compact={!wide && tiny} />}
-          <View style={{ height: spacerAboveHand }} />
-          <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
-            {!wide ? (
-              <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch', zIndex: callBar ? 5 : 0 }}>
+  );
+  const coachEl = hideGuides ? null : <Coach text={status} compact={landscape || (!wide && tiny)} />;
+  const youRowEl = (
+    <View style={{ flexDirection: 'row', marginHorizontal: 12, gap: 8, alignItems: 'stretch', zIndex: callBar ? 5 : 0 }}>
                 <YouLine
                   info={seatInfo(game.promises[YOU], game.wonRounds[YOU], game.hands[YOU].length, false)}
                   roundsLeft={Math.max(0, 13 - roundsPlayed)}
-                  compact={tiny}
+                  compact={tiny || landscape}
                   chip={riskChip}
                   style={{ flex: 1, marginHorizontal: 0 }}
                 />
@@ -1214,14 +1265,148 @@ export default function Game() {
                   </View>
                 ) : null}
               </View>
-            ) : null}
-            <View style={callOpen ? { opacity: 0.45 } : undefined} pointerEvents={callOpen ? 'none' : 'auto'} aria-hidden={callOpen || undefined}>
+  );
+  const playHandEl = (
+    <View style={callOpen ? { opacity: 0.45 } : undefined} pointerEvents={callOpen ? 'none' : 'auto'} aria-hidden={callOpen || undefined}>
               {largePhone ? (
                 <LargeHand cards={myHand} isLegal={isLegal} onPlay={onTapCard} />
               ) : (
-                <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={isLegal} onTap={onTapCard} />
+                <Hand cards={myHand} large={landscape ? landLarge : settings.cardSize === 'large'} roomy={roomyHand} singleRow={landscape} isLegal={isLegal} onTap={onTapCard} />
               )}
             </View>
+  );
+
+  if (landscape) {
+    // Landscape phone: the table fills the left, a side panel on the right
+    // holds the scores, your partner, the rule pills, the coach line and
+    // your line (or the promise picker), and your hand runs in one row
+    // along the bottom.
+    // The score bar needs about 290px even when a short screen shrinks
+    // the table below that, so the left column never gets narrower.
+    const leftW = Math.max(tableW, 290);
+    const sideW = rowW - leftW - 24;
+    const promising = game.phase === 'promise';
+    const blind = promising && game.rules.blindGoZero && !looked;
+    return (
+      <Screen play scroll={false} contentStyle={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(4, insets.bottom) }} overlay={screenOverlay}>
+        <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 4 }} testID="landscape-play">
+          <View style={{ width: leftW }}>
+            <ColumnWidthProvider value={leftW}>
+              <View style={{ marginLeft: -6, marginRight: -12 }}>{topBarEl}</View>
+            </ColumnWidthProvider>
+            <ColumnWidthProvider value={tableW}>
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: tableW }}>{tableEl}</View>
+              </View>
+            </ColumnWidthProvider>
+          </View>
+          <ColumnWidthProvider value={sideW}>
+            {/* Keyed by step: the promise picker scrolls down to its button,
+                and play starts back at the top with your partner showing. */}
+            <ScrollView key={promising ? 'promise' : 'play'} ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
+              {promising ? (
+                <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
+              ) : (
+                <>
+                  {partnerBarEl}
+                  {pillsEl}
+                  {coachEl ? <View style={{ marginHorizontal: -12 }}>{coachEl}</View> : null}
+                  <View style={{ marginHorizontal: -12 }}>{youRowEl}</View>
+                </>
+              )}
+            </ScrollView>
+          </ColumnWidthProvider>
+        </View>
+        <ColumnWidthProvider value={rowW}>
+          {blind ? (
+            <FaceDownHand count={myHand.length} large={landLarge} singleRow />
+          ) : promising ? (
+            largePhone ? (
+              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
+            ) : (
+              <Hand cards={myHand} large={landLarge} singleRow isLegal={() => null} onTap={() => undefined} disabled />
+            )
+          ) : (
+            playHandEl
+          )}
+        </ColumnWidthProvider>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      play
+      contentStyle={{ paddingHorizontal: 0, paddingTop: budget.scrollTopPad, paddingBottom: 0, flexGrow: 1 }}
+      overlay={
+        screenOverlay
+      }
+    >
+      {/* Live score: call bonuses count the moment they happen, not at
+          deal scoring. At dealScore the bonus is already inside scores,
+          so it is only added while the deal is live. */}
+      {topBarEl}
+      {/* During the promise step the picker sheet covers the board at the
+          top (it states the partner's promise itself), so the partner row
+          steps aside and the hand stays on screen below the sheet. */}
+      {game.phase !== 'promise' ? (
+        wide ? (
+          <PartnerRow
+            name={partner.name}
+            stem={partner.portrait}
+            mood={partnerMood}
+            item={profile.equip[partner.id]}
+            compact={short}
+            speaking={visibleTalk?.seat === PARTNER}
+            info={seatInfo(game.promises[PARTNER], game.wonRounds[PARTNER], game.hands[PARTNER].length, thinking(PARTNER))}
+          />
+        ) : (
+          <View style={{ marginTop: 4 }}>
+            {partnerBarEl}
+          </View>
+        )
+      ) : null}
+
+      {game.phase === 'promise' ? (
+        game.rules.blindGoZero && !looked ? (
+          <>
+            {/* Blind go zero: choose before you see your cards. The panel
+                centres in the spare height; the hand stays at the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              {blindPanelEl}
+            </View>
+            <FaceDownHand count={myHand.length} large={settings.cardSize === 'large'} />
+            <View style={{ height: 14 }} />
+          </>
+        ) : (
+          <>
+            {/* Promise phase: the panel centres in the spare height above
+                your hand (never on top of it); the hand pins to the bottom. */}
+            <View style={{ flex: 1, justifyContent: 'center', paddingVertical: 8 }}>
+              {promisePanelEl}
+            </View>
+            {largePhone ? (
+              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
+            ) : (
+              <Hand cards={myHand} large={settings.cardSize === 'large'} roomy={roomyHand} isLegal={() => null} onTap={() => undefined} disabled />
+            )}
+            <View style={{ height: 14 }} />
+          </>
+        )
+      ) : (
+        <>
+          {/* Spare height splits above the table and above the hand, so a
+              tall screen breathes instead of pooling beige in one band. */}
+          <View style={{ height: spacerAboveTable }} />
+          {tableEl}
+          {pillsEl}
+          {coachEl}
+          <View style={{ height: spacerAboveHand }} />
+          <View style={{ justifyContent: 'flex-end', paddingBottom: budget.bottomPad, gap: 6 }}>
+            {!wide ? (
+              youRowEl
+            ) : null}
+            {playHandEl}
             {wide && callBar ? <View style={{ marginHorizontal: 16 }}>{callBar}</View> : null}
             {wide && !callBar ? (
               <View style={{ flexDirection: 'row', marginHorizontal: 16, gap: 8, alignItems: 'stretch' }}>

@@ -50,6 +50,8 @@ export interface DealResult {
   blindZeros: boolean[];
   /** Partner's own promise / rounds won this deal (for the result review line). */
   partnerPromise: number;
+  /** Your own promise this deal (for the scout report). */
+  playerPromise: number;
   partnerWon: number;
   /** Sparrow Man's Second Wind halved this deal's set penalty. */
   secondWind?: boolean;
@@ -175,6 +177,9 @@ export interface GameState {
   caughtLie: { id: number; card: Card; byPartner: boolean } | null;
   /** How many of the player's lies have been caught this game. */
   liesCaught: number;
+  /** Bluff bookkeeping for the scout report: your bluffs tried and
+   *  caught, your Call it! calls and how many were right. */
+  bluffStats: { bluffs: number; bluffsCaught: number; calls: number; callsRight: number };
   /** Second Wind (Sparrow Man's skill) has been used this game. */
   secondWindUsed: boolean;
   /** Old Pro's Poise (Ms. Cheryl's skill) has been used this game. */
@@ -190,6 +195,8 @@ export interface GameState {
   /** Chemistry level with this partner (0–3), fixed for the whole game.
    *  Drives the teamwork perks: signal leads, zero cover, steal restraint. */
   chemistryLevel: number;
+  /** Scout reads the Expert opponents play to (null below Expert: view-only). */
+  scoutReads: import('./scout').ScoutReads | null;
   /** Set when this game came from a shared-game code: the sender's result
    *  to beat, and the item locked onto the partner. Challenge games earn
    *  no rewards and one-use items stay in the Shed. */
@@ -229,6 +236,8 @@ export interface NewGameOptions {
   partnerSkill?: Difficulty;
   /** Chemistry level with this partner, 0–3 (default 0). */
   chemistryLevel?: number;
+  scoutReads?: import('./scout').ScoutReads | null;
+  bluffStats?: { bluffs: number; bluffsCaught: number; calls: number; callsRight: number };
   seed?: number;
   /** Deal number (varies the AI's chances from deal to deal). */
   dealNumber?: number;
@@ -252,6 +261,12 @@ const dealHands = (seed: number, deal: number, fixedHands?: Card[][]): Card[][] 
   return [0, 1, 2, 3].map((seat) => sortHand(deck.slice(seat * 13, seat * 13 + 13)));
 };
 
+/** Opponents play one brain tier above the table (capped at Expert):
+ *  partner scales with difficulty, opponents scale past it. Their edge
+ *  is deeper reads and pair coordination, never a weaker partner. */
+export const opponentSkillFor = (difficulty: Difficulty): Difficulty =>
+  difficulty === 'hard' || difficulty === 'expert' ? 'expert' : difficulty;
+
 /** An opponent's promise for a hand (same seeded choice the deal start makes). */
 const opponentPromise = (
   hand: Card[],
@@ -263,9 +278,9 @@ const opponentPromise = (
 ): number =>
   choosePromise(
     hand,
-    opponentPlayer(difficulty, castById(opponents[seat === LEFT ? 0 : 1]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[seat === LEFT ? 0 : 1]).stats),
     makeRand(seed + deal * 1009 + seat * 97 + 7),
-    { promiseUp: difficulty === 'expert' },
+    { promiseUp: difficulty === 'hard' || difficulty === 'expert' },
   );
 
 /** How strong a hand is: the expected number of rounds it wins (spades
@@ -322,6 +337,8 @@ export const applyClover = (state: GameState): GameState => {
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,
+    scoutReads: state.scoutReads,
+    bluffStats: state.bluffStats,
     seed: state.seed,
     dealNumber: state.dealNumber,
     opponents: state.opponents,
@@ -401,6 +418,9 @@ export const createGame = (opts: NewGameOptions): GameState => {
   // AI promises are made at deal start (partner + both opponents).
   const difficulty = opts.difficulty ?? 'normal';
   const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
+  // Partners play at the table's level (never below Normal): difficulty
+  // sharpens both sides, and the opponents' edge is pair coordination,
+  // bluffing, and deeper reads, not a weaker partner.
   const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
   const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
@@ -418,7 +438,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
   };
   promises[LEFT] = aiPromiseFor(
     LEFT,
-    opponentPlayer(difficulty, castById(opponents[0]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[0]).stats),
     () => {
       const own = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
       return opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
@@ -429,7 +449,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
   );
   promises[RIGHT] = aiPromiseFor(
     RIGHT,
-    opponentPlayer(difficulty, castById(opponents[1]).stats),
+    opponentPlayer(opponentSkillFor(difficulty), castById(opponents[1]).stats),
     () => {
       const own = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
       // Hard+: the second opponent promises as a team. Cover a partner's
@@ -511,6 +531,8 @@ export const createGame = (opts: NewGameOptions): GameState => {
     nickGiftUsed: false,
     crowdFavoriteThisDeal: false,
     chemistryLevel: opts.chemistryLevel ?? 0,
+    scoutReads: opts.scoutReads ?? null,
+    bluffStats: opts.bluffStats ?? { bluffs: 0, bluffsCaught: 0, calls: 0, callsRight: 0 },
     challenge: opts.challenge ?? null,
     cloverDeals: opts.cloverDeals ?? [],
   };
@@ -618,6 +640,7 @@ export const playerCatchChance = (state: GameState): number => {
   if (!state.liesEnabled || (state.difficulty !== 'hard' && state.difficulty !== 'expert')) return 0;
   let chance = catchChanceForRank(state.playerRank, state.difficulty);
   if (state.opponents.includes('privateeye')) chance += 0.1;
+  if (state.scoutReads?.bluffer) chance += 0.1;
   if (state.partnerId === 'privateeye') chance -= 0.1;
   chance = Math.min(0.7, Math.max(0.05, chance));
   return Math.round((state.shades ? chance / 2 : chance) * 100) / 100;
@@ -668,15 +691,33 @@ const resolveCatch = (state: GameState): GameState => {
   };
 };
 
+
+/** How likely an opponent takes a bluff opportunity. On Expert the scout
+ *  read moves it: bluff more at players who never call or call wrong,
+ *  less at players whose calls are usually right. */
+const oppLieChance = (state: GameState): number => {
+  if (state.difficulty !== 'expert') return 0.05;
+  const r = state.scoutReads;
+  if (r?.sharpCaller) return 0.35;
+  if (r?.triggerHappy || r?.neverCalls) return 0.65;
+  return 0.5;
+};
+
 /** The player calls out an opponent's off-suit play. A real lie is caught
  *  (card back, legal replay, +10, liar banned). A wrong call costs 10
  *  points and closes challenges for the rest of the deal. */
 export const challengeLie = (state: GameState): GameState => {
   const ch = state.challengeable;
   if (!ch || state.challengeClosed || state.phase !== 'play') return state;
-  if (ch.wasLie) return resolveCatch(state);
+  const bluffStats = {
+    ...state.bluffStats,
+    calls: state.bluffStats.calls + 1,
+    callsRight: state.bluffStats.callsRight + (ch.wasLie ? 1 : 0),
+  };
+  if (ch.wasLie) return { ...resolveCatch(state), bluffStats };
   return {
     ...state,
+    bluffStats,
     challengeable: null,
     challengeClosed: true,
     challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
@@ -701,6 +742,7 @@ export const playCard = (state: GameState, seat: number, card: Card): GameState 
   // this turn (they are watching).
   if (seat === YOU && isLie(state, card)) {
     if (state.caughtLie) return state;
+    state = { ...state, bluffStats: { ...state.bluffStats, bluffs: state.bluffStats.bluffs + 1 } };
     const chance = playerCatchChance(state);
     const suitIdx = 'SHDC'.indexOf(card.suit);
     const roll = makeRand(
@@ -711,6 +753,7 @@ export const playCard = (state: GameState, seat: number, card: Card): GameState 
         ...state,
         caughtLie: { id: state.liesCaught + 1, card, byPartner: state.partnerId === 'privateeye' },
         liesCaught: state.liesCaught + 1,
+        bluffStats: { ...state.bluffStats, bluffsCaught: state.bluffStats.bluffsCaught + 1 },
         challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
       };
     }
@@ -845,7 +888,7 @@ export const playAiTurn = (state: GameState): GameState => {
   const player: AiPlayer =
     seat === PARTNER
       ? { traits: state.partnerTraits, skill: state.partnerSkill }
-      : opponentPlayer(state.difficulty, castById(state.opponents[seat === LEFT ? 0 : 1]).stats);
+      : opponentPlayer(opponentSkillFor(state.difficulty), castById(state.opponents[seat === LEFT ? 0 : 1]).stats);
   return playSeatWithAi(state, seat, player);
 };
 
@@ -1011,7 +1054,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       // Rolled once per deal per opponent, not per opportunity.
       // Hard lies in about 1 deal in 12; Expert in about half its deals.
       const lieRand = makeRand(state.seed + state.dealNumber * 1009 + seat * 7 + 31337);
-      const takesLie = lieRand() < (state.difficulty === 'expert' ? 0.5 : 0.05);
+      const takesLie = lieRand() < oppLieChance(state);
       if (takesLie && card.rank <= (state.difficulty === 'expert' ? 12 : 10) && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
         const after = applyPlay(state, seat, card);
         const oppLieUsed = [...after.oppLieUsed];
@@ -1049,7 +1092,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     // clean go-zero to protect), or the cheapest follow is a big card.
     const wantsDump = allFollowsWin && (partnerWinning || teamMade || ownZero) || lowestFollow >= 12;
     const lieRand = makeRand(state.seed + state.dealNumber * 1009 + seat * 7 + 31337);
-    const takesLie = lieRand() < (state.difficulty === 'expert' ? 0.5 : 0.05);
+    const takesLie = lieRand() < oppLieChance(state);
     if (takesLie && follows.length > 0 && dumps.length > 0 && wantsDump) {
       if (state.difficulty === 'expert') {
         const after = applyPlay(state, seat, dumps[0]);
@@ -1103,7 +1146,20 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       myZeroClean: cleanZero(seat),
       partnerZeroClean: cleanZero(partnerSeat),
       enemyZeroClean: otherTeam.some(cleanZero),
+      promises: [...state.promises],
+      wonRounds: [...state.wonRounds],
     },
+    // Monte Carlo endgame lookahead: opponents only, deeper on Expert.
+    // Partners keep their own playing level, so the ladder still means
+    // something and a sharper partner stays a real unlock.
+    deepThink:
+      seat === PARTNER || seat === YOU
+        ? 0
+        : state.difficulty === 'expert' && state.hands[seat].length <= 5
+          ? 32
+          : state.difficulty === 'hard' && state.hands[seat].length <= 3
+            ? 12
+            : 0,
     roundsLeft: state.hands[seat].length,
     played: state.playedCards,
     rounds: state.rounds,
@@ -1113,6 +1169,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     partnerNeedsRounds:
       seat === PARTNER ? Math.max(0, (state.promises[PARTNER] ?? 0) - state.wonRounds[PARTNER]) : 0,
     signalSuit,
+    scout: seat !== PARTNER && seat !== YOU ? state.scoutReads ?? undefined : undefined,
   }, rand);
   // Record partner quirk stats before the play mutates state.
   const before = state;
@@ -1179,6 +1236,7 @@ const finishDeal = (state: GameState): GameState => {
     seatWon: [...state.wonRounds],
     blindZeros: [...state.blindZeros],
     partnerPromise: state.promises[PARTNER] ?? 0,
+    playerPromise: state.promises[YOU] ?? 0,
     partnerWon: state.wonRounds[PARTNER],
   };
   // Second Wind (Sparrow Man's skill): once a game, when your team is set,
@@ -1261,6 +1319,8 @@ export const nextDeal = (state: GameState): GameState => {
     partnerTraits: state.partnerTraits,
     partnerSkill: state.partnerSkill,
     chemistryLevel: state.chemistryLevel,
+    scoutReads: state.scoutReads,
+    bluffStats: state.bluffStats,
     seed: state.seed,
     dealNumber: state.dealNumber + 1,
     opponents: state.opponents,

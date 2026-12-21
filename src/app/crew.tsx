@@ -13,11 +13,12 @@ import { Avatar, Bar, Header, Hearts, Screen, T } from '../components/ui';
 import { COLORS } from '../constants/theme';
 import { PARTNERS, type PartnerDef } from '../constants/partners';
 import { useApp } from '../state/store';
+import { EMPTY_SCOUT, scoutLines } from '../engine/scout';
 
 const CLOAK = '#3b3355';
 
 export default function Crew() {
-  const { profile, rank } = useApp();
+  const { profile, rank, settings } = useApp();
   const isMet = (p: PartnerDef) => rank >= p.unlockRank || profile.owned.includes(p.id);
   const met = PARTNERS.filter(isMet).length;
   return (
@@ -33,6 +34,20 @@ export default function Crew() {
           {met} of {PARTNERS.length} clues found{met < PARTNERS.length ? ' · rank up to meet more neighbors' : ' · you know everyone'}
         </T>
         <Bar pct={Math.round((met / PARTNERS.length) * 100)} style={{ marginTop: 6 }} />
+      </View>
+      <View
+        testID="scout-report"
+        style={{ backgroundColor: COLORS.sun, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, marginBottom: 4 }}
+      >
+        <T x size={14}>What the table has noticed about you</T>
+        {scoutLines(profile.scout ?? EMPTY_SCOUT).map((line) => (
+          <T key={line} size={12} style={{ marginTop: 2 }}>{line}</T>
+        ))}
+        <T size={11} style={{ marginTop: 4, opacity: 0.8 }}>
+          {settings.difficulty === 'expert'
+            ? 'On Expert, the table plays to this.'
+            : 'Just between us for now. On Expert, the table plays to this.'}
+        </T>
       </View>
       {PARTNERS.map((p) => {
         const known = isMet(p);
@@ -70,10 +85,10 @@ export default function Crew() {
                     </T>
                     {owned ? <Hearts chemistry={profile.partnerStats[p.id]?.chemistry ?? 0} size={12} /> : null}
                   </View>
-                  <T size={12} numberOfLines={1}>
+                  <T size={12}>
                     {p.quirk}
                   </T>
-                  <T x size={11} color={CLOAK} numberOfLines={1}>
+                  <T x size={11} color={CLOAK} numberOfLines={2}>
                     Clue: {p.clue}
                   </T>
                 </>

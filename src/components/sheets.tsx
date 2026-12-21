@@ -97,7 +97,7 @@ export const RankSheet: React.FC<{ visible: boolean; onClose: () => void }> = ({
       </View>
       <Note>
         {next
-          ? `Next unlock: Rank ${next.unlockRank} — ${next.name} (${next.price} Coins)${extra(next.unlockRank)}`
+          ? `Next unlock: Rank ${next.unlockRank} — ${profile.owned.includes(next.id) ? next.name : '???'} (${next.price} Coins)${extra(next.unlockRank)}`
           : 'Every partner is unlocked.'}
       </Note>
       <View>
@@ -109,7 +109,7 @@ export const RankSheet: React.FC<{ visible: boolean; onClose: () => void }> = ({
             <Divider />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, opacity: rank >= p.unlockRank ? 1 : 0.85 }}>
               <T size={13}>
-                Rank {p.unlockRank} — {p.name}
+                Rank {p.unlockRank} — {profile.owned.includes(p.id) ? p.name : '???'}
               </T>
               <T size={13}>{p.price} Coins</T>
             </View>

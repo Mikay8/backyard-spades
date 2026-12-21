@@ -27,7 +27,7 @@
       "supportsTablet": true
     },
     "name": "Backyard Spades",
-    "orientation": "portrait",
+    "orientation": "default",
     "plugins": [
       "expo-router",
       [
