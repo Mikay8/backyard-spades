@@ -1104,7 +1104,6 @@ export default function Game() {
         seat,
         name: soloShort(seat),
         points: game.soloScores[seat],
-        place: standings.find((r) => r.seat === seat)?.place ?? 4,
       }))}
       deal={game.dealNumber} target={game.target} onPause={() => setSheet('pause')} onSettings={() => router.push('/settings')} />
   ) : (
