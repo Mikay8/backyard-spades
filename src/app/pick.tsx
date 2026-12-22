@@ -16,7 +16,7 @@ import { LockBadge, MysteryRequirement, UnlockRequirements } from '../components
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
 import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
-import { CAST } from '../constants/cast';
+import { CAST, pickSoloTable } from '../constants/cast';
 import { boostLabel, effectiveStats, itemById } from '../constants/items';
 import { PARTNERS, PARTNER_ACCENT, STAT_LABELS, STAT_ORDER, STAT_TEXT, partnerById, playingLevelLabel, type PartnerDef } from '../constants/partners';
 import { chemistryLevelName } from '../constants/chemistry';
@@ -393,7 +393,7 @@ export default function Pick() {
       contentStyle={{ paddingTop: 2, paddingHorizontal: 0, gap: short ? 8 : 10 }}
       footer={
         <>
-          {viewingLocked ? (
+          {viewingLocked && !solo ? (
             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <View>
                 <Avatar stem={viewed.portrait} size={32} />
@@ -428,7 +428,7 @@ export default function Pick() {
             >
               <View style={{ flex: 1 }}>
                 <T x size={13}>Solo table</T>
-                <T size={12}>Everyone for themselves. Your pick sits across as an opponent.</T>
+                <T size={12}>Everyone for themselves. Three random opponents, no partner pick.</T>
               </View>
               <T x size={13}>{solo ? 'ON' : 'OFF'}</T>
             </Pressable>
@@ -448,7 +448,7 @@ export default function Pick() {
           <T size={12} center>
             {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
           </T>
-          {viewingLocked ? (
+          {viewingLocked && !solo ? (
             rank >= viewed.unlockRank ? (
               <BtnP
                 label={viewed.price === 0 ? `JOIN FREE — ${viewed.name.toUpperCase()}` : `UNLOCK — ${viewed.price} COINS`}
@@ -468,7 +468,7 @@ export default function Pick() {
               </View>
             )
           ) : (
-            <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push({ pathname: '/items', params: solo && hardLevel ? { solo: '1' } : {} })} testID="next-items" />
+            <BtnP label="NEXT — PICK ITEMS" onPress={() => router.push({ pathname: '/items', params: solo && hardLevel ? { solo: '1', table: pickSoloTable(Math.random).join(',') } : {} })} testID="next-items" />
           )}
         </>
       }

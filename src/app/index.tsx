@@ -17,6 +17,7 @@ import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { useApp } from '../state/store';
 import { effectiveDifficulty } from '../constants/difficulty';
+import { pickSoloTable } from '../constants/cast';
 
 const HomeTile: React.FC<{ title: string; sub: string; label: string; art: React.ReactNode; onPress: () => void; testID: string }> = ({ title, sub, label, art, onPress, testID }) => (
   <Pressable
@@ -124,10 +125,11 @@ export default function Home() {
         sub="Everyone for themselves. Hard and Expert."
         onPress={() => {
           // Solo is Hard/Expert only: entering from Home on Easy or
-          // Normal moves the table up to Hard so Pick opens valid.
+          // Normal moves the table up to Hard. No partner pick: three
+          // random opponents, straight to items.
           const level = effectiveDifficulty(settings.difficulty, rank);
           if (level !== 'hard' && level !== 'expert') updateSettings({ difficulty: 'hard' });
-          router.push({ pathname: '/pick', params: { solo: '1' } });
+          router.push({ pathname: '/items', params: { solo: '1', table: pickSoloTable(Math.random).join(',') } });
         }}
         testID="solo-button"
       />

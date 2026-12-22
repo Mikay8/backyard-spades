@@ -13,10 +13,10 @@ import {
   type Suit,
 } from './cards';
 import { chooseBlindZero, chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
-import { partnerById, type Stats } from '../constants/partners';
+import { PARTNERS, partnerById, type Stats } from '../constants/partners';
 import { catchChanceForRank, type Difficulty } from '../constants/difficulty';
 import { DEFAULT_HOUSE_RULES, extrasCostPer10, type HouseRules } from '../constants/houseRules';
-import { castById, pickOpponents } from '../constants/cast';
+import { castById, pickOpponents, pickSoloTable } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
 import { detectRoundEvents } from './roundEvents';
 
@@ -228,6 +228,9 @@ export interface NewGameOptions {
   partnerId: string;
   /** Solo table mode (Hard/Expert only in the UI). */
   solo?: boolean;
+  /** Solo table cast ids [left, across, right]; drawn at random when omitted.
+   *  Solo never uses partnerId to seat anyone: no partner pick. */
+  soloOpponents?: [string, string, string];
   soloScores?: number[];
   soloExtrasBank?: number[];
   /** Carried across deals: opponent lie bans and Kay's lie ban. */
@@ -344,6 +347,7 @@ export const applyClover = (state: GameState): GameState => {
   const fresh = createGame({
     partnerId: state.partnerId,
     solo: state.solo,
+    soloOpponents: state.solo ? [state.opponents[0], state.partnerId, state.opponents[1]] : undefined,
     soloScores: state.soloScores,
     soloExtrasBank: state.soloExtrasBank,
     seePartnerPromise: state.seePartnerPromise,
@@ -438,12 +442,21 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const leaderSeat = rules.firstRoundClub && clubSeat >= 0 ? clubSeat : (dealerSeat + 1) % 4;
   // AI promises are made at deal start (partner + both opponents).
   const difficulty = opts.difficulty ?? 'normal';
-  const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
+  // Solo: three random opponents, no partner pick. The across seat is
+  // stored in partnerId/opponents so the rest of the engine keeps working.
+  const soloTable = opts.solo
+    ? opts.soloOpponents ?? pickSoloTable(makeRand(seed ^ 0x5010))
+    : null;
+  const acrossId = soloTable ? soloTable[1] : opts.partnerId;
+  const acrossPartner = PARTNERS.find((x) => x.id === acrossId);
+  const partnerTraits = opts.solo
+    ? castById(acrossId).stats ?? partnerById(acrossId).stats
+    : opts.partnerTraits ?? partnerById(opts.partnerId).stats;
   // Partners play at the table's level (never below Normal): difficulty
   // sharpens both sides, and the opponents' edge is pair coordination,
   // bluffing, and deeper reads, not a weaker partner.
-  const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
-  const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
+  const partnerSkill = opts.solo ? acrossPartner?.skill ?? 'normal' : opts.partnerSkill ?? partnerById(opts.partnerId).skill;
+  const opponents: [string, string] = soloTable ? [soloTable[0], soloTable[2]] : opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
   const blindZeros = [false, false, false, false];
   const promiseRand = (seat: number) => makeRand(seed + deal * 1009 + seat * 97 + 7);
@@ -484,7 +497,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     },
   );
   return {
-    partnerId: opts.partnerId,
+    partnerId: acrossId,
     solo: opts.solo ?? false,
     soloScores: opts.soloScores ? [...opts.soloScores] : [0, 0, 0, 0],
     soloExtrasBank: opts.soloExtrasBank ? [...opts.soloExtrasBank] : [0, 0, 0, 0],
@@ -1430,6 +1443,7 @@ export const nextDeal = (state: GameState): GameState => {
   const fresh = createGame({
     partnerId: state.partnerId,
     solo: state.solo,
+    soloOpponents: state.solo ? [state.opponents[0], state.partnerId, state.opponents[1]] : undefined,
     soloScores: state.soloScores,
     soloExtrasBank: state.soloExtrasBank,
     seePartnerPromise: state.seePartnerPromise,
