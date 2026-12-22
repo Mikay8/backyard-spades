@@ -810,6 +810,8 @@ const oppLieChance = (state: GameState): number => {
 export const challengeLie = (state: GameState): GameState => {
   const ch = state.challengeable;
   if (!ch || state.phase !== 'play') return state;
+  // Never call bluff on your own partner.
+  if (!state.solo && ch.seat === PARTNER) return { ...state, challengeable: null };
   const bluffStats = {
     ...state.bluffStats,
     calls: state.bluffStats.calls + 1,
@@ -913,7 +915,11 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       }
     }
   }
-  if (seat !== YOU && state.currentPlays.length > 0) {
+  // Only opponent seats are challengeable by the player: in partner mode
+  // that is LEFT/RIGHT (never your partner, even when Kay/Cheryl/Monster
+  // lie for your team); in solo all three other seats are opponents.
+  const isOpponentSeat = state.solo ? seat !== YOU : seat === LEFT || seat === RIGHT;
+  if (isOpponentSeat && state.currentPlays.length > 0) {
     const ledSuit = state.currentPlays[0].card.suit;
     const idx = seat === LEFT ? 0 : seat === RIGHT ? 1 : 2;
     // Exposure: only the Private Eye (your partner) retroactively proves
