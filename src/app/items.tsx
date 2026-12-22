@@ -1,7 +1,7 @@
 // Pick Items — the step between Pick Your Partner and the game. Put one of
 // your items on the partner you picked (or none), see how it changes their
 // stats, then START GAME. Coins sit top right; more items are in the Shed.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { View } from 'react-native';
 import { Pressable } from '../components/Pressable';
@@ -11,6 +11,7 @@ import { NotEnoughCoins } from '../components/sheets';
 import { COLORS } from '../constants/theme';
 import { ITEMS, SIGNATURE_ITEM, boostLabel, effectiveStats, itemById, itemPrice, partnerFirstName, type ItemDef } from '../constants/items';
 import { partnerById } from '../constants/partners';
+import { castById, pickSoloTable } from '../constants/cast';
 import { difficultyDef, effectiveDifficulty } from '../constants/difficulty';
 import { houseRulesSummary } from '../constants/houseRules';
 import { useApp } from '../state/store';
@@ -193,6 +194,16 @@ const OneUseRow: React.FC<{
 
 export default function PickItems() {
   const { profile, rank, settings, equipItem, buyItem, buyAndEquipItem, startGame } = useApp();
+  const params = useLocalSearchParams<{ solo?: string; table?: string }>();
+  const solo = params.solo === '1';
+  // Solo table: three random opponents drawn before items, shown here so
+  // you know who sat down. Reshuffle redraws; Start seats exactly these.
+  const [table, setTable] = React.useState<[string, string, string]>(() => {
+    const ids = (params.table ?? '').split(',').filter(Boolean);
+    return ids.length === 3 && new Set(ids).size === 3
+      ? (ids as [string, string, string])
+      : pickSoloTable(Math.random);
+  });
   const partner = partnerById(profile.owned.includes(profile.picked) ? profile.picked : 'milo');
   const first = partnerFirstName(partner.id);
   const equipped = itemById(profile.equip[partner.id]);
@@ -239,7 +250,7 @@ export default function PickItems() {
 
   return (
     <Screen
-      header={<Header title="PICK ITEMS" subtitle={`for ${partner.name}`} onBack={() => goBack('/pick')} right={<CoinsPill />} />}
+      header={<Header title="PICK ITEMS" subtitle={solo ? 'Solo table: everyone for themselves' : `for ${partner.name}`} onBack={() => goBack(solo ? '/' : '/pick')} right={<CoinsPill />} />}
       contentStyle={{ paddingTop: 2, gap: 10, flexGrow: 1 }}
       footer={
         <>
@@ -252,7 +263,7 @@ export default function PickItems() {
           <BtnP
             label="START GAME"
             onPress={() => {
-              startGame(partner.id);
+              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
               router.push('/game');
             }}
             testID="start-game"
@@ -273,14 +284,26 @@ export default function PickItems() {
             }}
             onEarn={() => {
               setShortItem(null);
-              startGame(partner.id);
+              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
               router.push('/game');
             }}
           />
         </>
       }
     >
+      {solo ? (
+        <View style={{ gap: 8 }} testID="solo-table-summary">
+          <T x size={15}>Your table</T>
+          <T size={13}>
+            {table.map((id) => castById(id).name).join('  ·  ')}
+          </T>
+          <T size={12}>Everyone for themselves. Partner items and chemistry do not apply. One-use items still work.</T>
+          <BtnS label="New table" sub="Draw three different opponents" onPress={() => setTable(pickSoloTable(Math.random))} testID="solo-reshuffle" />
+        </View>
+      ) : null}
       {/* The partner, wearing the item, and what it does to their stats. */}
+      {!solo ? (
+      <>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
         <Frame stem={partner.portrait} size={112} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
         <View style={{ flex: 1 }}>
@@ -340,6 +363,8 @@ export default function PickItems() {
             })}
           </View>
         </>
+      ) : null}
+      </>
       ) : null}
       <T px size={12} accessibilityRole="header" style={{ marginTop: 10 }}>
         ONE-USE ITEMS

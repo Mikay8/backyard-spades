@@ -25,6 +25,8 @@ import {
 import { REVIEW_PROMPT_DELAY_MS } from '../services/reviewPrompt';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 import { buildChallengeShareText, encodeChallenge, type ChallengeData } from '../engine/challenge';
+import { BreakdownLines } from '../components/ScoreBreakdown';
+import { sumBreakdowns } from '../engine/game';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -332,13 +334,41 @@ export default function Result() {
           <Frame stem={p.portrait} size={80} mood={res.won ? 'happy' : 'wince'} item={item} label={p.name} />
           <View style={{ flex: 1 }}>
             <T px size={14} accessibilityRole="header">
-              {res.won ? 'You won the game' : 'They won the game'}
+              {res.solo
+                ? res.solo.place === 1
+                  ? 'You took the solo table'
+                  : `Solo table: ${res.solo.place === 2 ? '2nd' : res.solo.place === 3 ? '3rd' : '4th'} place`
+                : res.won
+                  ? 'You won the game'
+                  : 'They won the game'}
             </T>
             <T px size={20} style={{ marginTop: 6 }}>
-              {res.finalUs} to {res.finalThem}
+              {res.solo ? `${res.finalUs} points` : `${res.finalUs} to ${res.finalThem}`}
             </T>
           </View>
         </View>
+        {res.solo ? (
+          <View testID="solo-standings" style={{ gap: 4, marginTop: 8 }}>
+            <T px size={12}>FINAL STANDINGS</T>
+            {res.solo.standings.map((row) => (
+              <View key={row.seat} testID={`solo-game-breakdown-${row.seat}`} style={{ gap: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T size={15} x={row.seat === 0}>
+                    {row.place === 1 ? '1st' : row.place === 2 ? '2nd' : row.place === 3 ? '3rd' : '4th'} {row.name}
+                  </T>
+                  <T px size={13}>{row.points}</T>
+                </View>
+                <View style={{ marginLeft: 14 }}>
+                  <BreakdownLines
+                    b={sumBreakdowns(res.deals.map((d) => d.seatBreakdown?.[row.seat]))}
+                    size={12}
+                    labels={{ promise: 'Promises' }}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <InkLine />
         {res.deals.map((d) => {
           const blindLine = (seat: number, name: string) =>
@@ -359,10 +389,10 @@ export default function Result() {
                   Deal {d.deal}
                 </T>
                 <T size={13} style={{ flex: 1 }}>
-                  Promised {d.usPromise} • Won {d.usWon}
+                  {res.solo ? `You promised ${d.seatPromises?.[0] ?? d.usPromise} • Won ${d.seatWon?.[0] ?? d.usWon}` : `Promised ${d.usPromise} • Won ${d.usWon}`}
                 </T>
                 <T px size={12}>
-                  {fmt(d.usPoints)}
+                  {fmt(res.solo ? d.seatPoints?.[0] ?? d.usPoints : d.usPoints)}
                 </T>
               </View>
               {blindLines.map((line) => (
@@ -373,6 +403,18 @@ export default function Result() {
             </View>
           );
         })}
+        {!res.solo ? (
+          <View testID="game-breakdown" style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <T px size={11}>YOU · {res.finalUs}</T>
+              <BreakdownLines b={sumBreakdowns(res.deals.map((d) => d.usBreakdown))} size={12} labels={{ promise: 'Promises' }} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <T px size={11}>THEM · {res.finalThem}</T>
+              <BreakdownLines b={sumBreakdowns(res.deals.map((d) => d.themBreakdown))} size={12} labels={{ promise: 'Promises' }} />
+            </View>
+          </View>
+        ) : null}
         {res.rules && !isStandardRules(res.rules) ? (
           <T size={12} style={{ marginTop: 4 }}>
             House rules: {houseRulesSummary(res.rules)}
@@ -448,7 +490,9 @@ export default function Result() {
       </View>
       {res.difficulty ? (
         <T size={13} style={{ marginTop: -8 }}>
-          {difficultyDef(res.difficulty).name} game — {res.won ? `a win at this level pays ${difficultyDef(res.difficulty).winCoins} Coins and ${difficultyDef(res.difficulty).winXp} XP` : `a loss at this level pays 5 Coins and ${difficultyDef(res.difficulty).lossXp} XP`}.
+          {res.solo
+            ? `${difficultyDef(res.difficulty).name} solo table. Rewards pay by placement: 1st takes the win rate, 2nd half, 3rd and 4th the loss rate.`
+            : `${difficultyDef(res.difficulty).name} game. ${res.won ? `A win at this level pays ${difficultyDef(res.difficulty).winCoins} Coins and ${difficultyDef(res.difficulty).winXp} XP` : `A loss at this level pays 5 Coins and ${difficultyDef(res.difficulty).lossXp} XP`}.`}
         </T>
       ) : null}
       <View>
@@ -470,6 +514,7 @@ export default function Result() {
         </T>
       ) : null}
 
+      {!res.solo ? (
       <Panel style={{ padding: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T x size={13}>You and {partnerFirstName(p.id)}</T>
@@ -498,6 +543,7 @@ export default function Result() {
           </View>
         ) : null}
       </Panel>
+      ) : null}
         </>
       ) : null}
 
@@ -525,7 +571,7 @@ export default function Result() {
       ) : !readOnly ? (
         <BtnP label="PLAY AGAIN" onPress={() => router.push({ pathname: '/pick', params: { partner: res.partnerId } })} testID="play-again" />
       ) : null}
-      {!inChallenge ? (
+      {!inChallenge && !res.solo ? (
         <BtnS
           label="Challenge Friends With This Deck"
           onPress={openGameShare}

@@ -335,4 +335,17 @@ describe('random opponents from the cast', () => {
       expect(createGame({ partnerId: 'milo', seed, opponents: ['oldman', 'mailwoman'], fixedHands: deal }).promises[LEFT]).toBeGreaterThan(0);
     }
   });
+  it('opponents never both promise zero: the second covers a go-zero', () => {
+    for (const difficulty of ['easy', 'normal', 'hard', 'expert'] as const) {
+      for (let seed = 1; seed <= 400; seed++) {
+        const g = createGame({ partnerId: 'milo', seed: seed * 7919, difficulty });
+        expect(g.promises[LEFT] === 0 && g.promises[RIGHT] === 0).toBe(false);
+        const blind = createGame({
+          partnerId: 'milo', seed: seed * 104729, difficulty,
+          rules: { leadSpadesAnytime: false, extras: 'standard', blindGoZero: true, firstRoundClub: false },
+        });
+        expect(blind.promises[LEFT] === 0 && blind.promises[RIGHT] === 0).toBe(false);
+      }
+    }
+  });
 });
