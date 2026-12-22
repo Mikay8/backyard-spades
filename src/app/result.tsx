@@ -25,6 +25,8 @@ import {
 import { REVIEW_PROMPT_DELAY_MS } from '../services/reviewPrompt';
 import { difficultyDef, minDifficultyForRank } from '../constants/difficulty';
 import { buildChallengeShareText, encodeChallenge, type ChallengeData } from '../engine/challenge';
+import { BreakdownLines } from '../components/ScoreBreakdown';
+import { sumBreakdowns } from '../engine/game';
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -349,11 +351,20 @@ export default function Result() {
           <View testID="solo-standings" style={{ gap: 4, marginTop: 8 }}>
             <T px size={12}>FINAL STANDINGS</T>
             {res.solo.standings.map((row) => (
-              <View key={row.seat} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T size={15} x={row.seat === 0}>
-                  {row.place === 1 ? '1st' : row.place === 2 ? '2nd' : row.place === 3 ? '3rd' : '4th'} {row.name}
-                </T>
-                <T px size={13}>{row.points}</T>
+              <View key={row.seat} testID={`solo-game-breakdown-${row.seat}`} style={{ gap: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T size={15} x={row.seat === 0}>
+                    {row.place === 1 ? '1st' : row.place === 2 ? '2nd' : row.place === 3 ? '3rd' : '4th'} {row.name}
+                  </T>
+                  <T px size={13}>{row.points}</T>
+                </View>
+                <View style={{ marginLeft: 14 }}>
+                  <BreakdownLines
+                    b={sumBreakdowns(res.deals.map((d) => d.seatBreakdown?.[row.seat]))}
+                    size={12}
+                    labels={{ promise: 'Promises' }}
+                  />
+                </View>
               </View>
             ))}
           </View>
@@ -392,6 +403,18 @@ export default function Result() {
             </View>
           );
         })}
+        {!res.solo ? (
+          <View testID="game-breakdown" style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+            <View style={{ flex: 1, gap: 1 }}>
+              <T px size={11}>YOU · {res.finalUs}</T>
+              <BreakdownLines b={sumBreakdowns(res.deals.map((d) => d.usBreakdown))} size={12} labels={{ promise: 'Promises' }} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <T px size={11}>THEM · {res.finalThem}</T>
+              <BreakdownLines b={sumBreakdowns(res.deals.map((d) => d.themBreakdown))} size={12} labels={{ promise: 'Promises' }} />
+            </View>
+          </View>
+        ) : null}
         {res.rules && !isStandardRules(res.rules) ? (
           <T size={12} style={{ marginTop: 4 }}>
             House rules: {houseRulesSummary(res.rules)}

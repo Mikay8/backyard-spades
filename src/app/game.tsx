@@ -13,6 +13,7 @@ import { PromisePicker } from '../components/PromisePicker';
 import { BagButton, BagSheet, type BagRow } from '../components/BagSheet';
 import { Coach, Hand, LargeHand, PartnerBar, PartnerRow, SWEEP_MS, SpadesBrokenStamp, TableScene, SoloTopBar, TopBar, YouLine, YouPanel, handLayout, seatInfo, type CallStampInfo } from '../components/Table';
 import { CallPrompt, CallVerdict } from '../components/CallBar';
+import { BreakdownLines } from '../components/ScoreBreakdown';
 import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { PLAY_CHROME, largeHandRow, playBudget } from '../components/geometry';
 import { InkLine } from '../components/sheets';
@@ -24,7 +25,7 @@ import { coachHint } from '../engine/coach';
 import { castById } from '../constants/cast';
 import { COLORS } from '../constants/theme';
 import { useApp } from '../state/store';
-import { LEFT, PARTNER, RIGHT, YOU, applyClover, applyCloak, applySunglasses, challengeLie, isBlindZero, legalForTurn, nextDeal, playAiTurn, playCard, playerCatchChance, setPlayerPromise, soloStandings, strictLegalForTurn, type GameState } from '../engine/game';
+import { LEFT, PARTNER, RIGHT, YOU, applyClover, applyCloak, applySunglasses, challengeLie, legalForTurn, nextDeal, playAiTurn, playCard, playerCatchChance, setPlayerPromise, soloStandings, strictLegalForTurn, type GameState } from '../engine/game';
 import { extrasCostPer10, houseRulesSummary, isStandardRules } from '../constants/houseRules';
 import { SUIT_NAME, rankLabel, sortHand, type Card, type Suit } from '../engine/cards';
 import {
@@ -525,18 +526,6 @@ export default function Game() {
   const thinking = (s: number) => game.phase === 'play' && !banner && game.turnSeat === s;
   const d = game.lastDeal;
   const usMade = d ? d.usWon >= d.usPromise : false;
-  // Deal-sheet zero lines: blind zeros are named per seat (±200); plain
-  // zeros keep the team line (±100 each).
-  const blindDelta = (seat: number) => (isBlindZero(game, seat) ? (game.wonRounds[seat] === 0 ? 200 : -200) : 0);
-  const blindZeroLines: string[] = [];
-  if (d) {
-    if (isBlindZero(game, YOU)) blindZeroLines.push(`You went zero blind: ${fmt(blindDelta(YOU))}.`);
-    if (isBlindZero(game, PARTNER)) blindZeroLines.push(`${first} went zero blind: ${fmt(blindDelta(PARTNER))}.`);
-    const themBlind = blindDelta(LEFT) + blindDelta(RIGHT);
-    if (themBlind !== 0) blindZeroLines.push(`The other side went zero blind: ${fmt(themBlind)}.`);
-  }
-  const plainZeroUs = d ? d.goZeroDeltaUs - blindDelta(YOU) - blindDelta(PARTNER) : 0;
-  const plainZeroThem = d ? d.goZeroDeltaThem - blindDelta(LEFT) - blindDelta(RIGHT) : 0;
   const partnerMoodBase: 'happy' | 'neutral' | 'wince' = dealDone && d ? (usMade ? 'happy' : 'wince') : winnerSeat === PARTNER || winnerSeat === YOU ? 'happy' : 'neutral';
   // While someone yells, their face matches the yell.
   const talkMoodFor = (seat: number): 'happy' | 'wince' | null => (visibleTalk && visibleTalk.seat === seat && !dealDone ? talkMood(visibleTalk.trigger) : null);
@@ -923,19 +912,41 @@ export default function Game() {
                   Deal {d.deal} done
                 </T>
                 {game.solo && d.seatPoints ? (
-                  <View testID="solo-deal-standings" style={{ gap: 3 }}>
-                    {[YOU, LEFT, PARTNER, RIGHT].map((seat) => (
-                      <View key={seat} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <T size={14} x={seat === YOU}>
-                          {soloName(seat)} promised {d.seatPromises?.[seat] ?? 0}, won {d.seatWon[seat]}
+                  <View testID="solo-deal-standings" style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                    {[YOU, LEFT, PARTNER, RIGHT].map((seat) => {
+                      const promised = d.seatPromises?.[seat] ?? 0;
+                      const b = d.seatBreakdown?.[seat];
+                      return (
+                      <View key={seat} testID={`solo-breakdown-${seat}`} style={{ flexBasis: '46%', flexGrow: 1, gap: 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                          <T size={13} x={seat === YOU} style={{ flexShrink: 1 }}>
+                            {soloName(seat)}
+                          </T>
+                          <T x size={13}>{fmt(d.seatPoints![seat])}</T>
+                        </View>
+                        <T size={12}>
+                          Promised {promised === 0 ? 'zero' : promised}, won {d.seatWon[seat]}
+                          {b && b.extrasBank > 0 ? ` · ${b.extrasBank} extras banked` : ''}
                         </T>
-                        <T x size={14}>{fmt(d.seatPoints![seat])}</T>
+                        {b ? (
+                          <BreakdownLines
+                            b={b}
+                            size={12}
+                            labels={{
+                              promise: promised > 0 && d.seatWon[seat] >= promised ? 'Promise made' : 'Promise missed',
+                              goZeroBlind: !!d.blindZeros?.[seat],
+                            }}
+                          />
+                        ) : null}
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                          <T size={12}>Total</T>
+                          <T x size={12}>{game.soloScores[seat]}</T>
+                        </View>
                       </View>
-                    ))}
-                    {game.challengeBonus.us !== 0 ? <T size={13}>Calls this deal: {fmt(game.challengeBonus.us)} points, included above.</T> : null}
-                    <T size={13}>
-                      Extras bank: {game.soloExtrasBank[YOU]}. {10 - game.soloExtrasBank[YOU]} more and it is −{extrasCostPer10(game.rules.extras)}.
-                    </T>
+                      );
+                    })}
+                    </View>
                     <InkLine />
                     {standings.map((row) => (
                       <View key={row.seat} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -949,36 +960,42 @@ export default function Game() {
                   </View>
                 ) : null}
                 {!game.solo ? (
+                <>
                 <T x size={17}>
                   You promised {d.usPromise}, won {d.usWon} — {fmt(d.usPoints)}
                 </T>
+                {d.usBreakdown ? (
+                  <BreakdownLines
+                    b={d.usBreakdown}
+                    testID="us-breakdown"
+                    labels={{ promise: usMade ? 'Promise made' : 'Promise missed', goZeroBlind: !!(d.blindZeros?.[YOU] || d.blindZeros?.[PARTNER]) }}
+                  />
                 ) : null}
-                {!usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
+                {d.usBreakdown && d.usBreakdown.extrasBank > 0 ? (
+                  <T size={12}>{d.usBreakdown.extrasBank} extras banked. {10 - d.usBreakdown.extrasBank} more and it is −{extrasCostPer10(game.rules.extras)}.</T>
+                ) : null}
+                </>
+                ) : null}
+                {!game.solo && !usMade ? <T size={13}>Missed by {d.usPromise - d.usWon} — so close.</T> : null}
                 {d.secondWind ? <T size={13}>Sparrow Man&rsquo;s Second Wind: the set penalty is cut in half (up to 20 points).</T> : null}
                 {d.nickGift ? <T size={13}>Nick&rsquo;s Gift: one extra round is forgiven, off the pile.</T> : null}
                 {d.crowdFavorite ? <T size={13}>Crowd Favorite: the Luchador&rsquo;s spade win scored 5 bonus points.</T> : null}
                 {d.beckyExact ? <T size={13}>Right on the Nose: Bronco dug up 5 bonus points for the exact promise.</T> : null}
                 {d.cherylPoise ? <T size={13}>Old Pro&rsquo;s Poise: Ms. Cheryl steadied the table, the set penalty drops by 30 points.</T> : null}
-                {game.challengeBonus.us !== 0 ? <T size={13}>Calls this deal: {fmt(game.challengeBonus.us)} points from caught bluffs and calls.</T> : null}
                 {!game.solo ? (
+                <>
                 <T x size={17}>
                   They promised {d.themPromise}, won {d.themWon} — {fmt(d.themPoints)}
                 </T>
+                {d.themBreakdown ? (
+                  <BreakdownLines
+                    b={d.themBreakdown}
+                    testID="them-breakdown"
+                    labels={{ promise: d.themWon >= d.themPromise ? 'Promise made' : 'Promise missed', goZeroBlind: !!(d.blindZeros?.[LEFT] || d.blindZeros?.[RIGHT]) }}
+                  />
                 ) : null}
-                {d.usExtras > 0 || game.extrasBank.us > 0 ? (
-                  <T size={13}>
-                    {game.rules.extras === 'off'
-                      ? `Extras: ${d.usExtras} this deal — extras don’t cost anything this game.`
-                      : `Extras: ${d.usExtras} this deal, ${game.extrasBank.us} total — ${10 - game.extrasBank.us} more and it’s −${extrasCostPer10(game.rules.extras)}.`}
-                  </T>
+                </>
                 ) : null}
-                {blindZeroLines.map((line) => (
-                  <T key={line} size={13}>
-                    {line}
-                  </T>
-                ))}
-                {plainZeroUs !== 0 ? <T size={13}>Go zero: {fmt(plainZeroUs)}.</T> : null}
-                {plainZeroThem !== 0 ? <T size={13}>The other side went zero: {fmt(plainZeroThem)}.</T> : null}
                 {!isStandardRules(game.rules) ? <T size={13}>House rules: {houseRulesSummary(game.rules)}.</T> : null}
                 {dealQuotes ? (
                   <View style={{ gap: 6 }}>

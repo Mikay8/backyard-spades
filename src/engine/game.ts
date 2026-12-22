@@ -32,6 +32,40 @@ export const TEAM_OF: Record<number, 'us' | 'them'> = {
   [RIGHT]: 'them',
 };
 
+/** Where a deal's points came from. Components sum exactly to total. */
+export interface ScoreBreakdown {
+  /** +10 per promised round made, -10 per round missed. */
+  promise: number;
+  /** +1 per extra round. */
+  extras: number;
+  /** Negative: every 10 banked extras. */
+  extrasPenalty: number;
+  /** Extras banked after this deal (0-9). */
+  extrasBank: number;
+  /** Go zero +100/-100 per attempt (blind 200). */
+  goZero: number;
+  /** Call it! caught bluffs and wrong calls, +-10 each. */
+  calls: number;
+  /** Partner skill bonus points (partner mode, your side only). */
+  skill: number;
+  total: number;
+}
+
+export const breakdownSum = (b: ScoreBreakdown): number =>
+  b.promise + b.extras + b.extrasPenalty + b.goZero + b.calls + b.skill;
+
+/** Game-long component totals from deal breakdowns. */
+export const sumBreakdowns = (list: (ScoreBreakdown | undefined)[]): ScoreBreakdown => {
+  const out: ScoreBreakdown = { promise: 0, extras: 0, extrasPenalty: 0, extrasBank: 0, goZero: 0, calls: 0, skill: 0, total: 0 };
+  for (const b of list) {
+    if (!b) continue;
+    out.promise += b.promise; out.extras += b.extras; out.extrasPenalty += b.extrasPenalty;
+    out.goZero += b.goZero; out.calls += b.calls; out.skill += b.skill; out.total += b.total;
+    out.extrasBank = b.extrasBank;
+  }
+  return out;
+};
+
 export interface DealResult {
   deal: number;
   usPromise: number;
@@ -67,6 +101,11 @@ export interface DealResult {
   seatPoints?: number[];
   seatExtras?: number[];
   seatPromises?: number[];
+  /** Per-seat score breakdown (solo). */
+  seatBreakdown?: ScoreBreakdown[];
+  /** Per-side score breakdown (partner mode). */
+  usBreakdown?: ScoreBreakdown;
+  themBreakdown?: ScoreBreakdown;
 }
 
 export interface PartnerGameStats {
@@ -1324,7 +1363,11 @@ const finishDeal = (state: GameState): GameState => {
   // he catches you and the set penalty is halved.
   const secondWind =
     state.partnerId === 'sparrowman' && !state.secondWindUsed && usPromise > 0 && !usScore.madePromise;
-  let usPoints = secondWind ? usScore.points + Math.min((usPromise * 10) / 2, 20) : usScore.points;
+  const secondWindBonus = secondWind ? Math.min((usPromise * 10) / 2, 20) : 0;
+  let usPoints = usScore.points + secondWindBonus;
+  let skillBonus = secondWindBonus;
+  let usExtrasPoints = usScore.extrasPoints;
+  let usExtrasPenalty = usScore.extrasPenalty;
   if (secondWind) deal.secondWind = true;
   // The Gift (Nick's skill): once a game, one extra round is forgiven. It
   // leaves the extras bank (so it can dodge the every-10 penalty) and its
@@ -1339,6 +1382,9 @@ const finishDeal = (state: GameState): GameState => {
     const bankTotal = state.extrasBank.us + usScore.extrasThisDeal - 1;
     const penalty = Math.floor(bankTotal / 10) * extrasCostPer10(state.rules.extras);
     usPoints += usScore.extrasPenalty - penalty - 1;
+    // Breakdown shows the forgiven extra as never scored, penalty as paid.
+    usExtrasPoints = Math.max(0, usScore.extrasPoints - 1);
+    usExtrasPenalty = penalty;
     usExtrasBankAfter = bankTotal % 10;
     deal.nickGift = true;
   }
@@ -1346,12 +1392,14 @@ const finishDeal = (state: GameState): GameState => {
   // spade win of the deal.
   if (state.partnerId === 'luchador' && state.crowdFavoriteThisDeal) {
     usPoints += 5;
+    skillBonus += 5;
     deal.crowdFavorite = true;
   }
   // Right on the Nose (Becky & Bronco's skill): make your promise exactly
   // and Bronco digs up 10 bonus points.
   if (state.partnerId === 'becky' && usPromise > 0 && usWon === usPromise) {
     usPoints += 5;
+    skillBonus += 5;
     deal.beckyExact = true;
   }
   // Old Pro's Poise (Ms. Cheryl's skill): once a game, when your team is
@@ -1360,6 +1408,7 @@ const finishDeal = (state: GameState): GameState => {
     state.partnerId === 'cheryl' && !state.cherylPoiseUsed && usPromise > 0 && !usScore.madePromise;
   if (cherylPoise) {
     usPoints += 30;
+    skillBonus += 30;
     deal.cherylPoise = true;
   }
   // Challenge bonuses: caught lies, wrong calls, exposures, Kay caught.
@@ -1367,6 +1416,26 @@ const finishDeal = (state: GameState): GameState => {
   const themPoints = themScore.points + state.challengeBonus.them;
   deal.usPoints = usPoints;
   deal.themPoints = themPoints;
+  deal.usBreakdown = {
+    promise: usScore.promisePoints,
+    extras: usExtrasPoints,
+    extrasPenalty: -usExtrasPenalty,
+    extrasBank: usExtrasBankAfter,
+    goZero: usScore.goZeroDelta,
+    calls: state.challengeBonus.us,
+    skill: skillBonus,
+    total: usPoints,
+  };
+  deal.themBreakdown = {
+    promise: themScore.promisePoints,
+    extras: themScore.extrasPoints,
+    extrasPenalty: -themScore.extrasPenalty,
+    extrasBank: themScore.extrasBankAfter,
+    goZero: themScore.goZeroDelta,
+    calls: state.challengeBonus.them,
+    skill: 0,
+    total: themPoints,
+  };
   const scores = { us: state.scores.us + usPoints, them: state.scores.them + themPoints };
   const winner = gameWinner(scores, state.target);
   const next: GameState = {
@@ -1426,6 +1495,16 @@ const finishSoloDeal = (state: GameState): GameState => {
     seatPoints,
     seatExtras: seatScores.map((sc) => sc.extrasThisDeal),
     seatPromises: state.promises.map((n) => n ?? 0),
+    seatBreakdown: seatScores.map((sc, seat) => ({
+      promise: sc.promisePoints,
+      extras: sc.extrasPoints,
+      extrasPenalty: -sc.extrasPenalty,
+      extrasBank: sc.extrasBankAfter,
+      goZero: sc.goZeroDelta,
+      calls: seat === YOU ? state.challengeBonus.us : 0,
+      skill: 0,
+      total: seatPoints[seat],
+    })),
   };
   const gameOver = soloScores.some((n) => n >= state.target);
   const winner: GameState['winner'] = gameOver ? (soloPlaceOf(soloScores, YOU) === 1 ? 'us' : 'them') : null;
