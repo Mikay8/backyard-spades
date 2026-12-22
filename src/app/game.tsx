@@ -833,11 +833,18 @@ export default function Game() {
   // on the shortest phones (320 tall) the hand stays normal size.
   const landLarge = settings.cardSize === 'large' && winH - insets.top - insets.bottom - handLayout(13, rowW, { large: true, singleRow: true }).height - 68 >= 150;
   const landHandH = handLayout(13, rowW, { large: landLarge, singleRow: true }).height;
-  // The score bar sits above the table on the left (58 tall, compact).
-  const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 10 - 58);
-  // While you promise, nothing is on the table yet: it steps narrower so
-  // the picker's numbers and its button fit beside it without scrolling.
-  const tableW = Math.min(Math.round((tableAvailH * 390) / 252), Math.round(rowW * (game.phase === 'promise' ? 0.38 : 0.56)));
+  // Landscape redesign: the score bar moves into the side panel, so the
+  // table takes the full height above the hand, and the panel slims to
+  // what its bars need. The scene is composed wider than the classic
+  // 390 (sceneW) and scaled a touch past 1 (see Scaled), so the board
+  // fills its column instead of floating small beside empty beige.
+  // While you promise, the panel widens so the picker's numbers and its
+  // button fit beside the table without scrolling.
+  const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 12);
+  const landSideW = Math.min(game.phase === 'promise' ? 360 : 296, Math.round(rowW * 0.44));
+  const tableW = Math.max(290, rowW - landSideW - 24);
+  const landSceneW = Math.round(tableW / 1.12);
+  const landSceneH = Math.round(tableAvailH / 1.12);
   // The play screen's pieces, shared by the portrait column and the
   // landscape layout (table left, side panel right, hand along the bottom).
   const screenOverlay = (
@@ -1133,10 +1140,10 @@ export default function Game() {
                   borderWidth: 4,
                   borderColor: COLORS.ink,
                   borderRadius: 18,
-                  paddingVertical: 12,
+                  paddingVertical: landscape ? 8 : 12,
                   paddingHorizontal: 14,
                   boxShadow: '0 -6px 0 rgba(29,42,68,0.18)',
-                  gap: 8,
+                  gap: landscape ? 6 : 8,
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
@@ -1149,24 +1156,53 @@ export default function Game() {
                   Promise zero without looking at your cards. Win none: <T x size={13}>+200</T>. Win even one:{' '}
                   <T x size={13}>−200</T>.
                 </T>
-                <T size={12}>
+                <T size={12} numberOfLines={landscape && !game.solo ? 1 : undefined}>
                   {game.solo
                     ? `Solo table. ${leftCast.short} promised ${game.promises[LEFT]}, ${first} promised ${game.promises[PARTNER]}, ${rightCast.short} promised ${game.promises[RIGHT]}.`
-                    : `${game.seePartnerPromise ? `${first} promised ${game.promises[PARTNER]}` : `${first} will promise after you`}\nThe other side promised ${(game.promises[LEFT] ?? 0) + (game.promises[RIGHT] ?? 0)} together`}
+                    : `${game.seePartnerPromise ? `${first} promised ${game.promises[PARTNER]}` : `${first} will promise after you`}${landscape ? ' · ' : '\n'}The other side promised ${(game.promises[LEFT] ?? 0) + (game.promises[RIGHT] ?? 0)} together`}
                 </T>
-                <BtnP
-                  label="GO ZERO BLIND"
-                  size={13}
-                  onPress={() => {
-                    buzz('made');
-                    setGame(setPlayerPromise(game, 0, true));
-                  }}
-                  testID="go-zero-blind"
-                />
-                <BtnS label="Look at my cards" onPress={() => setLooked(true)} testID="look-at-cards" />
+                <View style={landscape ? { flexDirection: 'row', gap: 8, alignItems: 'stretch' } : undefined}>
+                  <BtnP
+                    label="GO ZERO BLIND"
+                    size={13}
+                    style={landscape ? { flex: 1 } : undefined}
+                    onPress={() => {
+                      buzz('made');
+                      setGame(setPlayerPromise(game, 0, true));
+                    }}
+                    testID="go-zero-blind"
+                  />
+                  <BtnS label="Look at my cards" style={landscape ? { flex: 1 } : undefined} onPress={() => setLooked(true)} testID="look-at-cards" />
+                </View>
               </View>
               </View>
   );
+  // Landscape promise: the clover hint rides as a chip in the picker
+  // title row instead of its own banner, so the whole picker fits the
+  // short side panel without scrolling.
+  const cloverChipEl = canClover ? (
+    <Pressable
+      onPress={() => setSheet('bag')}
+      accessibilityRole="button"
+      accessibilityLabel="Lucky Clover ready. Open your bag to redeal before you promise."
+      testID="clover-banner"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        height: 40,
+        backgroundColor: COLORS.note,
+        borderWidth: 3,
+        borderColor: COLORS.ink,
+        borderRadius: 10,
+        paddingHorizontal: 8,
+        boxShadow: `0 3px 0 ${COLORS.ink}`,
+      }}
+    >
+      <ItemIcon id="clover" size={18} />
+      <T x size={12}>Clover ready</T>
+    </Pressable>
+  ) : null;
   const promisePanelEl = (
     <View style={{ marginHorizontal: 12, gap: 8 }}>
               {game.kayBadLuck ? (
@@ -1182,10 +1218,16 @@ export default function Game() {
                 seePartnerPromise={game.solo ? false : game.seePartnerPromise}
                 solo={game.solo}
                 compact={tiny || landscape}
+                landscape={landscape}
                 noHints={hideGuides}
-                headerRight={bagButton}
+                headerRight={landscape ? (
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    {cloverChipEl}
+                    {bagButton}
+                  </View>
+                ) : bagButton}
                 banner={
-                  canClover ? (
+                  canClover && !landscape ? (
                     <Pressable
                       onPress={() => setSheet('bag')}
                       accessibilityRole="button"
@@ -1216,7 +1258,6 @@ export default function Game() {
                   { name: rightCast.short, promise: game.promises[RIGHT] ?? 0 },
                 ]}
                 onConfirm={(n) => setGame(setPlayerPromise(game, n))}
-                onPick={landscape ? () => setTimeout(() => sideScrollRef.current?.scrollToEnd({ animated: true }), 50) : undefined}
               />
               </View>
   );
@@ -1227,7 +1268,8 @@ export default function Game() {
             plays={plays}
             winnerSeat={winnerSeat}
             maxH={landscape ? tableAvailH : budget.tableMaxH}
-            sceneH={wide || landscape ? undefined : budget.sceneH}
+            sceneH={landscape ? landSceneH : wide ? undefined : budget.sceneH}
+            sceneW={landscape ? landSceneW : undefined}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, suspect: callOpen && ch?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, suspect: callOpen && ch?.seat === RIGHT }}
             suspect={callOpen && ch ? { seat: ch.seat, ledSeat: callLedSeat } : null}
@@ -1311,13 +1353,11 @@ export default function Game() {
   );
 
   if (landscape) {
-    // Landscape phone: the table fills the left, a side panel on the right
-    // holds the scores, your partner, the rule pills, the coach line and
-    // your line (or the promise picker), and your hand runs in one row
-    // along the bottom.
-    // The score bar needs about 290px even when a short screen shrinks
-    // the table below that, so the left column never gets narrower.
-    const leftW = Math.max(tableW, 290);
+    // Landscape phone: the board fills the left at full height, a slim
+    // side panel on the right holds the score bar, your partner, the
+    // rule pills, the coach line and your line (or the promise picker),
+    // and your hand runs in one row along the bottom.
+    const leftW = tableW;
     const sideW = rowW - leftW - 24;
     const promising = game.phase === 'promise';
     const blind = promising && game.rules.blindGoZero && !looked;
@@ -1325,9 +1365,6 @@ export default function Game() {
       <Screen play scroll={false} contentStyle={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(4, insets.bottom) }} overlay={screenOverlay}>
         <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 4 }} testID="landscape-play">
           <View style={{ width: leftW }}>
-            <ColumnWidthProvider value={leftW}>
-              <View style={{ marginLeft: -6, marginRight: -12 }}>{topBarEl}</View>
-            </ColumnWidthProvider>
             <ColumnWidthProvider value={tableW}>
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                 <View style={{ width: tableW }}>{tableEl}</View>
@@ -1338,6 +1375,7 @@ export default function Game() {
             {/* Keyed by step: the promise picker scrolls down to its button,
                 and play starts back at the top with your partner showing. */}
             <ScrollView key={promising ? 'promise' : 'play'} ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
+              <View style={{ marginHorizontal: -6 }}>{topBarEl}</View>
               {promising ? (
                 <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
               ) : (

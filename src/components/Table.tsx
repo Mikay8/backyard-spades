@@ -585,6 +585,10 @@ export const TableScene: React.FC<{
    *  ("Table A" big board) crops the art at the sides and centres the
    *  seats, cards and bubbles — all still in their tested 390×252 layer. */
   sceneH?: number;
+  /** Scene width in scene units. 390 is the classic table; wider
+   *  (landscape phones) stretches the art and spreads the opponent
+   *  seats to the edges, cards and bubbles centred in their layer. */
+  sceneW?: number;
   /** Call it!: the off-suit card under suspicion (glows, "?"), and the
    *  led card gets a LED tab so the two read together. */
   suspect?: { seat: number; ledSeat: number } | null;
@@ -593,23 +597,24 @@ export const TableScene: React.FC<{
   /** Changes when the table should jolt (first spade of a deal). */
   joltKey?: number;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, suspect, stamp, joltKey, children }) => {
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, sceneW = 390, suspect, stamp, joltKey, children }) => {
   const jolt = useJolt(joltKey, reducedMotion);
+  const spread = Math.max(0, Math.round((sceneW - 390) / 2));
   return (
-  <Scaled w={390} h={sceneH} maxH={maxH}>
-    {sceneH === 252 ? (
+  <Scaled w={sceneW} h={sceneH} maxH={maxH}>
+    {sceneH === 252 && sceneW === 390 ? (
       <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
     ) : (
       <Image
         source={{ uri: IMAGES.scene }}
         resizeMode="cover"
         accessibilityLabel="Backyard picnic table"
-        style={[{ position: 'absolute', left: 0, top: 0, width: 390, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
+        style={[{ position: 'absolute', left: 0, top: 0, width: sceneW, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
       />
     )}
-    <Animated.View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
+    <Animated.View style={{ position: 'absolute', left: Math.round((sceneW - 390) / 2), top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8 - spread} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298 + spread} />
     {plays.map((p, i) => (
       <View key={cardKey(p)} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat || suspect?.seat === p.seat ? 2 : 1 }}>
         <PlayedCard play={p} lead={i === 0} winnerSeat={winnerSeat} reducedMotion={reducedMotion}>
