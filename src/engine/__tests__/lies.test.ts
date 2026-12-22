@@ -352,7 +352,7 @@ describe('opponent lies and challenges', () => {
     }
   });
 
-  it('a wrong call costs 10 and closes challenges for the deal', () => {
+  it('a wrong call costs 10 and the panel keeps showing that deal', () => {
     // Left is genuinely out of hearts here: the spade is honest.
     const voidHands = [
       ['AH', '2C', '3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC'],
@@ -370,8 +370,11 @@ describe('opponent lies and challenges', () => {
     expect(g.challengeable?.wasLie).toBe(false);
     const wrong = challengeLie(g);
     expect(wrong.challengeBonus.us).toBe(-10);
-    expect(wrong.challengeClosed).toBe(true);
+    expect(wrong.challengeClosed).toBe(false);
     expect(wrong.challengeable).toBeNull();
+    // A later off-suit play that deal is callable again.
+    const again = challengeLie({ ...wrong, challengeable: g.challengeable });
+    expect(again.challengeBonus.us).toBe(-20);
   });
 
   it('an off-suit play that closes the round stays callable until the next lead', () => {
@@ -483,5 +486,48 @@ describe('opponent lies and challenges', () => {
       expect(covered || caught).toBe(true);
       if (covered) expect(g.wonRounds[YOU]).toBe(0);
     }
+  });
+});
+
+describe('who the player may call bluff on', () => {
+  // You lead clubs, Left follows, the across seat plays off-suit diamonds.
+  const offSuitHands = () =>
+    [
+      ['AC', '2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H', '10H', 'JH', 'QH', 'KH'],
+      ['2C', '2D', '3D', '4D', '5D', '6D', '7D', '8D', '9D', '10D', 'QD', 'KD', 'AD'],
+      ['JD', '2S', '3S', '4S', '5S', '6S', '7S', '8S', '9S', '10S', 'JS', 'QS', 'KS'],
+      ['3C', '4C', '5C', '6C', '7C', '8C', '9C', '10C', 'JC', 'QC', 'KC', 'AH', 'AS'],
+    ].map((h) => h.map(parseCard));
+  const playToAcross = (solo: boolean): GameState => {
+    let g = setPlayerPromise(
+      createGame({ partnerId: 'nick', seed: 7, fixedHands: offSuitHands(), dealerSeat: 3, difficulty: 'expert', solo }),
+      3,
+    );
+    g = playCard(g, YOU, parseCard('AC'));
+    g = playCard(g, LEFT, parseCard('2C'));
+    return playCard(g, PARTNER, parseCard('JD'));
+  };
+
+  it('partner mode: your partner playing off-suit is never challengeable', () => {
+    const g = playToAcross(false);
+    expect(g.currentPlays.some((p) => p.seat === PARTNER)).toBe(true);
+    expect(g.challengeable).toBeNull();
+  });
+
+  it('solo mode: the across opponent playing off-suit is challengeable', () => {
+    const g = playToAcross(true);
+    expect(g.challengeable?.seat).toBe(PARTNER);
+    expect(g.challengeable?.wasLie).toBe(false);
+  });
+
+  it('challengeLie refuses a partner-seat challenge in partner mode', () => {
+    const g = playToAcross(false);
+    const stale = {
+      ...g,
+      challengeable: { seat: PARTNER, card: parseCard('JD'), wasLie: true, ledSuit: 'C' as const, id: 999 },
+    };
+    const after = challengeLie(stale);
+    expect(after.challengeable).toBeNull();
+    expect(after.challengeBonus.us).toBe(g.challengeBonus.us);
   });
 });

@@ -13,10 +13,10 @@ import {
   type Suit,
 } from './cards';
 import { chooseBlindZero, chooseCard, choosePromise, estimateRaw, makeRand, opponentPlayer, type AiPlayer } from './ai';
-import { partnerById, type Stats } from '../constants/partners';
+import { PARTNERS, partnerById, type Stats } from '../constants/partners';
 import { catchChanceForRank, type Difficulty } from '../constants/difficulty';
 import { DEFAULT_HOUSE_RULES, extrasCostPer10, type HouseRules } from '../constants/houseRules';
-import { castById, pickOpponents } from '../constants/cast';
+import { castById, pickOpponents, pickSoloTable } from '../constants/cast';
 import { gameWinner, scoreDeal } from './scoring';
 import { detectRoundEvents } from './roundEvents';
 
@@ -30,6 +30,40 @@ export const TEAM_OF: Record<number, 'us' | 'them'> = {
   [PARTNER]: 'us',
   [LEFT]: 'them',
   [RIGHT]: 'them',
+};
+
+/** Where a deal's points came from. Components sum exactly to total. */
+export interface ScoreBreakdown {
+  /** +10 per promised round made, -10 per round missed. */
+  promise: number;
+  /** +1 per extra round. */
+  extras: number;
+  /** Negative: every 10 banked extras. */
+  extrasPenalty: number;
+  /** Extras banked after this deal (0-9). */
+  extrasBank: number;
+  /** Go zero +100/-100 per attempt (blind 200). */
+  goZero: number;
+  /** Call it! caught bluffs and wrong calls, +-10 each. */
+  calls: number;
+  /** Partner skill bonus points (partner mode, your side only). */
+  skill: number;
+  total: number;
+}
+
+export const breakdownSum = (b: ScoreBreakdown): number =>
+  b.promise + b.extras + b.extrasPenalty + b.goZero + b.calls + b.skill;
+
+/** Game-long component totals from deal breakdowns. */
+export const sumBreakdowns = (list: (ScoreBreakdown | undefined)[]): ScoreBreakdown => {
+  const out: ScoreBreakdown = { promise: 0, extras: 0, extrasPenalty: 0, extrasBank: 0, goZero: 0, calls: 0, skill: 0, total: 0 };
+  for (const b of list) {
+    if (!b) continue;
+    out.promise += b.promise; out.extras += b.extras; out.extrasPenalty += b.extrasPenalty;
+    out.goZero += b.goZero; out.calls += b.calls; out.skill += b.skill; out.total += b.total;
+    out.extrasBank = b.extrasBank;
+  }
+  return out;
 };
 
 export interface DealResult {
@@ -63,6 +97,15 @@ export interface DealResult {
   nickGift?: boolean;
   /** The Luchador's Crowd Favorite scored its 5 bonus points this deal. */
   crowdFavorite?: boolean;
+  /** Solo table only: points, extras and promises per seat this deal. */
+  seatPoints?: number[];
+  seatExtras?: number[];
+  seatPromises?: number[];
+  /** Per-seat score breakdown (solo). */
+  seatBreakdown?: ScoreBreakdown[];
+  /** Per-side score breakdown (partner mode). */
+  usBreakdown?: ScoreBreakdown;
+  themBreakdown?: ScoreBreakdown;
 }
 
 export interface PartnerGameStats {
@@ -88,6 +131,13 @@ export type GamePhase = 'promise' | 'play' | 'dealScore' | 'gameOver';
 
 export interface GameState {
   partnerId: string;
+  /** Solo table (Hard/Expert): everyone for themselves. The picked crew
+   *  member sits across as a third opponent at their own playing level.
+   *  Per-seat scores live in soloScores; scores.us mirrors your points and
+   *  scores.them the best other seat, so legacy readers stay sane. */
+  solo: boolean;
+  soloScores: number[];
+  soloExtrasBank: number[];
   dealNumber: number;
   dealerSeat: number;
   hands: Card[][];
@@ -155,7 +205,8 @@ export interface GameState {
   oppLiedSuits: Record<number, Suit[]>;
   /** The latest opponent off-suit play the player may challenge. */
   challengeable: { seat: number; card: Card; wasLie: boolean; ledSuit: Suit; id: number } | null;
-  /** A wrong call was made this deal: no more challenges until next deal. */
+  /** Legacy: wrong calls used to close challenges for the deal. Kept
+   *  for save compatibility; always false now, the panel keeps showing. */
   challengeClosed: boolean;
   /** Challenge bonus points for this deal, by team (can be negative). */
   challengeBonus: { us: number; them: number };
@@ -214,6 +265,13 @@ export interface ChallengeInfo {
 
 export interface NewGameOptions {
   partnerId: string;
+  /** Solo table mode (Hard/Expert only in the UI). */
+  solo?: boolean;
+  /** Solo table cast ids [left, across, right]; drawn at random when omitted.
+   *  Solo never uses partnerId to seat anyone: no partner pick. */
+  soloOpponents?: [string, string, string];
+  soloScores?: number[];
+  soloExtrasBank?: number[];
   /** Carried across deals: opponent lie bans and Kay's lie ban. */
   oppLieBanned?: boolean[];
   kayLieBanned?: boolean;
@@ -327,6 +385,10 @@ export const applyClover = (state: GameState): GameState => {
   if (!best) return { ...state, cloverUsed: true, cloverDeals };
   const fresh = createGame({
     partnerId: state.partnerId,
+    solo: state.solo,
+    soloOpponents: state.solo ? [state.opponents[0], state.partnerId, state.opponents[1]] : undefined,
+    soloScores: state.soloScores,
+    soloExtrasBank: state.soloExtrasBank,
     seePartnerPromise: state.seePartnerPromise,
     target: state.target,
     dealerSeat: state.dealerSeat,
@@ -348,6 +410,8 @@ export const applyClover = (state: GameState): GameState => {
     ...fresh,
     scores: state.scores,
     extrasBank: state.extrasBank,
+    soloScores: state.soloScores,
+    soloExtrasBank: state.soloExtrasBank,
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
     partnerStats: carryPartnerCounters(fresh, state.partnerStats),
@@ -389,7 +453,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
   // King of spades, a side Ace, or a fourth spade), that card ends up
   // across the table and a low card comes back before anyone promises.
   let kayBadLuck: { gave: Card; got: Card } | null = null;
-  if (opts.partnerId === 'kay') {
+  if (opts.partnerId === 'kay' && !opts.solo) {
     const hers = hands[PARTNER];
     const est = estimateRaw(hers, 'normal');
     const sp = hers.filter((c) => c.suit === 'S');
@@ -417,20 +481,29 @@ export const createGame = (opts: NewGameOptions): GameState => {
   const leaderSeat = rules.firstRoundClub && clubSeat >= 0 ? clubSeat : (dealerSeat + 1) % 4;
   // AI promises are made at deal start (partner + both opponents).
   const difficulty = opts.difficulty ?? 'normal';
-  const partnerTraits = opts.partnerTraits ?? partnerById(opts.partnerId).stats;
+  // Solo: three random opponents, no partner pick. The across seat is
+  // stored in partnerId/opponents so the rest of the engine keeps working.
+  const soloTable = opts.solo
+    ? opts.soloOpponents ?? pickSoloTable(makeRand(seed ^ 0x5010))
+    : null;
+  const acrossId = soloTable ? soloTable[1] : opts.partnerId;
+  const acrossPartner = PARTNERS.find((x) => x.id === acrossId);
+  const partnerTraits = opts.solo
+    ? castById(acrossId).stats ?? partnerById(acrossId).stats
+    : opts.partnerTraits ?? partnerById(opts.partnerId).stats;
   // Partners play at the table's level (never below Normal): difficulty
   // sharpens both sides, and the opponents' edge is pair coordination,
   // bluffing, and deeper reads, not a weaker partner.
-  const partnerSkill = opts.partnerSkill ?? partnerById(opts.partnerId).skill;
-  const opponents = opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
+  const partnerSkill = opts.solo ? acrossPartner?.skill ?? 'normal' : opts.partnerSkill ?? partnerById(opts.partnerId).skill;
+  const opponents: [string, string] = soloTable ? [soloTable[0], soloTable[2]] : opts.opponents ?? pickOpponents(opts.partnerId, makeRand(seed ^ 0x5eed));
   const promises: (number | null)[] = [null, null, null, null];
   const blindZeros = [false, false, false, false];
   const promiseRand = (seat: number) => makeRand(seed + deal * 1009 + seat * 97 + 7);
   // House rule: an AI seat may promise zero blind — decided from Daredevil
   // and skill before "seeing" its hand, on its own rand stream so the
   // normal promise streams never shift. Both sides roll the same way.
-  const aiPromiseFor = (seat: number, player: AiPlayer, normal: () => number): number => {
-    if (rules.blindGoZero && chooseBlindZero(player, makeRand(seed + deal * 1009 + seat * 97 + 31))) {
+  const aiPromiseFor = (seat: number, player: AiPlayer, normal: () => number, allowBlind = true): number => {
+    if (allowBlind && rules.blindGoZero && chooseBlindZero(player, makeRand(seed + deal * 1009 + seat * 97 + 31))) {
       blindZeros[seat] = true;
       return 0;
     }
@@ -441,7 +514,7 @@ export const createGame = (opts: NewGameOptions): GameState => {
     opponentPlayer(opponentSkillFor(difficulty), castById(opponents[0]).stats),
     () => {
       const own = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
-      return opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
+      return !opts.solo && opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
     },
   );
   promises[PARTNER] = aiPromiseFor(PARTNER, { traits: partnerTraits, skill: partnerSkill }, () =>
@@ -452,18 +525,27 @@ export const createGame = (opts: NewGameOptions): GameState => {
     opponentPlayer(opponentSkillFor(difficulty), castById(opponents[1]).stats),
     () => {
       const own = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
-      // Hard+: the second opponent promises as a team. Cover a partner's
-      // go-zero with one more; shade one down when the partner already
-      // promised big, so the pair does not overpromise into a set.
-      if ((difficulty === 'hard' || difficulty === 'expert') && own > 0) {
-        if (promises[LEFT] === 0) return Math.min(13, own + 1);
-        if ((promises[LEFT] ?? 0) >= 4) return Math.max(1, own - 1);
+      // The second opponent promises as a team: never both go zero, so a
+      // partner's go-zero is always covered by at least 1. Hard+ also
+      // covers it with one more, and shades one down when the partner
+      // already promised big, so the pair does not overpromise into a set.
+      if (!opts.solo && promises[LEFT] === 0) {
+        if (own === 0) return 1;
+        if (difficulty === 'hard' || difficulty === 'expert') return Math.min(13, own + 1);
+      }
+      if (!opts.solo && (difficulty === 'hard' || difficulty === 'expert') && own > 0 && (promises[LEFT] ?? 0) >= 4) {
+        return Math.max(1, own - 1);
       }
       return own;
     },
+    // No blind go-zero on top of a partner's go-zero either.
+    opts.solo || promises[LEFT] !== 0,
   );
   return {
-    partnerId: opts.partnerId,
+    partnerId: acrossId,
+    solo: opts.solo ?? false,
+    soloScores: opts.soloScores ? [...opts.soloScores] : [0, 0, 0, 0],
+    soloExtrasBank: opts.soloExtrasBank ? [...opts.soloExtrasBank] : [0, 0, 0, 0],
     dealNumber: deal,
     dealerSeat,
     hands,
@@ -509,9 +591,9 @@ export const createGame = (opts: NewGameOptions): GameState => {
     monsterSecondLieUsed: false,
     liesEnabled: opts.liesEnabled ?? true,
     playerRank: opts.playerRank ?? 40,
-    oppLieUsed: [0, 0],
-    oppDumpUsed: [0, 0],
-    oppLieBanned: opts.oppLieBanned ?? [false, false],
+    oppLieUsed: opts.solo ? [0, 0, 0] : [0, 0],
+    oppDumpUsed: opts.solo ? [0, 0, 0] : [0, 0],
+    oppLieBanned: opts.oppLieBanned ?? (opts.solo ? [false, false, false] : [false, false]),
     oppLiedSuits: {},
     challengeable: null,
     challengeClosed: false,
@@ -575,6 +657,24 @@ export const teamWon = (state: GameState, team: 'us' | 'them'): number => {
   return seats.reduce((sum, s) => sum + (isGoZero(state, s) ? 0 : state.wonRounds[s]), 0);
 };
 
+export interface SoloStanding { seat: number; points: number; place: number }
+
+/** Solo standings, best first. Ties share a place (1st, 1st, 3rd, 4th). */
+export const soloStandings = (scores: number[]): SoloStanding[] => {
+  const sorted = scores.map((points, seat) => ({ seat, points })).sort((a, b) => b.points - a.points || a.seat - b.seat);
+  return sorted.map((row, i) => ({
+    ...row,
+    place: i > 0 && sorted[i - 1].points === row.points ? soloStandingsPlace(sorted, i) : i + 1,
+  }));
+};
+const soloStandingsPlace = (sorted: { points: number }[], i: number): number => {
+  let j = i;
+  while (j > 0 && sorted[j - 1].points === sorted[i].points) j--;
+  return j + 1;
+};
+export const soloPlaceOf = (scores: number[], seat: number): number =>
+  soloStandings(scores).find((r) => r.seat === seat)?.place ?? 4;
+
 export const isGoZero = (state: GameState, seat: number): boolean => state.promises[seat] === 0;
 
 /** The seat promised zero without seeing its cards (house rule). */
@@ -590,6 +690,7 @@ export const setPlayerPromise = (state: GameState, promise: number, blind = fals
   // big so the pair does not overpromise into a set.
   const partnerPromise = next.promises[PARTNER];
   if (
+    !state.solo &&
     (state.partnerSkill === 'hard' || state.partnerSkill === 'expert') &&
     partnerPromise !== null &&
     partnerPromise > 0
@@ -641,7 +742,7 @@ export const playerCatchChance = (state: GameState): number => {
   let chance = catchChanceForRank(state.playerRank, state.difficulty);
   if (state.opponents.includes('privateeye')) chance += 0.1;
   if (state.scoutReads?.bluffer) chance += 0.1;
-  if (state.partnerId === 'privateeye') chance -= 0.1;
+  if (!state.solo && state.partnerId === 'privateeye') chance -= 0.1;
   chance = Math.min(0.7, Math.max(0.05, chance));
   return Math.round((state.shades ? chance / 2 : chance) * 100) / 100;
 };
@@ -658,7 +759,7 @@ export const playerCatchChance = (state: GameState): number => {
 const resolveCatch = (state: GameState): GameState => {
   const ch = state.challengeable;
   if (!ch || !ch.wasLie) return state;
-  const idx = ch.seat === LEFT ? 0 : 1;
+  const idx = ch.seat === LEFT ? 0 : ch.seat === RIGHT ? 1 : 2;
   const hands = state.hands.map((h, i) => (i === ch.seat ? sortHand([...h, ch.card]) : h));
   const oppLieUsed = [...state.oppLieUsed];
   oppLieUsed[idx] = 99;
@@ -705,10 +806,12 @@ const oppLieChance = (state: GameState): number => {
 
 /** The player calls out an opponent's off-suit play. A real lie is caught
  *  (card back, legal replay, +10, liar banned). A wrong call costs 10
- *  points and closes challenges for the rest of the deal. */
+ *  points; the panel keeps showing on later off-suit plays that deal. */
 export const challengeLie = (state: GameState): GameState => {
   const ch = state.challengeable;
-  if (!ch || state.challengeClosed || state.phase !== 'play') return state;
+  if (!ch || state.phase !== 'play') return state;
+  // Never call bluff on your own partner.
+  if (!state.solo && ch.seat === PARTNER) return { ...state, challengeable: null };
   const bluffStats = {
     ...state.bluffStats,
     calls: state.bluffStats.calls + 1,
@@ -719,7 +822,6 @@ export const challengeLie = (state: GameState): GameState => {
     ...state,
     bluffStats,
     challengeable: null,
-    challengeClosed: true,
     challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
   };
 };
@@ -751,7 +853,7 @@ export const playCard = (state: GameState, seat: number, card: Card): GameState 
     if (chance > 0 && roll < chance) {
       return {
         ...state,
-        caughtLie: { id: state.liesCaught + 1, card, byPartner: state.partnerId === 'privateeye' },
+        caughtLie: { id: state.liesCaught + 1, card, byPartner: !state.solo && state.partnerId === 'privateeye' },
         liesCaught: state.liesCaught + 1,
         bluffStats: { ...state.bluffStats, bluffsCaught: state.bluffStats.bluffsCaught + 1 },
         challengeBonus: { ...state.challengeBonus, us: state.challengeBonus.us - 10 },
@@ -788,7 +890,7 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
   // seat still held the led suit. Playing a suit they lied about exposes
   // them. The Private Eye as your partner catches lies on the spot 30%
   // of the time: the card never lands and the liar must replay legally.
-  if ((seat === LEFT || seat === RIGHT) && state.currentPlays.length > 0) {
+  if (!state.solo && (seat === LEFT || seat === RIGHT) && state.currentPlays.length > 0) {
     const ledSuitPe = state.currentPlays[0].card.suit;
     if (
       card.suit !== ledSuitPe &&
@@ -800,9 +902,9 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       const roll = makeRand(state.seed + state.dealNumber * 1009 + state.playedCards.length * 31 + seat * 7 + 777)();
       if (roll < 0.3) {
         const oppLieUsed = [...state.oppLieUsed];
-        oppLieUsed[seat === LEFT ? 0 : 1] = 99;
+        oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] = 99;
         const oppDumpUsed = [...state.oppDumpUsed];
-        oppDumpUsed[seat === LEFT ? 0 : 1] = 99;
+        oppDumpUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] = 99;
         return {
           ...state,
           peCatch: { seat, card, id: (state.peCatch?.id ?? 0) + 1 },
@@ -813,12 +915,16 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
       }
     }
   }
-  if ((seat === LEFT || seat === RIGHT) && state.currentPlays.length > 0) {
+  // Only opponent seats are challengeable by the player: in partner mode
+  // that is LEFT/RIGHT (never your partner, even when Kay/Cheryl/Monster
+  // lie for your team); in solo all three other seats are opponents.
+  const isOpponentSeat = state.solo ? seat !== YOU : seat === LEFT || seat === RIGHT;
+  if (isOpponentSeat && state.currentPlays.length > 0) {
     const ledSuit = state.currentPlays[0].card.suit;
-    const idx = seat === LEFT ? 0 : 1;
+    const idx = seat === LEFT ? 0 : seat === RIGHT ? 1 : 2;
     // Exposure: only the Private Eye (your partner) retroactively proves
     // a lie when the liar later plays the suit they claimed not to hold.
-    if (card.suit === ledSuit && state.partnerId === 'privateeye' && (state.oppLiedSuits[seat] ?? []).includes(ledSuit)) {
+    if (!state.solo && card.suit === ledSuit && state.partnerId === 'privateeye' && (state.oppLiedSuits[seat] ?? []).includes(ledSuit)) {
       next.exposedLie = { seat, suit: ledSuit, id: (state.exposedLie?.id ?? 0) + 1 };
       next.challengeBonus = { ...state.challengeBonus, us: state.challengeBonus.us + 10 };
       next.oppLieUsed = [...state.oppLieUsed];
@@ -869,7 +975,7 @@ const applyPlay = (state: GameState, seat: number, card: Card): GameState => {
     // Crowd Favorite (the Luchador's skill): the first round he wins with
     // a spade each deal scores 5 bonus points at deal end.
     const winningCard = next.lastRoundPlays.find((p) => p.seat === PARTNER)?.card;
-    if (state.partnerId === 'luchador' && !state.crowdFavoriteThisDeal && winningCard?.suit === 'S') {
+    if (!state.solo && state.partnerId === 'luchador' && !state.crowdFavoriteThisDeal && winningCard?.suit === 'S') {
       next.crowdFavoriteThisDeal = true;
     }
   }
@@ -906,6 +1012,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // when following suit would lose a round the other team is winning. The
   // Private Eye never catches it.
   if (
+    !state.solo &&
     seat === PARTNER &&
     state.partnerId === 'monster' &&
     (!state.monsterLieUsed || (!state.monsterSecondLieUsed && state.scores.us < state.scores.them)) &&
@@ -945,6 +1052,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // caught means the card comes back, she replays legally, your team
   // loses 10 points, and she may not lie again this game.
   if (
+    !state.solo &&
     seat === PARTNER &&
     state.partnerId === 'kay' &&
     !state.kayLieUsed &&
@@ -989,6 +1097,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // catches her only 10% of the time. Caught: card back, legal replay,
   // your team loses 10 points.
   if (
+    !state.solo &&
     seat === PARTNER &&
     state.partnerId === 'cheryl' &&
     !state.cherylLieUsed &&
@@ -1029,10 +1138,10 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // team is winning. Same guards as the Monster's lie.
   if (
     state.liesEnabled &&
-    (seat === LEFT || seat === RIGHT) &&
+    (seat !== YOU) &&
     (state.difficulty === 'hard' || state.difficulty === 'expert') &&
-    state.oppLieUsed[seat === LEFT ? 0 : 1] < (state.difficulty === 'expert' ? 2 : 1) &&
-    !state.oppLieBanned[seat === LEFT ? 0 : 1] &&
+    state.oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] < (state.difficulty === 'expert' ? 2 : 1) &&
+    !state.oppLieBanned[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] &&
     ledSuit !== null &&
     ledSuit !== 'S' &&
     state.currentPlays.length > 0
@@ -1042,12 +1151,12 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const spades = hand.filter((c) => c.suit === 'S').sort((a, b) => a.rank - b.rank);
     const winnerNow = roundWinner(state.currentPlays);
     const followWins = follows.length > 0 && roundWinner([...state.currentPlays, { seat, card: follows[0] }]) === seat;
-    const themPromise = teamPromise(state, 'them');
-    const themWon = teamWon(state, 'them');
+    const themPromise = state.solo ? Math.max(0, state.promises[seat] ?? 0) : teamPromise(state, 'them');
+    const themWon = state.solo ? (state.promises[seat] === 0 ? 0 : state.wonRounds[seat]) : teamWon(state, 'them');
     const teamMade = themPromise > 0 && themWon >= themPromise;
     const ownZeroClean = state.promises[seat] === 0 && state.wonRounds[seat] === 0;
-    const partnerZeroClean = state.promises[partnerSeat] === 0 && state.wonRounds[partnerSeat] === 0 && winnerNow === partnerSeat;
-    if (follows.length > 0 && spades.length > 0 && TEAM_OF[winnerNow] === 'us' && !followWins && !ownZeroClean && (!teamMade || partnerZeroClean)) {
+    const partnerZeroClean = !state.solo && state.promises[partnerSeat] === 0 && state.wonRounds[partnerSeat] === 0 && winnerNow === partnerSeat;
+    if (follows.length > 0 && spades.length > 0 && (state.solo ? winnerNow !== seat : TEAM_OF[winnerNow] === 'us') && !followWins && !ownZeroClean && (!teamMade || partnerZeroClean)) {
       const card = spades[0];
       const seen = new Set([...state.playedCards, ...state.currentPlays.map((p) => p.card), ...hand].map((c) => `${c.suit}${c.rank}`));
       const bossSpade = !newDeck().some((c) => c.suit === 'S' && c.rank > card.rank && !seen.has(`S${c.rank}`));
@@ -1058,7 +1167,7 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       if (takesLie && card.rank <= (state.difficulty === 'expert' ? 12 : 10) && (state.currentPlays.length === 3 || bossSpade) && roundWinner([...state.currentPlays, { seat, card }]) === seat) {
         const after = applyPlay(state, seat, card);
         const oppLieUsed = [...after.oppLieUsed];
-        if (oppLieUsed[seat === LEFT ? 0 : 1] < 99) oppLieUsed[seat === LEFT ? 0 : 1] += 1;
+        if (oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] < 99) oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] += 1;
         return { ...after, oppLieUsed };
       }
     }
@@ -1068,10 +1177,10 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
   // round. Same once-a-deal budget as the trump lie.
   if (
     state.liesEnabled &&
-    (seat === LEFT || seat === RIGHT) &&
+    seat !== YOU &&
     (state.difficulty === 'hard' || state.difficulty === 'expert') &&
-    !(state.difficulty === 'expert' ? state.oppDumpUsed[seat === LEFT ? 0 : 1] >= 2 : state.oppLieUsed[seat === LEFT ? 0 : 1] > 0) &&
-    !state.oppLieBanned[seat === LEFT ? 0 : 1] &&
+    !(state.difficulty === 'expert' ? state.oppDumpUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] >= 2 : state.oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] > 0) &&
+    !state.oppLieBanned[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] &&
     ledSuit !== null &&
     ledSuit !== 'S' &&
     state.currentPlays.length > 0
@@ -1082,11 +1191,11 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     const winnerNow = roundWinner(state.currentPlays);
     const allFollowsWin = follows.length > 0 && follows.every((c) => roundWinner([...state.currentPlays, { seat, card: c }]) === seat);
     const lowestFollow = follows.length > 0 ? Math.min(...follows.map((c) => c.rank)) : 0;
-    const themPromise = teamPromise(state, 'them');
-    const themWon = teamWon(state, 'them');
+    const themPromise = state.solo ? Math.max(0, state.promises[seat] ?? 0) : teamPromise(state, 'them');
+    const themWon = state.solo ? (state.promises[seat] === 0 ? 0 : state.wonRounds[seat]) : teamWon(state, 'them');
     const teamMade = themPromise > 0 && themWon >= themPromise;
     const ownZero = state.promises[seat] === 0 && state.wonRounds[seat] === 0;
-    const partnerWinning = winnerNow === partnerSeat;
+    const partnerWinning = !state.solo && winnerNow === partnerSeat;
     // Dump when following would waste strength: every follow wins a round
     // the team does not want (partner already has it, promise made, or a
     // clean go-zero to protect), or the cheapest follow is a big card.
@@ -1097,23 +1206,37 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
       if (state.difficulty === 'expert') {
         const after = applyPlay(state, seat, dumps[0]);
         const oppDumpUsed = [...after.oppDumpUsed];
-        if (oppDumpUsed[seat === LEFT ? 0 : 1] < 99) oppDumpUsed[seat === LEFT ? 0 : 1] += 1;
+        if (oppDumpUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] < 99) oppDumpUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] += 1;
         return { ...after, oppDumpUsed };
       }
       const after = applyPlay(state, seat, dumps[0]);
       const oppLieUsed = [...after.oppLieUsed];
-      if (oppLieUsed[seat === LEFT ? 0 : 1] < 99) oppLieUsed[seat === LEFT ? 0 : 1] += 1;
+      if (oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] < 99) oppLieUsed[seat === LEFT ? 0 : seat === RIGHT ? 1 : 2] += 1;
       return { ...after, oppLieUsed };
     }
   }
   const currentWinnerSeat =
     state.currentPlays.length > 0 ? roundWinner(state.currentPlays) : null;
   const team = TEAM_OF[seat];
+  // Solo: every seat plays its own promise. "Team" fields carry the seat's
+  // own promise; "enemy" fields carry the most urgent other seat (fewest
+  // rounds still needed), so set-hunt and feed-extras logic aim at whoever
+  // is closest to making it.
+  const soloOthers = [0, 1, 2, 3].filter((x) => x !== seat);
+  const ownPromise = Math.max(0, state.promises[seat] ?? 0);
+  const ownWon = state.promises[seat] === 0 ? 0 : state.wonRounds[seat];
+  const otherNeeds = soloOthers
+    .map((x) => Math.max(0, Math.max(0, state.promises[x] ?? 0) - (state.promises[x] === 0 ? 0 : state.wonRounds[x])))
+    .filter((n) => n > 0);
+  const soloEnemyNeeds = otherNeeds.length ? Math.min(...otherNeeds) : 0;
+  const soloEnemyMade = soloOthers.some(
+    (x) => (state.promises[x] ?? 0) > 0 && state.wonRounds[x] >= (state.promises[x] ?? 0),
+  );
   // Signals: a seat reads its partner's strength — the last suit the
   // partner won a round with a King or Ace. Your partner reads yours
   // through chemistry; Expert opponents read each other's the same way.
   let signalSuit: Card['suit'] | null = null;
-  if (seat === PARTNER || state.difficulty === 'expert') {
+  if (!state.solo && (seat === PARTNER || state.difficulty === 'expert')) {
     for (let i = state.rounds.length - 1; i >= 0; i--) {
       const r = state.rounds[i];
       if (roundWinner(r) === partnerSeat) {
@@ -1134,26 +1257,28 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     partnerSeat,
     currentWinnerSeat,
     goingZero: isGoZero(state, seat),
-    teamMadePromise: teamWon(state, team) >= teamPromise(state, team),
-    teamNeeds: Math.max(0, teamPromise(state, team) - teamWon(state, team)),
-    enemyNeeds: Math.max(0, teamPromise(state, team === 'us' ? 'them' : 'us') - teamWon(state, team === 'us' ? 'them' : 'us')),
-    enemyMadePromise: teamWon(state, team === 'us' ? 'them' : 'us') >= teamPromise(state, team === 'us' ? 'them' : 'us'),
+    solo: state.solo,
+    teamMadePromise: state.solo ? ownPromise > 0 && ownWon >= ownPromise : teamWon(state, team) >= teamPromise(state, team),
+    teamNeeds: state.solo ? Math.max(0, ownPromise - ownWon) : Math.max(0, teamPromise(state, team) - teamWon(state, team)),
+    enemyNeeds: state.solo ? soloEnemyNeeds : Math.max(0, teamPromise(state, team === 'us' ? 'them' : 'us') - teamWon(state, team === 'us' ? 'them' : 'us')),
+    enemyMadePromise: state.solo ? soloEnemyMade : teamWon(state, team === 'us' ? 'them' : 'us') >= teamPromise(state, team === 'us' ? 'them' : 'us'),
     dealState: {
-      teamPromise: teamPromise(state, team),
+      teamPromise: state.solo ? ownPromise : teamPromise(state, team),
       enemyPromise: teamPromise(state, team === 'us' ? 'them' : 'us'),
-      teamWon: teamWon(state, team),
+      teamWon: state.solo ? ownWon : teamWon(state, team),
       enemyWon: teamWon(state, team === 'us' ? 'them' : 'us'),
       myZeroClean: cleanZero(seat),
-      partnerZeroClean: cleanZero(partnerSeat),
-      enemyZeroClean: otherTeam.some(cleanZero),
+      partnerZeroClean: state.solo ? false : cleanZero(partnerSeat),
+      enemyZeroClean: (state.solo ? soloOthers : otherTeam).some(cleanZero),
       promises: [...state.promises],
       wonRounds: [...state.wonRounds],
+      solo: state.solo,
     },
     // Monte Carlo endgame lookahead: opponents only, deeper on Expert.
     // Partners keep their own playing level, so the ladder still means
     // something and a sharper partner stays a real unlock.
     deepThink:
-      seat === PARTNER || seat === YOU
+      seat === YOU || (seat === PARTNER && !state.solo)
         ? 0
         : state.difficulty === 'expert' && state.hands[seat].length <= 5
           ? 32
@@ -1163,13 +1288,13 @@ export const playSeatWithAi = (state: GameState, seat: number, player: AiPlayer)
     roundsLeft: state.hands[seat].length,
     played: state.playedCards,
     rounds: state.rounds,
-    partnerGoingZero: cleanZero(partnerSeat),
-    zeroTargets: otherTeam.filter(cleanZero),
-    chemistryLevel: seat === PARTNER ? state.chemistryLevel : state.difficulty === 'expert' ? 3 : 0,
+    partnerGoingZero: state.solo ? false : cleanZero(partnerSeat),
+    zeroTargets: (state.solo ? soloOthers : otherTeam).filter(cleanZero),
+    chemistryLevel: state.solo ? 0 : seat === PARTNER ? state.chemistryLevel : state.difficulty === 'expert' ? 3 : 0,
     partnerNeedsRounds:
-      seat === PARTNER ? Math.max(0, (state.promises[PARTNER] ?? 0) - state.wonRounds[PARTNER]) : 0,
-    signalSuit,
-    scout: seat !== PARTNER && seat !== YOU ? state.scoutReads ?? undefined : undefined,
+      !state.solo && seat === PARTNER ? Math.max(0, (state.promises[PARTNER] ?? 0) - state.wonRounds[PARTNER]) : 0,
+    signalSuit: state.solo ? null : signalSuit,
+    scout: seat !== YOU && (state.solo || seat !== PARTNER) ? state.scoutReads ?? undefined : undefined,
   }, rand);
   // Record partner quirk stats before the play mutates state.
   const before = state;
@@ -1197,6 +1322,7 @@ export const advanceAi = (state: GameState): GameState => {
 };
 
 const finishDeal = (state: GameState): GameState => {
+  if (state.solo) return finishSoloDeal(state);
   const usPromise = teamPromise(state, 'us');
   const themPromise = teamPromise(state, 'them');
   const usWon = teamWon(state, 'us');
@@ -1243,7 +1369,11 @@ const finishDeal = (state: GameState): GameState => {
   // he catches you and the set penalty is halved.
   const secondWind =
     state.partnerId === 'sparrowman' && !state.secondWindUsed && usPromise > 0 && !usScore.madePromise;
-  let usPoints = secondWind ? usScore.points + Math.min((usPromise * 10) / 2, 20) : usScore.points;
+  const secondWindBonus = secondWind ? Math.min((usPromise * 10) / 2, 20) : 0;
+  let usPoints = usScore.points + secondWindBonus;
+  let skillBonus = secondWindBonus;
+  let usExtrasPoints = usScore.extrasPoints;
+  let usExtrasPenalty = usScore.extrasPenalty;
   if (secondWind) deal.secondWind = true;
   // The Gift (Nick's skill): once a game, one extra round is forgiven. It
   // leaves the extras bank (so it can dodge the every-10 penalty) and its
@@ -1258,6 +1388,9 @@ const finishDeal = (state: GameState): GameState => {
     const bankTotal = state.extrasBank.us + usScore.extrasThisDeal - 1;
     const penalty = Math.floor(bankTotal / 10) * extrasCostPer10(state.rules.extras);
     usPoints += usScore.extrasPenalty - penalty - 1;
+    // Breakdown shows the forgiven extra as never scored, penalty as paid.
+    usExtrasPoints = Math.max(0, usScore.extrasPoints - 1);
+    usExtrasPenalty = penalty;
     usExtrasBankAfter = bankTotal % 10;
     deal.nickGift = true;
   }
@@ -1265,12 +1398,14 @@ const finishDeal = (state: GameState): GameState => {
   // spade win of the deal.
   if (state.partnerId === 'luchador' && state.crowdFavoriteThisDeal) {
     usPoints += 5;
+    skillBonus += 5;
     deal.crowdFavorite = true;
   }
   // Right on the Nose (Becky & Bronco's skill): make your promise exactly
   // and Bronco digs up 10 bonus points.
   if (state.partnerId === 'becky' && usPromise > 0 && usWon === usPromise) {
     usPoints += 5;
+    skillBonus += 5;
     deal.beckyExact = true;
   }
   // Old Pro's Poise (Ms. Cheryl's skill): once a game, when your team is
@@ -1279,6 +1414,7 @@ const finishDeal = (state: GameState): GameState => {
     state.partnerId === 'cheryl' && !state.cherylPoiseUsed && usPromise > 0 && !usScore.madePromise;
   if (cherylPoise) {
     usPoints += 30;
+    skillBonus += 30;
     deal.cherylPoise = true;
   }
   // Challenge bonuses: caught lies, wrong calls, exposures, Kay caught.
@@ -1286,6 +1422,26 @@ const finishDeal = (state: GameState): GameState => {
   const themPoints = themScore.points + state.challengeBonus.them;
   deal.usPoints = usPoints;
   deal.themPoints = themPoints;
+  deal.usBreakdown = {
+    promise: usScore.promisePoints,
+    extras: usExtrasPoints,
+    extrasPenalty: -usExtrasPenalty,
+    extrasBank: usExtrasBankAfter,
+    goZero: usScore.goZeroDelta,
+    calls: state.challengeBonus.us,
+    skill: skillBonus,
+    total: usPoints,
+  };
+  deal.themBreakdown = {
+    promise: themScore.promisePoints,
+    extras: themScore.extrasPoints,
+    extrasPenalty: -themScore.extrasPenalty,
+    extrasBank: themScore.extrasBankAfter,
+    goZero: themScore.goZeroDelta,
+    calls: state.challengeBonus.them,
+    skill: 0,
+    total: themPoints,
+  };
   const scores = { us: state.scores.us + usPoints, them: state.scores.them + themPoints };
   const winner = gameWinner(scores, state.target);
   const next: GameState = {
@@ -1305,10 +1461,82 @@ const finishDeal = (state: GameState): GameState => {
   return next;
 };
 
+/** Solo deal scoring: each seat alone. Make your promise for 10 a round
+ *  plus 1 per extra, miss it for -10 a round, go zero for +100/-100
+ *  (blind zero per house rules). Extras bank per seat; every 10 costs
+ *  the house-rule penalty. Call-it points land on your seat. The game
+ *  ends at deal end when anyone reaches the target; ties share a place. */
+const finishSoloDeal = (state: GameState): GameState => {
+  const seatScores = [0, 1, 2, 3].map((seat) => {
+    const promise = state.promises[seat] ?? 0;
+    return scoreDeal({
+      teamPromise: Math.max(0, promise),
+      teamWon: promise === 0 ? 0 : state.wonRounds[seat],
+      goZero: [{ attempted: promise === 0, won: state.wonRounds[seat], blind: isBlindZero(state, seat) }],
+      extrasBankBefore: state.soloExtrasBank[seat],
+      extrasMode: state.rules.extras,
+    });
+  });
+  const seatPoints = seatScores.map((sc) => sc.points);
+  seatPoints[YOU] += state.challengeBonus.us;
+  const soloScores = state.soloScores.map((n, seat) => n + seatPoints[seat]);
+  const soloExtrasBank = seatScores.map((sc) => sc.extrasBankAfter);
+  const deal: DealResult = {
+    deal: state.dealNumber,
+    usPromise: Math.max(0, state.promises[YOU] ?? 0),
+    usWon: state.wonRounds[YOU],
+    themPromise: Math.max(...[LEFT, PARTNER, RIGHT].map((x) => Math.max(0, state.promises[x] ?? 0))),
+    themWon: Math.max(...[LEFT, PARTNER, RIGHT].map((x) => state.wonRounds[x])),
+    usPoints: seatPoints[YOU],
+    themPoints: Math.max(...[LEFT, PARTNER, RIGHT].map((x) => seatPoints[x])),
+    usExtras: seatScores[YOU].extrasThisDeal,
+    themExtras: 0,
+    goZeroDeltaUs: seatScores[YOU].goZeroDelta,
+    goZeroDeltaThem: 0,
+    seatWon: [...state.wonRounds],
+    blindZeros: [...state.blindZeros],
+    partnerPromise: state.promises[PARTNER] ?? 0,
+    playerPromise: state.promises[YOU] ?? 0,
+    partnerWon: state.wonRounds[PARTNER],
+    seatPoints,
+    seatExtras: seatScores.map((sc) => sc.extrasThisDeal),
+    seatPromises: state.promises.map((n) => n ?? 0),
+    seatBreakdown: seatScores.map((sc, seat) => ({
+      promise: sc.promisePoints,
+      extras: sc.extrasPoints,
+      extrasPenalty: -sc.extrasPenalty,
+      extrasBank: sc.extrasBankAfter,
+      goZero: sc.goZeroDelta,
+      calls: seat === YOU ? state.challengeBonus.us : 0,
+      skill: 0,
+      total: seatPoints[seat],
+    })),
+  };
+  const gameOver = soloScores.some((n) => n >= state.target);
+  const winner: GameState['winner'] = gameOver ? (soloPlaceOf(soloScores, YOU) === 1 ? 'us' : 'them') : null;
+  return {
+    ...state,
+    soloScores,
+    soloExtrasBank,
+    scores: { us: soloScores[YOU], them: Math.max(soloScores[LEFT], soloScores[PARTNER], soloScores[RIGHT]) },
+    extrasBank: { us: soloExtrasBank[YOU], them: 0 },
+    dealHistory: [...state.dealHistory, deal],
+    lastDeal: deal,
+    phase: gameOver ? 'gameOver' : 'dealScore',
+    winner,
+    playerWentZeroClean:
+      state.playerWentZeroClean || (isGoZero(state, YOU) && state.wonRounds[YOU] === 0),
+  };
+};
+
 export const nextDeal = (state: GameState): GameState => {
   if (state.phase !== 'dealScore') return state;
   const fresh = createGame({
     partnerId: state.partnerId,
+    solo: state.solo,
+    soloOpponents: state.solo ? [state.opponents[0], state.partnerId, state.opponents[1]] : undefined,
+    soloScores: state.soloScores,
+    soloExtrasBank: state.soloExtrasBank,
     seePartnerPromise: state.seePartnerPromise,
     target: state.target,
     dealerSeat: (state.dealerSeat + 1) % 4,
@@ -1335,6 +1563,8 @@ export const nextDeal = (state: GameState): GameState => {
     dealNumber: state.dealNumber + 1,
     scores: state.scores,
     extrasBank: state.extrasBank,
+    soloScores: state.soloScores,
+    soloExtrasBank: state.soloExtrasBank,
     dealHistory: state.dealHistory,
     playerWentZeroClean: state.playerWentZeroClean,
     partnerStats: carryPartnerCounters(fresh, state.partnerStats),
