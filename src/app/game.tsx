@@ -367,6 +367,8 @@ export default function Game() {
     const catchId = cl.id;
     const peSeat = cl.byPartner ? PARTNER : g.opponents[0] === 'privateeye' ? LEFT : g.opponents[1] === 'privateeye' ? RIGHT : null;
     if (peSeat === null) return;
+    // Solo: the across opponent makes no comments, caught-lie lines included.
+    if (g.solo && peSeat === PARTNER) return;
     const say = (seat: number, trigger: TalkTrigger, text: string, dur: number) => {
       const cast = castById(castIdForSeat(g, seat));
       setTalk({ seat, trigger, text, speakerName: cast.name, accent: accentForSeat(g, seat), id: `caught-${catchId}-${trigger}-${seat}` });
@@ -412,6 +414,7 @@ export default function Game() {
         plays: game.lastRoundPlays,
         promises: game.promises,
         quietOpponents: game.difficulty === 'hard' || game.difficulty === 'expert',
+        solo: game.solo,
         blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length - 1,
@@ -422,6 +425,7 @@ export default function Game() {
         plays: game.currentPlays,
         promises: game.promises,
         quietOpponents: game.difficulty === 'hard' || game.difficulty === 'expert',
+        solo: game.solo,
         blindZeros: game.blindZeros,
         wonRounds: game.wonRounds,
         roundIndex: game.rounds.length,
@@ -501,7 +505,7 @@ export default function Game() {
   // A yell shows only while the table is up: not under a sheet, not on the
   // deal-score sheet, and never when table talk is switched off.
   const visibleTalk =
-    talk && settings.tableTalk && !sheet && (game.phase === 'play' || game.phase === 'promise') ? talk : null;
+    talk && settings.tableTalk && !sheet && !(game.solo && talk.seat === PARTNER) && (game.phase === 'play' || game.phase === 'promise') ? talk : null;
   const myHand = sortHand(game.hands[YOU]);
   const myTurn = game.phase === 'play' && game.turnSeat === YOU && !banner;
   // Caught lying: the card came back and only a card that follows the
@@ -978,6 +982,7 @@ export default function Game() {
                 {!isStandardRules(game.rules) ? <T size={13}>House rules: {houseRulesSummary(game.rules)}.</T> : null}
                 {dealQuotes ? (
                   <View style={{ gap: 6 }}>
+                    {!game.solo ? (
                     <View style={{ borderLeftWidth: 4, borderColor: accentForSeat(game, PARTNER) ?? COLORS.ink, paddingLeft: 8 }}>
                       <T size={13}>
                         <T x size={13}>
@@ -986,6 +991,7 @@ export default function Game() {
                         “{dealQuotes.partnerText}”
                       </T>
                     </View>
+                    ) : null}
                     <View style={{ borderLeftWidth: 4, borderColor: dealQuotes.oppAccent ?? COLORS.inkSoft, paddingLeft: 8 }}>
                       <T size={13}>
                         <T x size={13}>
