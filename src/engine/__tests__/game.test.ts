@@ -348,4 +348,31 @@ describe('random opponents from the cast', () => {
       }
     }
   });
+  it('opponents promise at least 3 as a team, unless one went zero', () => {
+    for (const difficulty of ['easy', 'normal', 'hard', 'expert'] as const) {
+      for (let seed = 1; seed <= 400; seed++) {
+        const g = createGame({ partnerId: 'milo', seed: seed * 7919, difficulty });
+        const left = g.promises[LEFT] ?? 0;
+        const right = g.promises[RIGHT] ?? 0;
+        // A go-zero is covered, not floored: the pair may total under 3
+        // only when the first opponent went zero.
+        if (left > 0) expect(left + right).toBeGreaterThanOrEqual(3);
+        // The second opponent never goes zero behind a small promise:
+        // covering the team floor comes before their own go-zero.
+        if (left === 1 || left === 2) expect(right).toBeGreaterThanOrEqual(3 - left);
+      }
+    }
+  });
+  it('the team floor does not apply in solo mode', () => {
+    let underThree = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const g = createGame({ partnerId: 'milo', seed: seed * 7919, difficulty: 'hard', solo: true });
+      const left = g.promises[LEFT] ?? 0;
+      const right = g.promises[RIGHT] ?? 0;
+      if (left > 0 && left + right < 3) underThree += 1;
+    }
+    // Solo seats promise for themselves, so small combined promises
+    // still happen (they would be impossible under the floor).
+    expect(underThree).toBeGreaterThan(0);
+  });
 });
