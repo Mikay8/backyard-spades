@@ -509,11 +509,16 @@ export const createGame = (opts: NewGameOptions): GameState => {
     }
     return normal();
   };
+  // What LEFT meant to promise, before the Monster's Terror takes a
+  // round off it. The team floor below is figured from this, so the
+  // second opponent's top-up never quietly undoes Terror.
+  let leftMeant: number | null = null;
   promises[LEFT] = aiPromiseFor(
     LEFT,
     opponentPlayer(opponentSkillFor(difficulty), castById(opponents[0]).stats),
     () => {
       const own = opponentPromise(hands[LEFT], LEFT, difficulty, opponents, seed, deal);
+      leftMeant = own;
       return !opts.solo && opts.partnerId === 'monster' && own > 1 ? own - 1 : own;
     },
   );
@@ -533,10 +538,20 @@ export const createGame = (opts: NewGameOptions): GameState => {
         if (own === 0) return 1;
         if (difficulty === 'hard' || difficulty === 'expert') return Math.min(13, own + 1);
       }
+      let result = own;
       if (!opts.solo && (difficulty === 'hard' || difficulty === 'expert') && own > 0 && (promises[LEFT] ?? 0) >= 4) {
-        return Math.max(1, own - 1);
+        result = Math.max(1, own - 1);
       }
-      return own;
+      // Team floor: unless the partner went zero (covered above), the
+      // pair promises at least 3 between them. Two weak hands still win
+      // rounds, so a combined 1 or 2 just piles up extras. The second
+      // opponent tops the pair up, even if their own hand said go zero:
+      // covering the team comes first. Solo seats promise for themselves.
+      const leftBase = leftMeant ?? promises[LEFT] ?? 0;
+      if (!opts.solo && leftBase > 0 && leftBase + result < 3) {
+        result = 3 - leftBase;
+      }
+      return result;
     },
     // No blind go-zero on top of a partner's go-zero either.
     opts.solo || promises[LEFT] !== 0,
