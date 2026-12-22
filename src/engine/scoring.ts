@@ -20,6 +20,10 @@ export interface DealScoreInput {
 
 export interface DealScore {
   points: number;
+  /** Promise points alone: +10 per promised round made, -10 missed. */
+  promisePoints: number;
+  /** +1 per extra round (0 when set). */
+  extrasPoints: number;
   extrasThisDeal: number;
   extrasPenalty: number;
   extrasBankAfter: number;
@@ -45,6 +49,8 @@ export const scoreDeal = (input: DealScoreInput): DealScore => {
   const base = madePromise ? teamPromise * 10 + extrasThisDeal : -teamPromise * 10;
   return {
     points: base - extrasPenalty + goZeroDelta,
+    promisePoints: madePromise ? teamPromise * 10 : -teamPromise * 10,
+    extrasPoints: madePromise ? extrasThisDeal : 0,
     extrasThisDeal,
     extrasPenalty,
     extrasBankAfter,
