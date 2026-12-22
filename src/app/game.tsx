@@ -174,7 +174,7 @@ export default function Game() {
     if (preloadedRef.current === key) return;
     preloadedRef.current = key;
     preloadPortraits([
-      partnerById(game.partnerId).portrait,
+      castById(game.partnerId).portrait,
       castById(game.opponents[0]).portrait,
       castById(game.opponents[1]).portrait,
     ]);
@@ -491,9 +491,11 @@ export default function Game() {
   }
 
   const partner = partnerById(game.partnerId);
-  const first = partnerFirstName(partner.id);
+  // Solo across seat can be a neighbour: name/portrait from the full cast.
+  const across = castById(game.partnerId);
+  const first = game.solo ? across.short : partnerFirstName(partner.id);
   const soloName = (seat: number) =>
-    seat === YOU ? 'You' : seat === PARTNER ? partner.name : castById(game.opponents[seat === LEFT ? 0 : 1]).name;
+    seat === YOU ? 'You' : seat === PARTNER ? across.name : castById(game.opponents[seat === LEFT ? 0 : 1]).name;
   const standings = game.solo ? soloStandings(game.soloScores) : [];
   const placeWord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : '4th');
   // A yell shows only while the table is up: not under a sheet, not on the
@@ -1089,7 +1091,7 @@ export default function Game() {
             {[LEFT, PARTNER, RIGHT].map((s) => (
               <View key={s}>
                 <T x size={12} style={{ marginBottom: 3 }}>
-                  {s === PARTNER ? partner.name : (s === LEFT ? leftCast : rightCast).name}
+                  {s === PARTNER ? (game.solo ? across.name : partner.name) : (s === LEFT ? leftCast : rightCast).name}
                 </T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>
                   {sortHand(game.hands[s]).map((c) => (
@@ -1104,7 +1106,7 @@ export default function Game() {
         </>
   );
   const soloShort = (seat: number) =>
-    seat === YOU ? 'You' : seat === PARTNER ? (partner.short ?? first) : castById(game.opponents[seat === LEFT ? 0 : 1]).short;
+    seat === YOU ? 'You' : seat === PARTNER ? across.short : castById(game.opponents[seat === LEFT ? 0 : 1]).short;
   const topBarEl = game.solo ? (
     <SoloTopBar
       rows={[YOU, LEFT, PARTNER, RIGHT].map((seat) => ({
@@ -1121,9 +1123,9 @@ export default function Game() {
   );
   const partnerBarEl = (
     <PartnerBar
-              name={partner.name}
-              short={partner.short}
-              stem={partner.portrait}
+              name={game.solo ? across.name : partner.name}
+              short={game.solo ? across.short : partner.short}
+              stem={game.solo ? across.portrait : partner.portrait}
               mood={partnerMood}
               item={game.solo ? null : profile.equip[partner.id]}
               tiny={tiny || landscape}
@@ -1424,8 +1426,8 @@ export default function Game() {
       {game.phase !== 'promise' ? (
         wide ? (
           <PartnerRow
-            name={partner.name}
-            stem={partner.portrait}
+            name={game.solo ? across.name : partner.name}
+            stem={game.solo ? across.portrait : partner.portrait}
             mood={partnerMood}
             item={game.solo ? null : profile.equip[partner.id]}
             compact={short}

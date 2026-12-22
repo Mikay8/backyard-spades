@@ -305,7 +305,7 @@ interface AppContextValue {
   /** Last finished game, kept after a new game starts so Home's last-game
    *  card can open the result screen read-only (brief §12.1). */
   lastResult: GameResult | null;
-  startGame: (partnerId: string, opts?: { solo?: boolean }) => void;
+  startGame: (partnerId: string, opts?: { solo?: boolean; soloOpponents?: [string, string, string] }) => void;
   startChallenge: (data: ChallengeData) => void;
   setGame: (g: GameState | null) => void;
   finishGame: (g: GameState) => GameResult;
@@ -571,7 +571,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const startGame = useCallback(
-    (partnerId: string, opts?: { solo?: boolean }) => {
+    (partnerId: string, opts?: { solo?: boolean; soloOpponents?: [string, string, string] }) => {
       const solo = !!opts?.solo;
       const rank = rankForXp(profileRef.current.xp);
       setResult(null);
@@ -581,6 +581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createGame({
           partnerId,
           solo,
+          soloOpponents: solo ? opts?.soloOpponents : undefined,
           // Rank 5 shows every partner's promise; In Sync chemistry shows
           // this partner's from Rank 3. Solo: no partner, no peek.
           seePartnerPromise: !solo && (rank >= 5 || (chem >= 50 && rank >= 3)),
@@ -590,10 +591,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           playerRank: rank,
           rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
-          // Solo: the picked crew member sits across at their own dots and
-          // level. Signature items and chemistry do not apply.
+          // Solo: three random opponents, no partner pick. The engine
+          // seats them and derives dots/level. Items/chemistry: none.
           partnerTraits: solo
-            ? partnerById(partnerId).stats
+            ? undefined
             : effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
           chemistryLevel: solo ? 0 : chemistryLevel(chem),
           // Scout report is view-only below Expert; Expert opponents play to it.
@@ -819,7 +820,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   row.seat === 0
                     ? 'You'
                     : row.seat === 2
-                      ? partnerById(g.partnerId).name
+                      ? castById(g.partnerId).name
                       : castById(g.opponents[row.seat === 1 ? 0 : 1]).name,
               })),
             }

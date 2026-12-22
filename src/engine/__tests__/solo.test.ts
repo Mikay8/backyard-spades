@@ -128,3 +128,34 @@ describe('solo table mode', () => {
     expect(g.oppLieUsed).toEqual([0, 0]);
   });
 });
+
+describe('solo random table, no partner pick', () => {
+  it('draws three distinct opponents and ignores partnerId', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = createGame({ partnerId: 'milo', solo: true, difficulty: 'hard', seed });
+      const seats = [g.opponents[0], g.partnerId, g.opponents[1]];
+      expect(new Set(seats).size).toBe(3);
+      expect(seats).not.toContain('monster');
+    }
+  });
+
+  it('seats an explicit table, neighbour across plays Normal', () => {
+    const g = createGame({
+      partnerId: 'milo', solo: true, difficulty: 'expert', seed: 5,
+      soloOpponents: ['jane', 'george', 'cheryl'],
+    });
+    expect(g.opponents).toEqual(['jane', 'cheryl']);
+    expect(g.partnerId).toBe('george');
+    expect(g.partnerSkill).toBe('normal');
+    expect(g.chemistryLevel).toBe(0);
+  });
+
+  it('crew across keeps their own level', () => {
+    const g = createGame({
+      partnerId: 'milo', solo: true, difficulty: 'hard', seed: 5,
+      soloOpponents: ['jane', 'cheryl', 'ken'],
+    });
+    expect(g.partnerId).toBe('cheryl');
+    expect(g.partnerSkill).toBe('expert');
+  });
+});
