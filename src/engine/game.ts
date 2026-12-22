@@ -463,8 +463,8 @@ export const createGame = (opts: NewGameOptions): GameState => {
   // House rule: an AI seat may promise zero blind — decided from Daredevil
   // and skill before "seeing" its hand, on its own rand stream so the
   // normal promise streams never shift. Both sides roll the same way.
-  const aiPromiseFor = (seat: number, player: AiPlayer, normal: () => number): number => {
-    if (rules.blindGoZero && chooseBlindZero(player, makeRand(seed + deal * 1009 + seat * 97 + 31))) {
+  const aiPromiseFor = (seat: number, player: AiPlayer, normal: () => number, allowBlind = true): number => {
+    if (allowBlind && rules.blindGoZero && chooseBlindZero(player, makeRand(seed + deal * 1009 + seat * 97 + 31))) {
       blindZeros[seat] = true;
       return 0;
     }
@@ -486,15 +486,21 @@ export const createGame = (opts: NewGameOptions): GameState => {
     opponentPlayer(opponentSkillFor(difficulty), castById(opponents[1]).stats),
     () => {
       const own = opponentPromise(hands[RIGHT], RIGHT, difficulty, opponents, seed, deal);
-      // Hard+: the second opponent promises as a team. Cover a partner's
-      // go-zero with one more; shade one down when the partner already
-      // promised big, so the pair does not overpromise into a set.
-      if (!opts.solo && (difficulty === 'hard' || difficulty === 'expert') && own > 0) {
-        if (promises[LEFT] === 0) return Math.min(13, own + 1);
-        if ((promises[LEFT] ?? 0) >= 4) return Math.max(1, own - 1);
+      // The second opponent promises as a team: never both go zero, so a
+      // partner's go-zero is always covered by at least 1. Hard+ also
+      // covers it with one more, and shades one down when the partner
+      // already promised big, so the pair does not overpromise into a set.
+      if (!opts.solo && promises[LEFT] === 0) {
+        if (own === 0) return 1;
+        if (difficulty === 'hard' || difficulty === 'expert') return Math.min(13, own + 1);
+      }
+      if (!opts.solo && (difficulty === 'hard' || difficulty === 'expert') && own > 0 && (promises[LEFT] ?? 0) >= 4) {
+        return Math.max(1, own - 1);
       }
       return own;
     },
+    // No blind go-zero on top of a partner's go-zero either.
+    opts.solo || promises[LEFT] !== 0,
   );
   return {
     partnerId: acrossId,
