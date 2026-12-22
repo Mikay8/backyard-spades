@@ -62,6 +62,8 @@ export const PromisePicker: React.FC<{
   partnerName: string;
   seePartnerPromise: boolean;
   opponentPromises: { name: string; promise: number }[];
+  /** Solo table: list each opponent's own promise, no partner line. */
+  solo?: boolean;
   onConfirm: (n: number) => void;
   /** Tutorial mode: only `suggested` is the right answer; other taps show hints. */
   suggested?: number;
@@ -77,6 +79,10 @@ export const PromisePicker: React.FC<{
   /** Tiny screens: smaller numbers and tighter spacing so the confirm
       button stays on screen. */
   compact?: boolean;
+  /** Landscape phone side panel: everything fits the short panel with
+      no scrolling — one-line title/lines, 38px numbers in two rows,
+      Go zero and confirm side by side. */
+  landscape?: boolean;
   /** Rendered at the right of the title row (the Bag button in game). */
   headerRight?: React.ReactNode;
   /** Rendered under the promise lines (the clover-ready hint in game). */
@@ -84,7 +90,7 @@ export const PromisePicker: React.FC<{
   /** Called after a number (or go zero) is picked, e.g. so a landscape
    *  side panel can scroll its confirm button into view. */
   onPick?: (n: number) => void;
-}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, headerRight, banner, onPick }) => {
+}> = ({ hand, partnerPromise, partnerName, seePartnerPromise, opponentPromises, solo, onConfirm, suggested, onWrongTap, helpOverride, noHints, guided, pulseSuggested, compact, landscape, headerRight, banner, onPick }) => {
   const pal = usePalette();
   const { settings } = useApp();
   const [picked, setPicked] = useState<number | null>(null);
@@ -119,62 +125,124 @@ export const PromisePicker: React.FC<{
         borderWidth: 4,
         borderColor: COLORS.ink,
         borderRadius: 18,
-        paddingVertical: compact ? 8 : 12,
-        paddingHorizontal: 14,
+        paddingVertical: landscape ? 5 : compact ? 8 : 12,
+        paddingHorizontal: landscape ? 10 : 14,
         boxShadow: '0 -6px 0 rgba(29,42,68,0.18)',
-        gap: compact ? 3 : 6,
+        gap: landscape ? 4 : compact ? 3 : 6,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <T x size={compact ? 16 : 18} accessibilityRole="header" style={{ flex: 1 }}>
-          How many rounds will you win?
+        <T x size={compact ? 16 : 18} accessibilityRole="header" style={{ flex: 1 }} numberOfLines={landscape ? 1 : undefined}>
+          {landscape ? 'Promise?' : 'How many rounds will you win?'}
         </T>
         {headerRight}
       </View>
-      <T size={compact ? 12 : 13}>
-        {partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}
-        {'\n'}The other side promised {otherSide} together
-      </T>
-      {banner}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: compact ? 4 : 6, justifyContent: 'center' }}>
-        {Array.from({ length: 13 }).map((_, i) => (
-          <Num key={i + 1} n={i + 1} size={compact ? 32 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
-        ))}
-      </View>
-      <Pressable
-        onPress={() => tap(0)}
-        accessibilityRole="button"
-        accessibilityLabel="Go zero — win zero rounds"
-        accessibilityState={{ selected: picked === 0 }}
-        style={{
-          height: compact ? 34 : 40,
-          borderWidth: 3,
-          borderStyle: 'dashed',
-          borderColor: COLORS.ink,
-          borderRadius: 6,
-          backgroundColor: picked === 0 ? pal.tomato : COLORS.paper,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginTop: 2,
-        }}
-      >
-        <T x size={compact ? 12 : 14} color={picked === 0 ? '#fff' : COLORS.ink}>
-          Go zero — win zero rounds
+      {landscape ? (
+        <T size={12} numberOfLines={1}>
+          {picked !== null && !(noHints && helpOverride === undefined)
+            ? help
+            : solo
+              ? opponentPromises.map((o) => `${o.name} ${o.promise}`).join(' · ')
+              : `${partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} promises after you`} · They promised ${otherSide}${team !== null ? ` · Together ${team}` : ''}`}
         </T>
-      </Pressable>
-      {noHints && helpOverride === undefined ? null : (
-        <T x size={compact ? 12 : 13} style={{ minHeight: compact ? 20 : 34 }}>
-          {help}
+      ) : (
+        <T size={compact ? 12 : 13}>
+          {solo
+            ? opponentPromises.map((o) => `${o.name} promised ${o.promise}`).join(' • ')
+            : `${partnerKnown ? `${partnerName} promised ${partnerPromise}` : `${partnerName} will promise after you`}\nThe other side promised ${otherSide} together`}
         </T>
       )}
-      {team !== null ? <T size={compact ? 12 : 13}>Together you promised {team}</T> : null}
-      <BtnP
-        label={picked === null ? 'Pick a number' : picked === 0 ? 'Go zero' : `Promise ${picked}`}
-        size={13}
-        disabled={picked === null}
-        onPress={() => picked !== null && onConfirm(picked)}
-        testID="confirm-promise"
-      />
+      {banner}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: landscape || compact ? 4 : 6, justifyContent: 'center' }}>
+        {Array.from({ length: 13 }).map((_, i) => (
+          <Num key={i + 1} n={i + 1} size={landscape ? 38 : compact ? 32 : 48} on={picked === i + 1} hint={suggested === i + 1} pulse={pulseSuggested && !settings.reducedMotion && suggested === i + 1} onPress={() => tap(i + 1)} />
+        ))}
+      </View>
+      {landscape ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={() => tap(0)}
+            accessibilityRole="button"
+            accessibilityLabel="Go zero — win zero rounds"
+            accessibilityState={{ selected: picked === 0 }}
+            style={{
+              flex: 1,
+              height: 42,
+              borderWidth: 3,
+              borderStyle: 'dashed',
+              borderColor: COLORS.ink,
+              borderRadius: 6,
+              backgroundColor: picked === 0 ? pal.tomato : COLORS.paper,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <T x size={13} color={picked === 0 ? '#fff' : COLORS.ink}>
+              Go zero
+            </T>
+          </Pressable>
+          <Pressable
+            onPress={() => picked !== null && onConfirm(picked)}
+            disabled={picked === null}
+            accessibilityRole="button"
+            accessibilityLabel={picked === null ? 'Pick a number' : picked === 0 ? 'Go zero' : `Promise ${picked}`}
+            accessibilityState={{ disabled: picked === null }}
+            testID="confirm-promise"
+            style={{
+              flex: 1.2,
+              height: 42,
+              borderWidth: 4,
+              borderColor: picked === null ? COLORS.disabledLine : COLORS.ink,
+              borderRadius: 6,
+              backgroundColor: picked === null ? COLORS.disabled : pal.tomato,
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: `0 4px 0 ${picked === null ? COLORS.disabledLine : COLORS.ink}`,
+            }}
+          >
+            <T px size={13} color={picked === null ? COLORS.disabledInk : '#fff'} center>
+              {picked === null ? 'PICK ONE' : picked === 0 ? 'GO ZERO' : `PROMISE ${picked}`}
+            </T>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <Pressable
+            onPress={() => tap(0)}
+            accessibilityRole="button"
+            accessibilityLabel="Go zero — win zero rounds"
+            accessibilityState={{ selected: picked === 0 }}
+            style={{
+              height: compact ? 34 : 40,
+              borderWidth: 3,
+              borderStyle: 'dashed',
+              borderColor: COLORS.ink,
+              borderRadius: 6,
+              backgroundColor: picked === 0 ? pal.tomato : COLORS.paper,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginTop: 2,
+            }}
+          >
+            <T x size={compact ? 12 : 14} color={picked === 0 ? '#fff' : COLORS.ink}>
+              Go zero — win zero rounds
+            </T>
+          </Pressable>
+          {noHints && helpOverride === undefined ? null : (
+            <T x size={compact ? 12 : 13} style={{ minHeight: compact ? 20 : 34 }}>
+              {help}
+            </T>
+          )}
+          {team !== null ? <T size={compact ? 12 : 13}>Together you promised {team}</T> : null}
+          <BtnP
+            label={picked === null ? 'Pick a number' : picked === 0 ? 'Go zero' : `Promise ${picked}`}
+            size={13}
+            disabled={picked === null}
+            onPress={() => picked !== null && onConfirm(picked)}
+            testID="confirm-promise"
+          />
+        </>
+      )}
     </View>
   );
 };

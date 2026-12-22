@@ -23,7 +23,10 @@ export const TopBar: React.FC<{
   onSettings?: () => void;
   /** Short phone screens: same bar, less air (58px instead of 74). */
   compact?: boolean;
-}> = ({ us, them, deal, target, onPause, onClose, onSettings, compact }) => (
+  /** Solo table: labels for the two stacks (you, and the current leader). */
+  usLabel?: string;
+  themLabel?: string;
+}> = ({ us, them, deal, target, onPause, onClose, onSettings, compact, usLabel = 'YOU', themLabel = 'THEM' }) => (
   <View style={{ height: compact ? 58 : 74, paddingHorizontal: 12, paddingTop: compact ? 2 : 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
     {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : onClose ? <IconBtn icon="close" label="Leave tutorial" onPress={onClose} /> : <View style={{ width: 44 }} />}
     <View style={{ flex: 1 }}>
@@ -35,11 +38,11 @@ export const TopBar: React.FC<{
         <View style={{ flex: 1, gap: 3 }}>
           {compact ? (
             <T x size={15} numberOfLines={1}>
-              YOU {us}
+              {usLabel} {us}
             </T>
           ) : (
             <T px size={16} numberOfLines={1}>
-              YOU {us}
+              {usLabel} {us}
             </T>
           )}
           <Bar pct={(100 * us) / target} height={8} label={`You, toward ${target}`} />
@@ -47,11 +50,11 @@ export const TopBar: React.FC<{
         <View style={{ flex: 1, gap: 3 }}>
           {compact ? (
             <T x size={15} numberOfLines={1}>
-              THEM {them}
+              {themLabel} {them}
             </T>
           ) : (
             <T px size={16} numberOfLines={1}>
-              THEM {them}
+              {themLabel} {them}
             </T>
           )}
           <Bar pct={(100 * them) / target} kind="them" height={8} label={`Them, toward ${target}`} />
@@ -64,6 +67,47 @@ export const TopBar: React.FC<{
     {onSettings ? <IconBtn icon="gear" label="Settings" onPress={onSettings} /> : <View style={{ width: 44 }} />}
   </View>
 );
+
+export interface SoloBarRow {
+  seat: number;
+  name: string;
+  points: number;
+}
+
+/** Solo table top bar: all four players, name, points, and a progress
+ *  bar toward the target, reorganized by who is winning (leader first,
+ *  ties keep seat order). Two columns of two keeps names whole at
+ *  phone width. No place labels: position in the list says it. */
+export const SoloTopBar: React.FC<{
+  rows: SoloBarRow[];
+  deal: number;
+  target: number;
+  onPause?: () => void;
+  onSettings?: () => void;
+}> = ({ rows, deal, target, onPause, onSettings }) => {
+  const sorted = [...rows].sort((a, b) => b.points - a.points || a.seat - b.seat);
+  const cell = (row: SoloBarRow) => (
+    <View key={row.seat} testID={`solo-bar-${row.seat}`} style={{ flex: 1, gap: 2 }}>
+      <T x={row.seat === 0} size={12} numberOfLines={1}>
+        {row.name} {row.points}
+      </T>
+      <Bar pct={(100 * row.points) / target} kind={row.seat === 0 ? 'xp' : 'them'} height={7} label={`${row.name}, ${row.points} points toward ${target}`} />
+    </View>
+  );
+  return (
+    <View testID="solo-status-bars" style={{ paddingHorizontal: 12, paddingTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {onPause ? <IconBtn icon="pause" label="Pause" onPress={onPause} /> : <View style={{ width: 44 }} />}
+      <View style={{ flex: 1, gap: 5 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>{sorted.slice(0, 2).map(cell)}</View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>{sorted.slice(2, 4).map(cell)}</View>
+        <T size={11} center>
+          Deal {deal} • first to {target} wins
+        </T>
+      </View>
+      {onSettings ? <IconBtn icon="gear" label="Settings" onPress={onSettings} /> : <View style={{ width: 44 }} />}
+    </View>
+  );
+};
 
 export interface SeatInfo {
   promise: string;
@@ -140,7 +184,9 @@ export const PartnerBar: React.FC<{
   info: SeatInfo;
   tiny?: boolean;
   speaking?: boolean;
-}> = ({ name, short, stem, mood, item, info, tiny, speaking }) => (
+  /** Solo table: across seat is an opponent, not your partner. */
+  solo?: boolean;
+}> = ({ name, short, stem, mood, item, info, tiny, speaking, solo }) => (
   <View
     style={{
       marginHorizontal: 12,
@@ -160,7 +206,7 @@ export const PartnerBar: React.FC<{
       size={tiny ? 30 : 38}
       mood={mood}
       item={item}
-      label={`${name}, your partner`}
+      label={solo ? name : `${name}, your partner`}
       style={[{ margin: 4 }, speaking ? { transform: [{ scale: 1.08 }] } : null]}
     />
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -180,7 +226,7 @@ export const PartnerBar: React.FC<{
             {item ? <ItemIcon id={item} size={16} label="Equipped item" /> : null}
             {role ? (
               <T size={11} numberOfLines={1}>
-                · your partner
+                {solo ? '· solo opponent' : '· your partner'}
               </T>
             ) : null}
           </View>
@@ -539,6 +585,10 @@ export const TableScene: React.FC<{
    *  ("Table A" big board) crops the art at the sides and centres the
    *  seats, cards and bubbles — all still in their tested 390×252 layer. */
   sceneH?: number;
+  /** Scene width in scene units. 390 is the classic table; wider
+   *  (landscape phones) stretches the art and spreads the opponent
+   *  seats to the edges, cards and bubbles centred in their layer. */
+  sceneW?: number;
   /** Call it!: the off-suit card under suspicion (glows, "?"), and the
    *  led card gets a LED tab so the two read together. */
   suspect?: { seat: number; ledSeat: number } | null;
@@ -547,23 +597,24 @@ export const TableScene: React.FC<{
   /** Changes when the table should jolt (first spade of a deal). */
   joltKey?: number;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, suspect, stamp, joltKey, children }) => {
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, sceneW = 390, suspect, stamp, joltKey, children }) => {
   const jolt = useJolt(joltKey, reducedMotion);
+  const spread = Math.max(0, Math.round((sceneW - 390) / 2));
   return (
-  <Scaled w={390} h={sceneH} maxH={maxH}>
-    {sceneH === 252 ? (
+  <Scaled w={sceneW} h={sceneH} maxH={maxH}>
+    {sceneH === 252 && sceneW === 390 ? (
       <Pix uri={IMAGES.scene} size={390} h={252} label="Backyard picnic table" />
     ) : (
       <Image
         source={{ uri: IMAGES.scene }}
         resizeMode="cover"
         accessibilityLabel="Backyard picnic table"
-        style={[{ position: 'absolute', left: 0, top: 0, width: 390, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
+        style={[{ position: 'absolute', left: 0, top: 0, width: sceneW, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
       />
     )}
-    <Animated.View style={{ position: 'absolute', left: 0, top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
-    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8} />
-    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298} />
+    <Animated.View style={{ position: 'absolute', left: Math.round((sceneW - 390) / 2), top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
+    <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8 - spread} />
+    <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298 + spread} />
     {plays.map((p, i) => (
       <View key={cardKey(p)} style={{ position: 'absolute', ...SLOT_POS[p.seat], zIndex: winnerSeat === p.seat || suspect?.seat === p.seat ? 2 : 1 }}>
         <PlayedCard play={p} lead={i === 0} winnerSeat={winnerSeat} reducedMotion={reducedMotion}>
