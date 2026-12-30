@@ -93,13 +93,15 @@ const ProfileCard: React.FC<{
   portrait: number;
   wide: boolean;
   width: number;
+  /** Landscape: the card and the stat tiles side by side. */
+  split?: boolean;
   rank: number;
   coins: number;
   xp: number;
   onViewDetail: () => void;
   onBuy: () => void;
   onLockedTap: () => void;
-}> = ({ p, owned, isPicked, canBuy, itemId, chemistry, games, wins, portrait, wide, width, rank, coins, xp, onViewDetail, onBuy, onLockedTap }) => {
+}> = ({ p, owned, isPicked, canBuy, itemId, chemistry, games, wins, portrait, wide, width, split, rank, coins, xp, onViewDetail, onBuy, onLockedTap }) => {
   const pal = usePalette();
   const rankMet = rank >= p.unlockRank;
   const item = itemById(itemId);
@@ -134,8 +136,8 @@ const ProfileCard: React.FC<{
     );
   }
   return (
-    <View style={{ width, gap: 8 }}>
-      <Panel picked={owned && isPicked} style={{ padding: 0 }}>
+    <View style={split ? { width, gap: 10, flexDirection: 'row', alignItems: 'flex-start' } : { width, gap: 8 }}>
+      <Panel picked={owned && isPicked} style={split ? { padding: 0, flex: 1 } : { padding: 0 }}>
         <View style={{ height: 8, backgroundColor: PARTNER_ACCENT[p.id] }} />
         <View style={{ padding: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -216,6 +218,7 @@ const ProfileCard: React.FC<{
       </Panel>
 
       {/* Stats: 2 × 3 tiles */}
+      <View style={split ? { flex: 1, gap: 8 } : { gap: 8 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {STAT_ORDER.map((k) => (
           <View
@@ -251,6 +254,7 @@ const ProfileCard: React.FC<{
           <T size={11}>Yellow = boost from {item.name}</T>
         </View>
       ) : null}
+      </View>
     </View>
   );
 };
@@ -258,7 +262,7 @@ const ProfileCard: React.FC<{
 export default function Pick() {
   const { profile, rank, setPicked, settings, loaded, markPickIntroSeen, markBluffIntroSeen, startGame } = useApp();
   const pal = usePalette();
-  const { wide, height } = useLayout();
+  const { wide, height, landscape } = useLayout();
   const colW = useScreenColumnW(true);
   const short = height < 760;
   const level = effectiveDifficulty(settings.difficulty, rank);
@@ -380,7 +384,7 @@ export default function Pick() {
     show(id);
   };
 
-  const face = wide ? 56 : 44;
+  const face = wide ? 56 : landscape ? 38 : 44;
   const portrait = wide ? 140 : short ? 72 : 84;
 
   return (
@@ -647,6 +651,7 @@ export default function Pick() {
               portrait={portrait}
               wide={wide}
               width={cardW}
+              split={landscape}
               rank={rank}
               coins={profile.coins}
               xp={profile.xp}

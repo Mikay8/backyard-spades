@@ -3,7 +3,8 @@
 // stats, then START GAME. Coins sit top right; more items are in the Shed.
 import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { useLayout } from '../components/Scaled';
 import { Pressable } from '../components/Pressable';
 import { goBack } from '../navigation';
 import { BtnP, BtnS, Coin, CoinsPill, Frame, Header, ItemIcon, Screen, StatBars, T, Toast, coinsText, usePalette } from '../components/ui';
@@ -193,6 +194,7 @@ const OneUseRow: React.FC<{
 };
 
 export default function PickItems() {
+  const { landscape } = useLayout();
   const { profile, rank, settings, equipItem, buyItem, buyAndEquipItem, startGame } = useApp();
   const params = useLocalSearchParams<{ solo?: string; table?: string }>();
   const solo = params.solo === '1';
@@ -248,49 +250,10 @@ export default function PickItems() {
     }
   };
 
-  return (
-    <Screen
-      header={<Header title="PICK ITEMS" subtitle={solo ? 'Solo table: everyone for themselves' : `for ${partner.name}`} onBack={() => goBack(solo ? '/' : '/pick')} right={<CoinsPill />} />}
-      contentStyle={{ paddingTop: 2, gap: 10, flexGrow: 1 }}
-      footer={
-        <>
-          <T size={12} center>
-            {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
-          </T>
-          <T size={12} center>
-            House rules: {houseRulesSummary(settings.houseRules)}
-          </T>
-          <BtnP
-            label="START GAME"
-            onPress={() => {
-              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
-              router.push('/game');
-            }}
-            testID="start-game"
-          />
-        </>
-      }
-      overlay={
-        <>
-          <Toast text={toast} bottom={150} />
-          <NotEnoughCoins
-            itemName={shortItem?.name ?? null}
-            price={shortItem ? itemPrice(shortItem, profile.partnerStats) : 0}
-            coins={profile.coins}
-            onClose={() => setShortItem(null)}
-            onBuyCoins={() => {
-              setShortItem(null);
-              router.push('/coins');
-            }}
-            onEarn={() => {
-              setShortItem(null);
-              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
-              router.push('/game');
-            }}
-          />
-        </>
-      }
-    >
+  // The partner (or the solo table) and what the item does, then the
+  // item lists. Landscape phones put them side by side.
+  const partnerBlock = (
+    <>
       {solo ? (
         <View style={{ gap: 8 }} testID="solo-table-summary">
           <T x size={15}>Your table</T>
@@ -304,22 +267,42 @@ export default function PickItems() {
       {/* The partner, wearing the item, and what it does to their stats. */}
       {!solo ? (
       <>
-      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <Frame stem={partner.portrait} size={112} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
-        <View style={{ flex: 1 }}>
-          <T x size={16}>
-            {partner.name}
-          </T>
+      {landscape ? (
+        // Landscape: the side column is narrow, so the stats get its full
+        // width under the portrait instead of squeezing beside it.
+        <>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <Frame stem={partner.portrait} size={72} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
+            <T x size={16} style={{ flex: 1 }}>
+              {partner.name}
+            </T>
+          </View>
           <StatBars stats={stats} base={partner.stats} large />
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+          <Frame stem={partner.portrait} size={112} item={equipped?.id ?? null} label={`${partner.name} portrait`} />
+          <View style={{ flex: 1 }}>
+            <T x size={16}>
+              {partner.name}
+            </T>
+            <StatBars stats={stats} base={partner.stats} large />
+          </View>
         </View>
-      </View>
+      )}
       <T size={12} accessibilityLiveRegion="polite">
         {equipped
           ? `${equipped.name}: ${boostLabel(equipped)} — shown as ◆ and ▲. Stats top out at 5.`
           : `No item — ${first} plays from their own dots.`}
       </T>
-
-
+      </>
+      ) : null}
+    </>
+  );
+  const itemsBlock = (
+    <>
+      {!solo ? (
+      <>
       <T px size={12} accessibilityRole="header" style={{ marginTop: 6 }}>
         YOUR ITEMS
       </T>
@@ -403,6 +386,68 @@ export default function PickItems() {
         <T x size={22}>›</T>
       </Pressable>
       <BtnS label="Get more items in the Shed" onPress={() => router.push('/shed')} testID="open-shed" style={{ marginTop: 4 }} />
+    </>
+  );
+
+  return (
+    <Screen
+      header={<Header title="PICK ITEMS" subtitle={solo ? 'Solo table: everyone for themselves' : `for ${partner.name}`} onBack={() => goBack(solo ? '/' : '/pick')} right={<CoinsPill />} />}
+      scroll={!landscape}
+      contentStyle={landscape ? undefined : { paddingTop: 2, gap: 10, flexGrow: 1 }}
+      footer={
+        <>
+          <T size={12} center>
+            {difficultyDef(level).name} opponents • a win pays {difficultyDef(level).winCoins} Coins
+          </T>
+          <T size={12} center>
+            House rules: {houseRulesSummary(settings.houseRules)}
+          </T>
+          <BtnP
+            label="START GAME"
+            onPress={() => {
+              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
+              router.push('/game');
+            }}
+            testID="start-game"
+          />
+        </>
+      }
+      overlay={
+        <>
+          <Toast text={toast} bottom={150} />
+          <NotEnoughCoins
+            itemName={shortItem?.name ?? null}
+            price={shortItem ? itemPrice(shortItem, profile.partnerStats) : 0}
+            coins={profile.coins}
+            onClose={() => setShortItem(null)}
+            onBuyCoins={() => {
+              setShortItem(null);
+              router.push('/coins');
+            }}
+            onEarn={() => {
+              setShortItem(null);
+              startGame(partner.id, { solo, soloOpponents: solo ? table : undefined });
+              router.push('/game');
+            }}
+          />
+        </>
+      }
+    >
+      {landscape ? (
+        <View style={{ flex: 1, flexDirection: 'row', gap: 18, paddingHorizontal: 16 }}>
+          <ScrollView style={{ width: '42%', flexGrow: 0 }} contentContainerStyle={{ gap: 10, paddingVertical: 10 }}>
+            {partnerBlock}
+          </ScrollView>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingVertical: 10 }} testID="items-list">
+            {itemsBlock}
+          </ScrollView>
+        </View>
+      ) : (
+        <>
+          {partnerBlock}
+          {itemsBlock}
+        </>
+      )}
     </Screen>
   );
 }

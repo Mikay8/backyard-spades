@@ -91,8 +91,10 @@ export const T: React.FC<
 
 /** Screen shell: cream ground, a centred column — phone width on phones,
  *  wider on tablets / desktop (`play` screens wider still; see Scaled.tsx). */
-/** Width of the right-hand column a landscape phone gives a screen's footer. */
-export const landscapeSideW = (avail: number) => Math.round(Math.min(360, Math.max(280, avail * 0.38)));
+/** Widest content column a landscape phone gives a screen with a footer:
+ *  wider than the reading column, short of stretching rows across the
+ *  whole phone. */
+const LANDSCAPE_CONTENT_W = 720;
 
 /** The content column width a Screen will give its children, for screens
  *  that size things before rendering Screen (Pick's carousel cards). */
@@ -101,7 +103,55 @@ export const useScreenColumnW = (hasFooter: boolean) => {
   const { readW, landscape, width } = useLayout();
   if (!landscape) return readW;
   const avail = width - insets.left - insets.right;
-  return hasFooter ? avail - landscapeSideW(avail) : Math.min(avail, readW);
+  return Math.min(avail, hasFooter ? LANDSCAPE_CONTENT_W : readW);
+};
+
+/** Footer children with fragments opened up, so the landscape bar can
+ *  split the notes from the action button. */
+const flatChildren = (n: React.ReactNode): React.ReactNode[] =>
+  React.Children.toArray(n).flatMap((c) =>
+    React.isValidElement<{ children?: React.ReactNode }>(c) && c.type === React.Fragment ? flatChildren(c.props.children) : [c],
+  );
+
+/**
+ * Landscape footer: one slim bar instead of a stack. The notes (difficulty,
+ * house rules, warnings) sit on the left and the action button (from the
+ * first BtnP on, or the last child) on the right, so the content above
+ * keeps the height.
+ */
+const LandscapeFooter: React.FC<{ children: React.ReactNode; insetBottom: number }> = ({ children, insetBottom }) => {
+  const items = flatChildren(children);
+  const btn = items.findIndex((c) => React.isValidElement(c) && c.type === BtnP);
+  const split = btn >= 0 ? btn : items.length - 1;
+  const notes = items.slice(0, split);
+  const actions = items.slice(split);
+  return (
+    <View
+      style={{
+        borderTopWidth: 4,
+        borderColor: COLORS.ink,
+        backgroundColor: COLORS.paper,
+        boxShadow: '0 -3px 0 rgba(29,42,68,0.12)',
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        paddingBottom: 8 + Math.min(insetBottom, 12),
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+      }}
+    >
+      <View style={{ flex: 1, gap: 4 }}>{notes}</View>
+      <ColumnWidthProvider value={320}>
+        <View style={{ width: 320, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {actions.map((a, i) => (
+            <View key={i} style={i === 0 ? { flex: 1 } : undefined}>
+              {a}
+            </View>
+          ))}
+        </View>
+      </ColumnWidthProvider>
+    </View>
+  );
 };
 
 export const Screen: React.FC<{
@@ -138,8 +188,7 @@ export const Screen: React.FC<{
   // between header and footer.
   if (landscape && !play) {
     const avail = width - insets.left - insets.right;
-    const sideW = footer ? landscapeSideW(avail) : 0;
-    const colW = fill ? avail : footer ? avail - sideW : Math.min(avail, readW);
+    const colW = fill ? avail : Math.min(avail, footer ? LANDSCAPE_CONTENT_W : readW);
     const body = scroll ? (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 + insets.bottom }, contentStyle]}>
         {children}
@@ -150,21 +199,10 @@ export const Screen: React.FC<{
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.cream, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
         <View style={{ width: footer || fill ? avail : colW, alignSelf: 'center', zIndex: 3 }}>{headerEl}</View>
-        <View style={{ flex: 1, flexDirection: 'row', width: footer || fill ? avail : colW, alignSelf: 'center' }}>
-          <ColumnWidthProvider value={colW}>
-            <View style={{ width: colW }}>{body}</View>
-          </ColumnWidthProvider>
-          {footer ? (
-            <ColumnWidthProvider value={sideW}>
-              <ScrollView
-                style={{ width: sideW, borderLeftWidth: 4, borderColor: COLORS.ink, backgroundColor: COLORS.paper }}
-                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom, gap: 10 }}
-              >
-                {footer}
-              </ScrollView>
-            </ColumnWidthProvider>
-          ) : null}
-        </View>
+        <ColumnWidthProvider value={colW}>
+          <View style={{ flex: 1, width: colW, alignSelf: 'center' }}>{body}</View>
+        </ColumnWidthProvider>
+        {footer ? <LandscapeFooter insetBottom={insets.bottom}>{footer}</LandscapeFooter> : null}
         {overlay}
       </View>
     );
