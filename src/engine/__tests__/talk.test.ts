@@ -344,3 +344,23 @@ describe('line banks', () => {
     expect(talkMood('cutAceYou')).toBe('wince');
   });
 });
+
+describe('solo table: across seat says nothing', () => {
+  it('partner-mapped yells (steal, save) do not fire in solo', () => {
+    const steal = [play(YOU, 'KH'), play(LEFT, '3H'), play(PARTNER, '2S'), play(RIGHT, '5H')];
+    expect(completed(steal, { wonRounds: [0, 0, 1, 0] })?.seat).toBe(PARTNER);
+    expect(completed(steal, { wonRounds: [0, 0, 1, 0], solo: true, quietOpponents: true })).toBeNull();
+  });
+  it('across seat own moments (zero busted, ace of spades) stay quiet in solo', () => {
+    const zero = [play(YOU, 'AH'), play(LEFT, '3H'), play(PARTNER, '2S'), play(RIGHT, '5H')];
+    expect(completed(zero, { promises: [3, 3, 0, 3], wonRounds: [0, 0, 1, 0], solo: true, quietOpponents: true })).toBeNull();
+    const ace = [play(LEFT, '3H'), play(PARTNER, 'AS'), play(RIGHT, '5H'), play(YOU, 'KH')];
+    expect(completed(ace, { wonRounds: [0, 0, 1, 0], solo: true, quietOpponents: true })).toBeNull();
+  });
+  it('your zero danger is not called by the across seat in solo', () => {
+    const live = (over: Partial<Parameters<typeof analyzeLivePlays>[0]>) =>
+      analyzeLivePlays({ plays: [play(LEFT, '3H'), play(YOU, '9H')], promises: [0, 3, 3, 3], wonRounds: [0, 0, 0, 0], roundIndex: 0, ...over });
+    expect(live({})?.seat).toBe(PARTNER);
+    expect(live({ solo: true, quietOpponents: true })).toBeNull();
+  });
+});

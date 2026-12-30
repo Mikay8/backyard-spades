@@ -16,6 +16,8 @@ import { COLORS } from '../constants/theme';
 import { PARTNERS, partnerById, xpProgressPct } from '../constants/partners';
 import { partnerFirstName } from '../constants/items';
 import { useApp } from '../state/store';
+import { effectiveDifficulty } from '../constants/difficulty';
+import { pickSoloTable } from '../constants/cast';
 
 const HomeTile: React.FC<{ title: string; sub: string; label: string; art: React.ReactNode; onPress: () => void; testID: string }> = ({ title, sub, label, art, onPress, testID }) => (
   <Pressable
@@ -36,7 +38,7 @@ const HomeTile: React.FC<{ title: string; sub: string; label: string; art: React
 );
 
 export default function Home() {
-  const { profile, rank, loaded } = useApp();
+  const { profile, rank, loaded, settings, updateSettings } = useApp();
   const { wide } = useLayout();
   const colW = useColumnWidth();
   const { height: winH } = useWindowDimensions();
@@ -118,6 +120,19 @@ export default function Home() {
 
       <View style={{ flex: 1 }} />
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
+      <BtnS
+        label="Solo Table"
+        sub="Everyone for themselves. Hard and Expert."
+        onPress={() => {
+          // Solo is Hard/Expert only: entering from Home on Easy or
+          // Normal moves the table up to Hard. No partner pick: three
+          // random opponents, straight to items.
+          const level = effectiveDifficulty(settings.difficulty, rank);
+          if (level !== 'hard' && level !== 'expert') updateSettings({ difficulty: 'hard' });
+          router.push({ pathname: '/items', params: { solo: '1', table: pickSoloTable(Math.random).join(',') } });
+        }}
+        testID="solo-button"
+      />
       {firstRun ? (
         <BtnS label="Interactive Tutorial" sub="Learn by playing — 5 minutes" onPress={() => router.push('/tutorial')} testID="tutorial-button" />
       ) : null}

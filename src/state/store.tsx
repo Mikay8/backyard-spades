@@ -66,7 +66,8 @@ import {
 import { flushSuggestionQueue } from '../services/suggestionSubmit';
 import { claimShareReward, shareRewardDay, type ShareOutcome } from '../services/shareResult';
 import { requestStoreReview, reviewPromptDecision } from '../services/reviewPrompt';
-import { createGame, type DealResult, type GameState } from '../engine/game';
+import { createGame, soloPlaceOf, soloStandings, type DealResult, type GameState } from '../engine/game';
+import { castById } from '../constants/cast';
 import { EMPTY_SCOUT, scoutReads, updateScout, type ScoutProfile } from '../engine/scout';
 import { createChallengeGame, type ChallengeData } from '../engine/challenge';
 
@@ -268,6 +269,8 @@ export interface GameResult {
   seePartnerPromise: boolean;
   cloverDeals: number[];
   liesEnabled: boolean;
+  /** Solo table result: final standings 1st to 4th (null in partner games). */
+  solo: { place: number; standings: { seat: number; name: string; points: number; place: number }[] } | null;
 }
 
 /** Points needed to win a game with these settings. */
@@ -302,7 +305,7 @@ interface AppContextValue {
   /** Last finished game, kept after a new game starts so Home's last-game
    *  card can open the result screen read-only (brief §12.1). */
   lastResult: GameResult | null;
-  startGame: (partnerId: string) => void;
+  startGame: (partnerId: string, opts?: { solo?: boolean; soloOpponents?: [string, string, string] }) => void;
   startChallenge: (data: ChallengeData) => void;
   setGame: (g: GameState | null) => void;
   finishGame: (g: GameState) => GameResult;
@@ -568,7 +571,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const startGame = useCallback(
-    (partnerId: string) => {
+    (partnerId: string, opts?: { solo?: boolean; soloOpponents?: [string, string, string] }) => {
+      const solo = !!opts?.solo;
       const rank = rankForXp(profileRef.current.xp);
       setResult(null);
       const p = profileRef.current;
@@ -576,17 +580,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setGameState(
         createGame({
           partnerId,
+          solo,
+          soloOpponents: solo ? opts?.soloOpponents : undefined,
           // Rank 5 shows every partner's promise; In Sync chemistry shows
-          // this partner's from Rank 3.
-          seePartnerPromise: rank >= 5 || (chem >= 50 && rank >= 3),
+          // this partner's from Rank 3. Solo: no partner, no peek.
+          seePartnerPromise: !solo && (rank >= 5 || (chem >= 50 && rank >= 3)),
           target: targetFor(settingsRef.current),
           difficulty: effectiveDifficulty(settingsRef.current.difficulty, rank),
           liesEnabled: settingsRef.current.lying,
           playerRank: rank,
           rules: settingsRef.current.houseRules,
           // The partner plays from their dots, including any equipped item's boost.
-          partnerTraits: effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
-          chemistryLevel: chemistryLevel(chem),
+          // Solo: three random opponents, no partner pick. The engine
+          // seats them and derives dots/level. Items/chemistry: none.
+          partnerTraits: solo
+            ? undefined
+            : effectiveStats(partnerById(partnerId), itemById(p.equip[partnerId])),
+          chemistryLevel: solo ? 0 : chemistryLevel(chem),
           // Scout report is view-only below Expert; Expert opponents play to it.
           scoutReads:
             effectiveDifficulty(settingsRef.current.difficulty, rank) === 'expert'
@@ -664,6 +674,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           seePartnerPromise: g.seePartnerPromise,
           cloverDeals: g.cloverDeals,
           liesEnabled: g.liesEnabled,
+          solo: null,
         };
         setResult(res);
         setLastResult(res);
@@ -671,16 +682,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return res;
       }
       const rankBefore = rankForXp(p.xp);
-      const won = g.winner === 'us';
+      const soloPlace = g.solo ? soloPlaceOf(g.soloScores, 0) : null;
+      const won = g.solo ? soloPlace === 1 : g.winner === 'us';
       const goZeroBonus = won && g.playerWentZeroClean;
-      const xpEarned = xpForGame(g.difficulty, won, goZeroBonus);
+      const winXp = xpForGame(g.difficulty, true, goZeroBonus);
+      const lossXp = xpForGame(g.difficulty, false, false);
+      // Solo rewards by placement: 1st pays the win, 2nd half the win
+      // (rounded), 3rd and 4th pay the loss rate.
+      const xpEarned = g.solo
+        ? soloPlace === 1
+          ? winXp
+          : soloPlace === 2
+            ? Math.round(winXp / 2)
+            : lossXp
+        : xpForGame(g.difficulty, won, goZeroBonus);
       const winCoins = difficultyDef(g.difficulty).winCoins;
       // Chemistry: fold the game into this partner's record. The Best
       // Friend bonus uses the level the game started at.
       const prevStats = p.partnerStats[g.partnerId] ?? EMPTY_PARTNER_STATS;
-      const favouriteBonus = won && prevStats.chemistry >= 80 ? 5 : 0;
+      const favouriteBonus = !g.solo && won && prevStats.chemistry >= 80 ? 5 : 0;
+      const placementCoins = g.solo
+        ? soloPlace === 1
+          ? winCoins
+          : soloPlace === 2
+            ? Math.round(winCoins / 2)
+            : LOSS_COINS
+        : won
+          ? winCoins
+          : LOSS_COINS;
       const coinsEarned =
-        (won ? winCoins : LOSS_COINS) + (goZeroBonus ? GO_ZERO_WIN_COINS_BONUS : 0) + favouriteBonus;
+        placementCoins + (goZeroBonus ? GO_ZERO_WIN_COINS_BONUS : 0) + favouriteBonus;
       const rankAfter = rankForXp(p.xp + xpEarned);
       const { stats: streaked, loyalty } = applyDayStreak(prevStats, dayKey(new Date()));
       const chemInput = {
@@ -699,9 +730,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         loyalty,
         partnerName: partnerFirstName(g.partnerId),
       };
-      const gain = computeChemistryGain(chemInput);
-      const nextStats = applyGameToStats(streaked, chemInput, gain);
-      const { line1, line2 } = partnerReviewLines(g, nextStats);
+      // Solo: chemistry does not move. The picked crew member was an
+      // opponent, not a partner.
+      const gain = g.solo
+        ? { total: 0, lines: [], capped: false }
+        : computeChemistryGain(chemInput);
+      const nextStats = g.solo ? prevStats : applyGameToStats(streaked, chemInput, gain);
+      const { line1, line2 } = g.solo
+        ? { line1: `Solo table: you finished ${soloPlace === 1 ? '1st' : soloPlace === 2 ? '2nd' : soloPlace === 3 ? '3rd' : '4th'}.`, line2: null }
+        : partnerReviewLines(g, nextStats);
       const unlocked: PartnerDef[] = [];
       const joined: PartnerDef[] = [];
       // Partners whose rank gate was crossed by this game and are not yet
@@ -719,11 +756,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         owned: joined.length ? [...p.owned, ...joined.map((d) => d.id)] : p.owned,
         gamesPlayed: p.gamesPlayed + 1,
         wins: p.wins + (won ? 1 : 0),
-        gamesWithPartner: {
-          ...p.gamesWithPartner,
-          [g.partnerId]: { played: withPartner.played + 1, won: withPartner.won + (won ? 1 : 0) },
-        },
-        partnerStats: { ...p.partnerStats, [g.partnerId]: nextStats },
+        gamesWithPartner: g.solo
+          ? p.gamesWithPartner
+          : {
+              ...p.gamesWithPartner,
+              [g.partnerId]: { played: withPartner.played + 1, won: withPartner.won + (won ? 1 : 0) },
+            },
+        partnerStats: g.solo ? p.partnerStats : { ...p.partnerStats, [g.partnerId]: nextStats },
         scout: updateScout(p.scout ?? EMPTY_SCOUT, g.dealHistory, won, g.bluffStats),
         lastGame: {
           partnerId: g.partnerId,
@@ -765,13 +804,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         liesCaught: g.liesCaught,
         seed: g.seed,
         opponents: g.opponents,
-        itemId: p.equip[g.partnerId] ?? null,
+        itemId: g.solo ? null : p.equip[g.partnerId] ?? null,
         target: g.target,
         challenge: null,
         chemistryLevel: g.chemistryLevel,
         seePartnerPromise: g.seePartnerPromise,
         cloverDeals: g.cloverDeals,
         liesEnabled: g.liesEnabled,
+        solo: g.solo
+          ? {
+              place: soloPlace ?? 4,
+              standings: soloStandings(g.soloScores).map((row) => ({
+                ...row,
+                name:
+                  row.seat === 0
+                    ? 'You'
+                    : row.seat === 2
+                      ? castById(g.partnerId).name
+                      : castById(g.opponents[row.seat === 1 ? 0 : 1]).name,
+              })),
+            }
+          : null,
       };
       setResult(res);
       setLastResult(res);

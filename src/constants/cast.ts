@@ -57,3 +57,12 @@ export const pickOpponents = (partnerId: string, rand: () => number): [string, s
   const b = pool[Math.floor(rand() * pool.length) % pool.length];
   return [a, b];
 };
+
+/** Three different opponents for a solo table [left, across, right].
+ *  Same pool as partner-mode opponents: crew and neighbours, never the
+ *  Monster, ownership does not matter. `rand` returns [0,1). */
+export const pickSoloTable = (rand: () => number): [string, string, string] => {
+  const pool = CAST.filter((c) => !NEVER_OPPONENT.has(c.id)).map((c) => c.id);
+  const draw = () => pool.splice(Math.floor(rand() * pool.length) % pool.length, 1)[0];
+  return [draw(), draw(), draw()];
+};

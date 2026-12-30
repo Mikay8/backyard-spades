@@ -40,6 +40,9 @@ export interface CompletedRoundContext {
    *  zero") hand the player hints the difficulty is meant to withhold.
    *  Your partner still talks; the deal-sheet quotes are unaffected. */
   quietOpponents?: boolean;
+  /** Solo table: the across seat is an opponent, not a partner, and says
+   *  nothing. Partner-mapped yells (your zero, steal, save) die with it. */
+  solo?: boolean;
   /** Seats that promised zero blind this deal (house rule). */
   blindZeros?: boolean[];
   /** Rounds won per seat AFTER this round. */
@@ -57,6 +60,7 @@ export const analyzeCompletedRound = (ctx: CompletedRoundContext): TalkEvent | n
   const out: TalkEvent[] = [];
   const add = (seat: number, trigger: TalkTrigger, priority: number) => {
     if (ctx.quietOpponents && (seat === LEFT || seat === RIGHT)) return;
+    if (ctx.solo && seat === PARTNER) return;
     out.push({ seat, trigger, priority, roundIndex });
   };
   // The moments themselves live in roundEvents (shared with the chemistry
@@ -115,6 +119,8 @@ export interface LivePlaysContext {
   /** Hard/Expert: opponent seats stay quiet (see CompletedRoundContext).
    *  The mid-round zero-danger yell is the actionable hint this removes. */
   quietOpponents?: boolean;
+  /** Solo table: across seat says nothing (see CompletedRoundContext). */
+  solo?: boolean;
   /** Seats that promised zero blind this deal (house rule). */
   blindZeros?: boolean[];
   wonRounds: number[];
@@ -128,6 +134,8 @@ export const analyzeLivePlays = (ctx: LivePlaysContext): TalkEvent | null => {
   const out: TalkEvent[] = [];
   const winning = roundWinner(plays);
   if (ctx.quietOpponents && (winning === LEFT || winning === RIGHT)) return null;
+  // Solo: across seat quiet, and your own zero danger is not theirs to call.
+  if (ctx.solo && (winning === PARTNER || winning === YOU)) return null;
   if (promises[winning] === 0 && wonRounds[winning] === 0) {
     const isBlind = ctx.blindZeros?.[winning] === true;
     out.push({
