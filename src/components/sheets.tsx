@@ -1,6 +1,7 @@
 // Shared bottom sheets — Rank details and Buy partner.
 import React from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Modal } from './Modal';
 import { Pressable } from './Pressable';
 import { COLORS, PHONE_W } from '../constants/theme';
 import { MAX_RANK, PARTNERS, partnerById, xpProgressPct, xpToNextRank } from '../constants/partners';

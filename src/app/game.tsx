@@ -4,7 +4,8 @@
 // deal score, pause, quit, peek (Cheater's Mirror).
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Animated, Easing, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Modal } from '../components/Modal';
 import { Pressable } from '../components/Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSfx } from '../audio/AudioProvider';
@@ -129,6 +130,14 @@ export default function Game() {
   const [sheet, setSheet] = useState<null | 'pause' | 'quit' | 'peek' | 'bag'>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const sideScrollRef = useRef<ScrollViewInstance>(null);
+  // Landscape: the tallest bottom-corner box (coach line, or pills and
+  // your line), so the board scales to clear it.
+  const [landCorners, setLandCorners] = useState({ left: 56, right: 66 });
+  const landCornerH = Math.max(landCorners.left, landCorners.right);
+  const cornerLayout = (side: 'left' | 'right', h: number) => {
+    const r = Math.ceil(h / 4) * 4;
+    setLandCorners((c) => (c[side] === r ? c : { ...c, [side]: r }));
+  };
   const [dismissedChallengeId, setDismissedChallengeId] = useState(0);
   // Blind go zero (house rule): each deal starts with your hand face down
   // until you look at your cards or promise zero blind.
@@ -828,18 +837,32 @@ export default function Game() {
   // on the shortest phones (320 tall) the hand stays normal size.
   const landLarge = settings.cardSize === 'large' && winH - insets.top - insets.bottom - handLayout(13, rowW, { large: true, singleRow: true }).height - 68 >= 150;
   const landHandH = handLayout(13, rowW, { large: landLarge, singleRow: true }).height;
-  // Landscape redesign: the score bar moves into the side panel, so the
-  // table takes the full height above the hand, and the panel slims to
-  // what its bars need. The scene is composed wider than the classic
-  // 390 (sceneW) and scaled a touch past 1 (see Scaled), so the board
-  // fills its column instead of floating small beside empty beige.
-  // While you promise, the panel widens so the picker's numbers and its
-  // button fit beside the table without scrolling.
-  const tableAvailH = Math.max(150, winH - insets.top - insets.bottom - landHandH - 12);
-  const landSideW = Math.min(game.phase === 'promise' ? 360 : 296, Math.round(rowW * 0.44));
-  const tableW = Math.max(290, rowW - landSideW - 24);
-  const landSceneW = Math.round(tableW / 1.12);
-  const landSceneH = Math.round(tableAvailH / 1.12);
+  // Full-screen board (landscape): the scene art runs edge to edge behind
+  // everything. The score bar and your partner float in a row across the
+  // top, your hand along the bottom, and the 390×252 layer (opponents,
+  // cards in play, speech bubbles) scales to the band between them, with
+  // the opponents pushed out to the screen's sides.
+  const LAND_HUD_H = 60;
+  const landBottomPad = Math.max(4, insets.bottom);
+  // Layer rows that must clear the floating bars: the opponents' frames
+  // start at y 18 (just under the top row), their name tags end near 174
+  // (above the coach line and your line in the bottom corners, ~70 tall),
+  // and your played card ends at 236 (above the hand).
+  const landHudBottom = insets.top + LAND_HUD_H + 4;
+  const landHandTop = winH - landBottomPad - landHandH - 4;
+  // The corner boxes measure themselves (the coach line can wrap).
+  const landCorner = Math.max(56, landCornerH) + 8;
+  const fitTags = (landHandTop - landCorner - landHudBottom) / (174 - 16);
+  const fitCards = (landHandTop - 4 - landHudBottom) / (236 - 16);
+  const landScale = Math.max(0.55, Math.min(Platform.OS === 'web' ? 1.2 : 1.15, fitTags, fitCards));
+  // Any height left over is split above and below the layer.
+  const landSlack = Math.max(0, Math.min(landHandTop - landCorner - landHudBottom - 158 * landScale, landHandTop - 4 - landHudBottom - 220 * landScale));
+  const landLayerTop = (landHudBottom + landSlack / 2) / landScale - 16;
+  const landBandTop = landHudBottom;
+  const landBandH = landHandTop - landHudBottom;
+  const landEdge = (Math.max(insets.left, insets.right) + 4) / landScale;
+  // The bottom corners of the board, either side of the cards in play.
+  const landCornerW = Math.max(236, Math.round(rowW / 2 - 100 * landScale - 14));
   // The play screen's pieces, shared by the portrait column and the
   // landscape layout (table left, side panel right, hand along the bottom).
   const screenOverlay = (
@@ -1292,9 +1315,11 @@ export default function Game() {
             right={seatInfo(game.promises[RIGHT], game.wonRounds[RIGHT], game.hands[RIGHT].length, thinking(RIGHT))}
             plays={plays}
             winnerSeat={winnerSeat}
-            maxH={landscape ? tableAvailH : budget.tableMaxH}
-            sceneH={landscape ? landSceneH : wide ? undefined : budget.sceneH}
-            sceneW={landscape ? landSceneW : undefined}
+            maxH={landscape ? winH : budget.tableMaxH}
+            sceneH={landscape ? winH / landScale : wide ? undefined : budget.sceneH}
+            sceneW={landscape ? winW / landScale : undefined}
+            layerTop={landscape ? landLayerTop : undefined}
+            edgeInset={landscape ? landEdge : 0}
             leftWho={{ label: leftCast.short, name: leftCast.name, stem: leftCast.portrait, mood: oppMood(LEFT), speaking: visibleTalk?.seat === LEFT, suspect: callOpen && ch?.seat === LEFT }}
             rightWho={{ label: rightCast.short, name: rightCast.name, stem: rightCast.portrait, mood: oppMood(RIGHT), speaking: visibleTalk?.seat === RIGHT, suspect: callOpen && ch?.seat === RIGHT }}
             suspect={callOpen && ch ? { seat: ch.seat, ledSeat: callLedSeat } : null}
@@ -1378,56 +1403,86 @@ export default function Game() {
   );
 
   if (landscape) {
-    // Landscape phone: the board fills the left at full height, a slim
-    // side panel on the right holds the score bar, your partner, the
-    // rule pills, the coach line and your line (or the promise picker),
-    // and your hand runs in one row along the bottom.
-    const leftW = tableW;
-    const sideW = rowW - leftW - 24;
+    // Landscape phone: the board fills the whole screen. The score bar
+    // (top left) and your partner (top right) float over its top edge,
+    // the rule pills and coach line sit in its bottom-left corner, your
+    // line and the Bag in the bottom-right corner, and your hand runs in
+    // one row along the bottom. While you promise, the picker floats as a
+    // card over the middle of the board, your hand still in view below.
     const promising = game.phase === 'promise';
     const blind = promising && game.rules.blindGoZero && !looked;
+    const topBarW = Math.min(300, Math.max(276, Math.round(rowW * 0.42)));
+    const partnerW = Math.min(320, rowW - topBarW - 20);
+    const pickerW = Math.min(460, rowW - 40);
+    const cornerBottom = landHandH + landBottomPad + 8;
+    // The pills ride in the top row when it has room between the bars.
+    const pillsUp = rowW - topBarW - partnerW - 36 >= 240;
     return (
-      <Screen play scroll={false} contentStyle={{ paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(4, insets.bottom) }} overlay={screenOverlay}>
-        <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 4 }} testID="landscape-play">
-          <View style={{ width: leftW }}>
-            <ColumnWidthProvider value={tableW}>
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <View style={{ width: tableW }}>{tableEl}</View>
-              </View>
-            </ColumnWidthProvider>
-          </View>
-          <ColumnWidthProvider value={sideW}>
-            {/* Keyed by step: the promise picker scrolls down to its button,
-                and play starts back at the top with your partner showing. */}
-            <ScrollView key={promising ? 'promise' : 'play'} ref={sideScrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: 6, paddingBottom: 6, flexGrow: 1, justifyContent: promising ? 'flex-start' : 'space-between' }}>
-              <View style={{ marginHorizontal: -6 }}>{topBarEl}</View>
-              {promising ? (
-                <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
-              ) : (
-                <>
-                  {partnerBarEl}
-                  {pillsEl}
-                  {coachEl ? <View style={{ marginHorizontal: -12 }}>{coachEl}</View> : null}
-                  <View style={{ marginHorizontal: -12 }}>{youRowEl}</View>
-                </>
-              )}
-            </ScrollView>
+      <View style={{ flex: 1, backgroundColor: COLORS.cream, overflow: 'hidden' }} testID="landscape-play">
+        <ColumnWidthProvider value={winW}>
+          <View style={{ position: 'absolute', left: 0, top: 0 }}>{tableEl}</View>
+        </ColumnWidthProvider>
+        <View
+          pointerEvents="box-none"
+          style={{ position: 'absolute', top: insets.top + 4, left: insets.left + 6, right: insets.right + 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}
+        >
+          <ColumnWidthProvider value={topBarW}>
+            <View style={{ width: topBarW, backgroundColor: 'rgba(255,250,240,0.92)', borderRadius: 12, borderWidth: 3, borderColor: COLORS.ink, paddingVertical: 2 }}>{topBarEl}</View>
+          </ColumnWidthProvider>
+          {pillsUp && !promising ? <View style={{ flex: 1, alignItems: 'center', paddingTop: 6 }}>{pillsEl}</View> : null}
+          <ColumnWidthProvider value={partnerW}>
+            <View style={{ width: partnerW, marginHorizontal: -12 }}>{partnerBarEl}</View>
           </ColumnWidthProvider>
         </View>
-        <ColumnWidthProvider value={rowW}>
-          {blind ? (
-            <FaceDownHand count={myHand.length} large={landLarge} singleRow />
-          ) : promising ? (
-            largePhone ? (
-              <LargeHand cards={myHand} isLegal={() => null} onPlay={() => undefined} disabled />
-            ) : (
+        {promising ? (
+          <View
+            pointerEvents="box-none"
+            style={{ position: 'absolute', top: landBandTop - 4, height: landBandH + 8, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(29,42,68,0.28)' }}
+          >
+            <ColumnWidthProvider value={pickerW}>
+              <ScrollView
+                ref={sideScrollRef}
+                style={{ width: pickerW, maxHeight: landBandH + 8, flexGrow: 0 }}
+                contentContainerStyle={{ paddingVertical: 4 }}
+                testID="landscape-picker"
+              >
+                <View style={{ marginHorizontal: -12 }}>{blind ? blindPanelEl : promisePanelEl}</View>
+              </ScrollView>
+            </ColumnWidthProvider>
+          </View>
+        ) : (
+          <>
+            <ColumnWidthProvider value={landCornerW}>
+              <View pointerEvents="box-none" onLayout={(e) => cornerLayout('left', e.nativeEvent.layout.height)} style={{ position: 'absolute', left: insets.left + 6, bottom: cornerBottom, width: landCornerW }}>
+                {coachEl ? <View style={{ marginHorizontal: -12 }}>{coachEl}</View> : null}
+              </View>
+            </ColumnWidthProvider>
+            <ColumnWidthProvider value={landCornerW}>
+              {/* The pills sit over your line: the left corner's coach line is
+                  taller, and a pill above it would reach the opponent's tag. */}
+              <View pointerEvents="box-none" onLayout={(e) => cornerLayout('right', e.nativeEvent.layout.height)} style={{ position: 'absolute', right: insets.right + 6, bottom: cornerBottom, width: landCornerW, gap: 4, alignItems: 'flex-end', zIndex: callBar ? 5 : 0 }}>
+                {pillsUp ? null : pillsEl}
+                <View style={{ alignSelf: 'stretch', marginHorizontal: -12 }}>{youRowEl}</View>
+              </View>
+            </ColumnWidthProvider>
+          </>
+        )}
+        {/* A cream tray under the hand: cards you can't play are faded, and
+            faded over the wood they turned muddy. */}
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: landHandH + landBottomPad + 2, backgroundColor: 'rgba(251,241,222,0.9)', borderTopWidth: 3, borderColor: COLORS.ink }} />
+        <View style={{ position: 'absolute', left: insets.left, right: insets.right, bottom: landBottomPad }}>
+          <ColumnWidthProvider value={rowW}>
+            {blind ? (
+              <FaceDownHand count={myHand.length} large={landLarge} singleRow />
+            ) : promising ? (
               <Hand cards={myHand} large={landLarge} singleRow isLegal={() => null} onTap={() => undefined} disabled />
-            )
-          ) : (
-            playHandEl
-          )}
-        </ColumnWidthProvider>
-      </Screen>
+            ) : (
+              playHandEl
+            )}
+          </ColumnWidthProvider>
+        </View>
+        {screenOverlay}
+      </View>
     );
   }
 

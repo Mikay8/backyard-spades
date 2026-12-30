@@ -3,7 +3,8 @@
 // Coins + XP, unlock card, Play Again / Home / Share sheet.
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Modal } from '../components/Modal';
 import { Pressable } from '../components/Pressable';
 import { BuySheet, InkLine, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, Frame, Hearts, IconBtn, Note, Panel, Screen, Sheet, T, Toast, coinsText } from '../components/ui';

@@ -5,9 +5,10 @@
 // No accounts, no sign-in.
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../components/Pressable';
-import { useColumnWidth, useLayout } from '../components/Scaled';
+import { ColumnWidthProvider, useColumnWidth, useLayout } from '../components/Scaled';
 import { IMAGES } from '../assets/images';
 import { RankSheet, rankLine } from '../components/sheets';
 import { Avatar, Bar, BtnP, BtnS, Coin, DevBadge, Frame, Hearts, IconBtn, ItemIcon, LinkBtn, Pix, Screen, T, Wordmark, coinsText } from '../components/ui';
@@ -39,9 +40,10 @@ const HomeTile: React.FC<{ title: string; sub: string; label: string; art: React
 
 export default function Home() {
   const { profile, rank, loaded, settings, updateSettings } = useApp();
-  const { wide } = useLayout();
+  const { wide, landscape } = useLayout();
   const colW = useColumnWidth();
-  const { height: winH } = useWindowDimensions();
+  const { height: winH, width: winW } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [showRank, setShowRank] = useState(false);
   // First run: the welcome screen comes before everything.
   useEffect(() => {
@@ -64,61 +66,58 @@ export default function Home() {
   const crewFaces = PARTNERS.filter((p) => profile.owned.includes(p.id) && p.id !== picked.id).slice(-3);
   const oneUse = profile.clover + profile.shades + profile.mirror + profile.cloak;
 
-  return (
-    <Screen contentStyle={{ paddingTop: 22, gap: 10, flexGrow: 1 }} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Wordmark size={wide ? 44 : 36} />
-        <IconBtn icon="gear" label="Settings" onPress={() => router.push('/settings')} />
-      </View>
-      <DevBadge />
-      {firstRun && !last ? <T size={14}>Pick a partner from the crew. Promise rounds. Win the game.</T> : null}
-
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
-        <Pressable
-          onPress={() => setShowRank(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Rank details"
-          style={{ flex: 1, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, minHeight: 52 }}
-        >
-          <T x size={13}>
-            {rankLine(rank, profile.xp)}
-          </T>
-          <Bar pct={xpProgressPct(profile.xp)} style={{ marginTop: 6 }} />
-        </Pressable>
-        <Pressable
-          onPress={() => router.push('/coins')}
-          accessibilityRole="button"
-          accessibilityLabel={`${coinsText(profile.coins)} Coins, open the Coin Shop`}
-          testID="coins-button"
-          style={{ width: 124, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, padding: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-        >
-          <Coin />
-          <T x size={14}>
-            {coinsText(profile.coins)} Coins
-          </T>
-        </Pressable>
-      </View>
-
-      {/* Backyard scene, your partner framed at the table. Tap them for
-          their story. */}
-      <View style={{ marginHorizontal: -16, height: heroH, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
-        <Pix uri={IMAGES.scene} size={colW} h={sceneH} style={{ position: 'absolute', top: heroTop }} label="Backyard picnic table with string lights" />
-        <Pressable
-          onPress={() => router.push({ pathname: '/partner', params: { id: picked.id, single: 'home' } })}
-          accessibilityRole="button"
-          accessibilityLabel={`${picked.name}, your partner. Read their story`}
-          testID="home-partner"
-          style={{ marginTop: Math.round((heroH - frameSize - 52) / 2), alignItems: 'center', gap: 8 }}
-        >
-          <Frame stem={picked.portrait} size={frameSize} item={profile.equip[picked.id]} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 14, paddingVertical: 2, paddingHorizontal: 10 }}>
-            <T x size={13}>{partnerFirstName(picked.id)} · your partner</T>
-            <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} size={13} />
-          </View>
-        </Pressable>
-      </View>
-
-      <View style={{ flex: 1 }} />
+  const headerEl = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Wordmark size={wide ? 44 : 36} />
+      <IconBtn icon="gear" label="Settings" onPress={() => router.push('/settings')} />
+    </View>
+  );
+  const statsEl = (
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'stretch' }}>
+      <Pressable
+        onPress={() => setShowRank(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Rank details"
+        style={{ flex: 1, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10, minHeight: 52 }}
+      >
+        <T x size={13}>
+          {rankLine(rank, profile.xp)}
+        </T>
+        <Bar pct={xpProgressPct(profile.xp)} style={{ marginTop: 6 }} />
+      </Pressable>
+      <Pressable
+        onPress={() => router.push('/coins')}
+        accessibilityRole="button"
+        accessibilityLabel={`${coinsText(profile.coins)} Coins, open the Coin Shop`}
+        testID="coins-button"
+        style={{ width: 124, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 8, padding: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      >
+        <Coin />
+        <T x size={14}>
+          {coinsText(profile.coins)} Coins
+        </T>
+      </Pressable>
+    </View>
+  );
+  // Your partner framed at the table, with the name-and-hearts chip. Tap
+  // them for their story.
+  const partnerEl = (marginTop: number) => (
+      <Pressable
+        onPress={() => router.push({ pathname: '/partner', params: { id: picked.id, single: 'home' } })}
+        accessibilityRole="button"
+        accessibilityLabel={`${picked.name}, your partner. Read their story`}
+        testID="home-partner"
+        style={{ marginTop, alignItems: 'center', gap: 8 }}
+      >
+        <Frame stem={picked.portrait} size={frameSize} item={profile.equip[picked.id]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: COLORS.paper, borderWidth: 3, borderColor: COLORS.ink, borderRadius: 14, paddingVertical: 2, paddingHorizontal: 10 }}>
+          <T x size={13}>{partnerFirstName(picked.id)} · your partner</T>
+          <Hearts chemistry={profile.partnerStats[picked.id]?.chemistry ?? 0} size={13} />
+        </View>
+      </Pressable>
+  );
+  const actionsEl = (
+    <>
       <BtnP label="PLAY" onPress={() => router.push('/pick')} pulse={firstRun} testID="play-button" style={{ marginTop: 6 }} />
       <BtnS
         label="Solo Table"
@@ -183,6 +182,57 @@ export default function Home() {
         <LinkBtn label="How to Play" onPress={() => router.push('/howto')} />
         {!firstRun ? <LinkBtn label="Tutorial" onPress={() => router.push('/tutorial')} /> : null}
       </View>
+    </>
+  );
+
+  if (landscape) {
+    // Landscape phone: the backyard fills the left at full height with
+    // your partner at the table; the wordmark, rank and Coins, PLAY and
+    // the rest scroll in a column on the right.
+    const fullW = winW - insets.left - insets.right;
+    const heroW = Math.round(fullW * 0.44);
+    const heroBoxH = winH - insets.top - insets.bottom - 24;
+    // Cover the box; the scene keeps its 390×252 shape.
+    const coverW = Math.max(heroW, Math.round((heroBoxH * 390) / 252));
+    const coverH = Math.round((coverW * 252) / 390);
+    return (
+      <Screen fill scroll={false} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
+        <View style={{ flex: 1, flexDirection: 'row', gap: 16, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 + insets.bottom }} testID="home-landscape">
+          <View style={{ width: heroW, borderWidth: 4, borderColor: COLORS.ink, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+            <Pix uri={IMAGES.scene} size={coverW} h={coverH} style={{ position: 'absolute', left: Math.round((heroW - 8 - coverW) / 2), top: Math.round((heroBoxH - 8 - coverH) / 2) }} label="Backyard picnic table with string lights" />
+            {partnerEl(0)}
+          </View>
+          <ColumnWidthProvider value={fullW - heroW - 40}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 8 }} testID="home-side">
+              {headerEl}
+              <DevBadge />
+              {firstRun && !last ? <T size={14}>Pick a partner from the crew. Promise rounds. Win the game.</T> : null}
+              {statsEl}
+              {actionsEl}
+            </ScrollView>
+          </ColumnWidthProvider>
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen contentStyle={{ paddingTop: 22, gap: 10, flexGrow: 1 }} overlay={<RankSheet visible={showRank} onClose={() => setShowRank(false)} />}>
+      {headerEl}
+      <DevBadge />
+      {firstRun && !last ? <T size={14}>Pick a partner from the crew. Promise rounds. Win the game.</T> : null}
+
+      {statsEl}
+
+      {/* Backyard scene, your partner framed at the table. Tap them for
+          their story. */}
+      <View style={{ marginHorizontal: -16, height: heroH, overflow: 'hidden', borderTopWidth: 4, borderBottomWidth: 4, borderColor: COLORS.ink, alignItems: 'center' }}>
+        <Pix uri={IMAGES.scene} size={colW} h={sceneH} style={{ position: 'absolute', top: heroTop }} label="Backyard picnic table with string lights" />
+        {partnerEl(Math.round((heroH - frameSize - 52) / 2))}
+      </View>
+
+      <View style={{ flex: 1 }} />
+      {actionsEl}
       <View style={{ flex: 1 }} />
     </Screen>
   );

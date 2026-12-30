@@ -8,7 +8,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Image,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +18,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Modal } from './Modal';
 import { Pressable } from './Pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGES } from '../assets/images';
@@ -91,6 +91,19 @@ export const T: React.FC<
 
 /** Screen shell: cream ground, a centred column — phone width on phones,
  *  wider on tablets / desktop (`play` screens wider still; see Scaled.tsx). */
+/** Width of the right-hand column a landscape phone gives a screen's footer. */
+export const landscapeSideW = (avail: number) => Math.round(Math.min(360, Math.max(280, avail * 0.38)));
+
+/** The content column width a Screen will give its children, for screens
+ *  that size things before rendering Screen (Pick's carousel cards). */
+export const useScreenColumnW = (hasFooter: boolean) => {
+  const insets = useSafeAreaInsets();
+  const { readW, landscape, width } = useLayout();
+  if (!landscape) return readW;
+  const avail = width - insets.left - insets.right;
+  return hasFooter ? avail - landscapeSideW(avail) : Math.min(avail, readW);
+};
+
 export const Screen: React.FC<{
   children: React.ReactNode;
   header?: React.ReactNode;
@@ -100,9 +113,62 @@ export const Screen: React.FC<{
   overlay?: React.ReactNode;
   /** Game / tutorial: the wide play column (bigger table, one-row hand). */
   play?: boolean;
-}> = ({ children, header, footer, scroll = true, contentStyle, overlay, play }) => {
+  /** Landscape phones: the screen lays out its own columns across the full
+   *  width (Home), instead of one reading column. */
+  fill?: boolean;
+}> = ({ children, header, footer, scroll = true, contentStyle, overlay, play, fill }) => {
   const insets = useSafeAreaInsets();
-  const { readW, playW } = useLayout();
+  const { readW, playW, landscape, width } = useLayout();
+  const headerEl = header ? (
+    <View
+      style={{
+        backgroundColor: COLORS.cream,
+        borderBottomWidth: 3,
+        borderColor: COLORS.ink,
+        boxShadow: '0 3px 0 rgba(29,42,68,0.12)',
+        zIndex: 2,
+      }}
+    >
+      {header}
+    </View>
+  ) : null;
+  // Landscape phone (reading screens): the full width between the notch
+  // insets. A footer (NEXT, START GAME…) moves to a column on the right,
+  // so the content keeps the whole height instead of a thin strip
+  // between header and footer.
+  if (landscape && !play) {
+    const avail = width - insets.left - insets.right;
+    const sideW = footer ? landscapeSideW(avail) : 0;
+    const colW = fill ? avail : footer ? avail - sideW : Math.min(avail, readW);
+    const body = scroll ? (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24 + insets.bottom }, contentStyle]}>
+        {children}
+      </ScrollView>
+    ) : (
+      <View style={[{ flex: 1 }, contentStyle]}>{children}</View>
+    );
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.cream, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+        <View style={{ width: footer || fill ? avail : colW, alignSelf: 'center', zIndex: 3 }}>{headerEl}</View>
+        <View style={{ flex: 1, flexDirection: 'row', width: footer || fill ? avail : colW, alignSelf: 'center' }}>
+          <ColumnWidthProvider value={colW}>
+            <View style={{ width: colW }}>{body}</View>
+          </ColumnWidthProvider>
+          {footer ? (
+            <ColumnWidthProvider value={sideW}>
+              <ScrollView
+                style={{ width: sideW, borderLeftWidth: 4, borderColor: COLORS.ink, backgroundColor: COLORS.paper }}
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + insets.bottom, gap: 10 }}
+              >
+                {footer}
+              </ScrollView>
+            </ColumnWidthProvider>
+          ) : null}
+        </View>
+        {overlay}
+      </View>
+    );
+  }
   const colW = play ? playW : readW;
   return (
     <ColumnWidthProvider value={colW}>
@@ -116,19 +182,7 @@ export const Screen: React.FC<{
           paddingTop: insets.top,
         }}
       >
-        {header ? (
-          <View
-            style={{
-              backgroundColor: COLORS.cream,
-              borderBottomWidth: 3,
-              borderColor: COLORS.ink,
-              boxShadow: '0 3px 0 rgba(29,42,68,0.12)',
-              zIndex: 2,
-            }}
-          >
-            {header}
-          </View>
-        ) : null}
+        {headerEl}
         {scroll ? (
           <ScrollView style={{ flex: 1 }} contentContainerStyle={[{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32 }, contentStyle]}>
             {children}

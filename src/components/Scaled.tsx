@@ -43,7 +43,9 @@ export const useLayout = (): Layout => {
     height,
     wide,
     landscape,
-    readW: wide ? Math.min(width - margin, READ_W) : Math.min(width, PHONE_W),
+    // Landscape phones read in a wider column too (Screen trims it to the
+    // space between the notch insets).
+    readW: wide || landscape ? Math.min(width - margin, READ_W) : Math.min(width, PHONE_W),
     playW: wide ? Math.min(width - margin, PLAY_W) : landscape ? width : Math.min(width, PHONE_W),
   };
 };

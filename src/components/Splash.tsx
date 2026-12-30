@@ -7,6 +7,14 @@ import { IMAGES } from '../assets/images';
 import { COLORS, FONT } from '../constants/theme';
 
 const PIX = { imageRendering: 'pixelated' } as unknown as ImageStyle;
+// The web splash's tablecloth is a CSS conic-gradient checker (12px red and
+// cream squares), which React Native cannot draw, so native lays the same
+// squares out as Views. Inside the 4px border the cloth is 212 × 112.
+const CELL = 12;
+const CLOTH = Array.from({ length: Math.ceil(112 / CELL) }, (_, r) =>
+  Array.from({ length: Math.ceil(212 / CELL) }, (_, c) => ((r + c) % 2 ? '#d9483b' : '#fff4e2')),
+);
+
 const SEATS = [
   { suit: 'S', x: 0, y: -34 },
   { suit: 'H', x: 62, y: 0 },
@@ -63,12 +71,22 @@ export const Splash: React.FC<{ reducedMotion?: boolean }> = ({ reducedMotion })
           borderWidth: 4,
           borderColor: COLORS.ink,
           borderRadius: 10,
-          backgroundColor: '#e7b9a4',
+          backgroundColor: '#fff4e2',
           boxShadow: `0 0 0 4px ${COLORS.woodDark}, 0 0 0 7px ${COLORS.ink}`,
           alignItems: 'center',
           justifyContent: 'center',
+          overflow: 'hidden',
         }}
       >
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+          {CLOTH.map((row, r) => (
+            <View key={r} style={{ flexDirection: 'row' }}>
+              {row.map((color, c) => (
+                <View key={c} style={{ width: CELL, height: CELL, backgroundColor: color }} />
+              ))}
+            </View>
+          ))}
+        </View>
         {SEATS.map((s, i) => (
           <Animated.View
             key={s.suit}

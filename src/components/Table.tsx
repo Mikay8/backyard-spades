@@ -596,10 +596,15 @@ export const TableScene: React.FC<{
   stamp?: CallStampInfo | null;
   /** Changes when the table should jolt (first spade of a deal). */
   joltKey?: number;
+  /** Full-screen board (landscape): where the 390×252 layer sits, in scene
+   *  units from the top (default: centred), and how far the opponent seats
+   *  stay in from the scene's side edges (the notch insets). */
+  layerTop?: number;
+  edgeInset?: number;
   children?: React.ReactNode;
-}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, sceneW = 390, suspect, stamp, joltKey, children }) => {
+}> = ({ left, right, plays, winnerSeat, maxH, leftWho, rightWho, talk, reducedMotion, sceneH = 252, sceneW = 390, suspect, stamp, joltKey, layerTop, edgeInset = 0, children }) => {
   const jolt = useJolt(joltKey, reducedMotion);
-  const spread = Math.max(0, Math.round((sceneW - 390) / 2));
+  const spread = Math.max(0, Math.round((sceneW - 390) / 2 - edgeInset));
   return (
   <Scaled w={sceneW} h={sceneH} maxH={maxH}>
     {sceneH === 252 && sceneW === 390 ? (
@@ -612,7 +617,7 @@ export const TableScene: React.FC<{
         style={[{ position: 'absolute', left: 0, top: 0, width: sceneW, height: sceneH }, { imageRendering: 'pixelated' } as unknown as ImageStyle]}
       />
     )}
-    <Animated.View style={{ position: 'absolute', left: Math.round((sceneW - 390) / 2), top: Math.round((sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
+    <Animated.View style={{ position: 'absolute', left: Math.round((sceneW - 390) / 2), top: Math.round(layerTop ?? (sceneH - 252) / 2), width: 390, height: 252, transform: [{ translateX: jolt }] }}>
     <OppSeat who={leftWho ?? { label: 'Left', name: 'Left neighbour', stem: 'jane' }} info={left} left={8 - spread} />
     <OppSeat who={rightWho ?? { label: 'Right', name: 'Right neighbour', stem: 'george' }} info={right} left={298 + spread} />
     {plays.map((p, i) => (

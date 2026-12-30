@@ -8,13 +8,14 @@
 // NEXT goes to Pick Items. On a short phone the page scrolls as a whole.
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Modal } from '../components/Modal';
 import { goBack } from '../navigation';
 import { Pressable } from '../components/Pressable';
 import { useLayout } from '../components/Scaled';
 import { LockBadge, MysteryRequirement, UnlockRequirements } from '../components/PartnerCard';
 import { BuySheet, NotEnoughCoins } from '../components/sheets';
-import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette } from '../components/ui';
+import { Avatar, BtnP, BtnS, Coin, DevBadge, Frame, Header, Hearts, ItemIcon, Panel, PlayingLevelChip, Screen, T, Toast, preloadPortraits, usePalette, useScreenColumnW } from '../components/ui';
 import { COLORS, PHONE_W } from '../constants/theme';
 import { CAST } from '../constants/cast';
 import { boostLabel, effectiveStats, itemById } from '../constants/items';
@@ -257,7 +258,8 @@ const ProfileCard: React.FC<{
 export default function Pick() {
   const { profile, rank, setPicked, settings, loaded, markPickIntroSeen, markBluffIntroSeen, startGame } = useApp();
   const pal = usePalette();
-  const { wide, height, readW } = useLayout();
+  const { wide, height } = useLayout();
+  const colW = useScreenColumnW(true);
   const short = height < 760;
   const level = effectiveDifficulty(settings.difficulty, rank);
   // First-pick intro popup, once per player, and only for brand-new
@@ -338,7 +340,7 @@ export default function Pick() {
   // when the swipe settles.
   const CARD_GAP = 12;
   const PEEK = 28;
-  const cardW = Math.max(260, readW - PEEK * 2);
+  const cardW = Math.max(260, colW - PEEK * 2);
   const step = cardW + CARD_GAP;
   const startIndex = Math.max(0, PARTNERS.findIndex((x) => x.id === picked.id));
   const carouselRef = useRef<React.ElementRef<typeof ScrollView>>(null);

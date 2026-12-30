@@ -4,7 +4,8 @@
 // BluffIntroPopup: "Welcome to Hard" — what a bluff is, how Call it!
 // scores, and how to lower your own catch risk. Shown once.
 import React from 'react';
-import { Modal, View } from 'react-native';
+import { View } from 'react-native';
+import { Modal } from './Modal';
 import { Pressable } from './Pressable';
 import { Avatar, Bar, BtnP, Coin, ItemIcon, Pix, T } from './ui';
 import { IMAGES } from '../assets/images';
